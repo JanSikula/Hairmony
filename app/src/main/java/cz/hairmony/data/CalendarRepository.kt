@@ -1,0 +1,119 @@
+package cz.hairmony.data
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.CalendarContract
+import androidx.core.content.ContextCompat
+import cz.hairmony.core.Interval
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+data class CalendarInfo(val id: Long, val name: String, val account: String)
+
+/**
+ * Práce s kalendářem v telefonu. Google Kalendář se s ním synchronizuje sám,
+ * takže aplikace nepotřebuje žádné přihlášení ke Googlu.
+ */
+class CalendarRepository(private val context: Context) {
+
+    private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    fun hasPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    /** Kalendáře, do kterých jde zapisovat. */
+    fun writableCalendars(): List<CalendarInfo> {
+        if (!hasPermission()) return emptyList()
+        val out = mutableListOf<CalendarInfo>()
+        val projection = arrayOf(
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+            CalendarContract.Calendars.ACCOUNT_NAME,
+        )
+        val selection = "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ?"
+        val args = arrayOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR.toString())
+        context.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, projection, selection, args, null)?.use { c ->
+            while (c.moveToNext()) {
+                out += CalendarInfo(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "")
+            }
+        }
+        return out
+    }
+
+    fun insertEvent(calendarId: Long, title: String, description: String, start: LocalDateTime, end: LocalDateTime): Long? {
+        if (!hasPermission() || calendarId < 0) return null
+        val values = ContentValues().apply {
+            put(CalendarContract.Events.CALENDAR_ID, calendarId)
+            put(CalendarContract.Events.TITLE, title)
+            put(CalendarContract.Events.DESCRIPTION, description)
+            put(CalendarContract.Events.DTSTART, start.atZone(zone).toInstant().toEpochMilli())
+            put(CalendarContract.Events.DTEND, end.atZone(zone).toInstant().toEpochMilli())
+            put(CalendarContract.Events.EVENT_TIMEZONE, zone.id)
+        }
+        val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values) ?: return null
+        return ContentUris.parseId(uri)
+    }
+
+    fun deleteEvent(eventId: Long) {
+        if (!hasPermission()) return
+        val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+        context.contentResolver.delete(uri, null, null)
+    }
+
+    /**
+     * Obsazený čas z kalendáře mezi [from] a [to] (lékař, dovolená, termíny zapsané ručně).
+     * Události vytvořené touto aplikací se přeskočí, protože jejich fáze zná databáze.
+     * Celodenní události blokují celý den, události označené jako „volno“ se ignorují.
+     */
+    fun blockedIntervals(calendarId: Long, from: LocalDate, to: LocalDate): List<Interval> {
+        if (!hasPermission() || calendarId < 0) return emptyList()
+        val begin = from.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = to.atStartOfDay(zone).toInstant().toEpochMilli()
+        val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        ContentUris.appendId(uriBuilder, begin)
+        ContentUris.appendId(uriBuilder, end)
+        val projection = arrayOf(
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.AVAILABILITY,
+            CalendarContract.Instances.STATUS,
+            CalendarContract.Instances.DESCRIPTION,
+        )
+        val selection = "${CalendarContract.Instances.CALENDAR_ID} = ?"
+        val out = mutableListOf<Interval>()
+        context.contentResolver.query(uriBuilder.build(), projection, selection, arrayOf(calendarId.toString()), null)?.use { c ->
+            while (c.moveToNext()) {
+                val description = c.getString(5) ?: ""
+                if (description.contains(EVENT_MARKER)) continue
+                if (c.getInt(3) == CalendarContract.Instances.AVAILABILITY_FREE) continue
+                if (!c.isNull(4) && c.getInt(4) == CalendarContract.Instances.STATUS_CANCELED) continue
+                val s = c.getLong(0)
+                val e = c.getLong(1)
+                if (c.getInt(2) == 1) {
+                    // Celodenní události jsou uložené v UTC.
+                    val d1 = Instant.ofEpochMilli(s).atOffset(ZoneOffset.UTC).toLocalDate()
+                    val d2 = Instant.ofEpochMilli(e).atOffset(ZoneOffset.UTC).toLocalDate()
+                    out += Interval(d1.atStartOfDay(), maxOf(d2, d1.plusDays(1)).atStartOfDay())
+                } else {
+                    val ls = LocalDateTime.ofInstant(Instant.ofEpochMilli(s), zone)
+                    val le = LocalDateTime.ofInstant(Instant.ofEpochMilli(e), zone)
+                    if (le > ls) out += Interval(ls, le)
+                }
+            }
+        }
+        return out
+    }
+
+    companion object {
+        /** Značka v popisu události, podle které aplikace pozná své vlastní termíny. */
+        const val EVENT_MARKER = "[Hairmony #"
+    }
+}

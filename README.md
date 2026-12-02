@@ -1,3 +1,59 @@
 # Hairmony
 
-Android aplikace pro kadeřnictví. Vývoj probíhá v pull requestech.
+Android aplikace pro kadeřnictví s jedním křeslem: plánování termínů s dobou působení barvy
+a automatické SMS připomínky den předem. Běží jen v telefonu kadeřnice, bez serveru a bez poplatků.
+
+Zadání: [Zadání: aplikace pro kadeřnictví](https://claude.ai/artifact/3ZjTWFqqEmWEMd2W3UbQaw).
+Tato verze je **etapa 1 (MVP)**: plánování a SMS.
+
+## Co umí
+
+- **Nový termín:** klientka z Kontaktů (nebo ručně), délka vlasů, balíček nebo jednotlivé úkony v pořadí.
+  Aplikace hned ukáže cenu a délku, např. *660 Kč · 1 h 37 min, z toho 30 min působení*.
+  Délka vlasů se předvyplní z minulé návštěvy.
+- **Hledání termínu:** mřížka 14 pracovních dní, v každém dni políčka podle části dne
+  (Po/St/Pá dopoledne a odpoledne, Út/Čt odpoledne a večer). V políčku je nejbližší volný čas,
+  klepnutím se ukážou všechny možnosti po 15 minutách. Nahoře jsou 3 nejbližší volné termíny
+  a filtry (část dne, dny v týdnu, od data). Značka ◐ = termín se vejde do působení jiné klientky.
+- **Zápis do kalendáře:** termín se uloží v aplikaci a zároveň do vybraného Google Kalendáře.
+  Ostatní události v tom kalendáři (lékař, dovolená, ručně zapsané termíny) se berou jako obsazený čas.
+- **SMS:** připomínka den předem v 16:00 z čísla telefonu, potvrzení při objednání, ruční SMS u termínu.
+  Pevné linky a klientky s vypnutými SMS se přeskočí. Texty jdou upravit v Nastavení.
+- **Záloha:** automaticky přes zálohu Google v telefonu, ručně do souboru (např. na Google Disk).
+
+## Pravidla plánování
+
+- Jedno křeslo: práce na dvou klientkách se nikdy nepřekrývá.
+- Během působení (barva 30 min, melír 40 min) může kadeřnice obsloužit **jednu** další klientku,
+  v salonu jsou tedy nejvýš 2 klientky současně.
+- Celý termín včetně působení musí skončit před obědem (12:00) nebo koncem pracovní doby.
+- Ceník, časy, pracovní doba a části dne jsou v souboru
+  [`app/src/main/assets/sluzby.json`](app/src/main/assets/sluzby.json).
+
+## Instalace do telefonu
+
+1. V repozitáři otevřete **Releases** a stáhněte nejnovější `Hairmony-x.y.z.apk`
+   (testovací verze z pull requestů jsou označené jako *Pre-release*).
+2. Na telefonu soubor otevřete a povolte instalaci z neznámých zdrojů.
+3. Doporučení: aplikace [Obtainium](https://obtainium.imranr.dev/) umí hlídat Releases a nabízet aktualizace.
+   Protože je repozitář soukromý, potřebuje GitHub token (Obtainium → nastavení → GitHub).
+
+### První spuštění
+
+1. Klepněte na **Povolit** a povolte kalendář a SMS.
+   Pokud Android oprávnění k SMS nedovolí (šedé), otevřete *Nastavení → Aplikace → Hairmony → ⋮ →
+   Povolit omezená nastavení* a zkuste znovu.
+2. V **Nastavení** vyberte Google kalendář, kam se mají termíny zapisovat, a vyplňte telefon salonu.
+3. Klepněte na **Povolit běh na pozadí**. Samsung jinak aplikaci uspí a připomínky by odešly pozdě.
+   Kontrola: *Nastavení → Aplikace → Hairmony → Baterie → Neomezeno*.
+
+## Vývoj
+
+Aplikaci vyvíjí AI (Claude Code) podle slovního zadání, ručně se neprogramuje.
+Podrobnosti v [docs/VYVOJ.md](docs/VYVOJ.md).
+
+- `core/` – čistá logika bez Androidu: ceník, výpočet ceny, hledání termínů, pravidla SMS. Má testy.
+- `app/` – Android aplikace (Kotlin, Jetpack Compose, Room, WorkManager).
+- `.github/workflows/build.yml` – po každé změně testy + sestavení APK + vydání v Releases.
+
+Testy lokálně: `./gradlew :core:test`

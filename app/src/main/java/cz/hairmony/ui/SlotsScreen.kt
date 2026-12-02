@@ -1,0 +1,307 @@
+package cz.hairmony.ui
+
+import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import cz.hairmony.HairmonyApp
+import cz.hairmony.core.GridCell
+import cz.hairmony.core.PhoneType
+import cz.hairmony.core.Slot
+import cz.hairmony.core.formatMinutes
+import cz.hairmony.core.formatPrice
+import cz.hairmony.data.Appointment
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit) {
+    val context = LocalContext.current
+    val container = (context.applicationContext as HairmonyApp).container
+    val scope = rememberCoroutineScope()
+    val schedule = vm.catalog.schedule
+    val partNames = remember {
+        DayOfWeek.entries.flatMap { schedule.partsFor(it) }.map { it.name }.distinct()
+    }
+    val workingDays = remember { DayOfWeek.entries.filter { schedule.isWorkingDay(it) } }
+
+    var openCell by remember { mutableStateOf<Pair<LocalDate, GridCell>?>(null) }
+    var picked by remember { mutableStateOf<Slot?>(null) }
+    var booked by remember { mutableStateOf<Appointment?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val plan = vm.plan.getOrNull()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Vyberte termín") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zpět") }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "${vm.clientName} · ${vm.servicesLabel}" +
+                        (plan?.let { " · ${formatMinutes(it.totalMinutes)}" } ?: ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (container.settings.calendarId < 0) {
+                    Text(
+                        "Kalendář není vybraný, soukromé události se nezohlední.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                // Filtry: části dne
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    partNames.forEach { name ->
+                        FilterChip(
+                            selected = name !in vm.hiddenParts,
+                            onClick = {
+                                vm.hiddenParts = if (name in vm.hiddenParts) vm.hiddenParts - name else vm.hiddenParts + name
+                            },
+                            label = { Text(name) },
+                        )
+                    }
+                }
+                // Filtry: dny v týdnu a datum
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    workingDays.forEach { d ->
+                        FilterChip(
+                            selected = d !in vm.hiddenDays,
+                            onClick = { vm.hiddenDays = if (d in vm.hiddenDays) vm.hiddenDays - d else vm.hiddenDays + d },
+                            label = { Text(d.shortCz) },
+                        )
+                    }
+                    AssistChip(onClick = { showDatePicker = true }, label = { Text("Od ${vm.fromDate.dayLabel()}") })
+                    if (vm.fromDate != LocalDate.now()) {
+                        TextButton(onClick = {
+                            vm.fromDate = LocalDate.now()
+                            vm.loadGrid()
+                        }) { Text("Od dnes") }
+                    }
+                }
+            }
+
+            when (val g = vm.grid) {
+                GridUi.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                is GridUi.Error -> Text(g.message, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
+                is GridUi.Ready -> {
+                    val rows = vm.visibleRows(g.rows)
+                    val nearest = vm.nearest(g.rows)
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        item {
+                            Text("Nejbližší volné", style = MaterialTheme.typography.titleSmall)
+                            if (nearest.isEmpty()) Text("Žádný volný termín")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                nearest.forEach { s ->
+                                    FilledTonalButton(onClick = { picked = s }) {
+                                        Text("${s.start.toLocalDate().dayLabel()} ${s.start.time()}")
+                                    }
+                                }
+                            }
+                            Text(
+                                "Celý přehled (◐ = vejde se do působení jiné klientky)",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(top = 12.dp),
+                            )
+                        }
+                        items(rows, key = { it.date.toString() }) { row ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(row.date.dayLabel(), modifier = Modifier.width(72.dp), fontWeight = FontWeight.Medium)
+                                row.cells.forEach { cell ->
+                                    SlotCell(cell, Modifier.weight(1f)) { openCell = row.date to cell }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = vm.fromDate.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let {
+                        vm.fromDate = Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate()
+                        vm.loadGrid()
+                    }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Zrušit") } },
+        ) {
+            DatePicker(state = state)
+        }
+    }
+
+    openCell?.let { (date, cell) ->
+        AlertDialog(
+            onDismissRequest = { openCell = null },
+            title = { Text("${date.dayLabel()} · ${cell.part.name}") },
+            text = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    cell.slots.forEach { s ->
+                        OutlinedButton(onClick = {
+                            openCell = null
+                            picked = s
+                        }) { Text(s.start.time() + if (s.usesWaitGap) " ◐" else "") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { openCell = null }) { Text("Zavřít") } },
+        )
+    }
+
+    picked?.let { s ->
+        val canSms = !vm.noSms && vm.phoneType == PhoneType.MOBILE
+        var sendConfirmation by remember(s) { mutableStateOf(canSms) }
+        AlertDialog(
+            onDismissRequest = { picked = null },
+            title = { Text("Zapsat termín?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(vm.clientName, fontWeight = FontWeight.Bold)
+                    Text("${s.start.toLocalDate().dayLabel()} ${s.start.time()}–${s.end.time()}")
+                    Text(vm.servicesLabel)
+                    plan?.let { Text(formatPrice(it.totalPrice)) }
+                    if (s.usesWaitGap) Text("◐ během působení jiné klientky", style = MaterialTheme.typography.bodySmall)
+                    if (canSms) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = sendConfirmation, onCheckedChange = { sendConfirmation = it })
+                            Text("Poslat potvrzující SMS")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        try {
+                            val a = vm.book(s)
+                            picked = null
+                            if (sendConfirmation && canSms) {
+                                booked = a
+                            } else {
+                                Toast.makeText(context, "Termín zapsán", Toast.LENGTH_SHORT).show()
+                                onBooked()
+                            }
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Chyba: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) { Text("Zapsat") }
+            },
+            dismissButton = { TextButton(onClick = { picked = null }) { Text("Zpět") } },
+        )
+    }
+
+    booked?.let { a ->
+        SmsDialog(
+            title = "Potvrzení pro ${a.clientName}",
+            initialText = vm.confirmationText(a),
+            onSend = { text -> vm.sendSms(a.phone, text) },
+            onDismiss = {
+                booked = null
+                onBooked()
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SlotCell(cell: GridCell, modifier: Modifier, onClick: () -> Unit) {
+    val first = cell.first
+    Card(
+        onClick = onClick,
+        enabled = first != null,
+        modifier = modifier.heightIn(min = 56.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (first != null) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+            Text(cell.part.name, style = MaterialTheme.typography.labelSmall)
+            if (first != null) {
+                Text(
+                    first.start.time() + if (first.usesWaitGap) " ◐" else "",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (cell.slots.size > 1) Text("+${cell.slots.size - 1} dalších", style = MaterialTheme.typography.labelSmall)
+            } else {
+                Text("plno", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}

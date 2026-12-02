@@ -1,0 +1,108 @@
+package cz.hairmony.data
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Delete
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.RoomDatabase
+import androidx.room.Update
+import cz.hairmony.core.Booking
+import cz.hairmony.core.HairLength
+import cz.hairmony.core.Phase
+import cz.hairmony.core.VisitItem
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+/** Stav SMS připomínky u termínu. */
+object ReminderStatus {
+    const val PENDING = "PENDING"
+    const val SENT = "SENT"
+    const val FAILED = "FAILED"
+    const val NO_MOBILE = "NO_MOBILE"
+    const val DISABLED = "DISABLED"
+}
+
+/** Převod času na „klíč“ (minuty od 1970 v místním čase), aby šlo v databázi hledat podle rozsahu. */
+fun LocalDateTime.toKey(): Long = toEpochSecond(ZoneOffset.UTC) / 60
+fun keyToDateTime(key: Long): LocalDateTime = LocalDateTime.ofEpochSecond(key * 60, 0, ZoneOffset.UTC)
+
+@Entity(tableName = "appointments", indices = [Index("startKey")])
+data class Appointment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clientName: String,
+    val phone: String,
+    val contactLookupKey: String? = null,
+    /** Začátek jako [toKey]. */
+    val startKey: Long,
+    /** Fáze zakódované přes [Phase.encode], např. `W20,P30,W25`. */
+    val phases: String,
+    val durationMin: Int,
+    val hairLength: String,
+    /** Úkony zakódované přes [encodeItems]. */
+    val items: String,
+    /** Čitelný popis úkonů, např. „Barvení komplet“. */
+    val servicesLabel: String,
+    val price: Int,
+    val note: String = "",
+    val calendarEventId: Long? = null,
+    val reminderStatus: String = ReminderStatus.PENDING,
+    val reminderSentAt: Long? = null,
+    val reminderError: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+) {
+    val start: LocalDateTime get() = keyToDateTime(startKey)
+    val end: LocalDateTime get() = start.plusMinutes(durationMin.toLong())
+    val length: HairLength get() = HairLength.fromId(hairLength)
+    fun toBooking(): Booking = Booking(start, Phase.decode(phases))
+}
+
+fun encodeItems(items: List<VisitItem>): String =
+    items.joinToString(";") { "${it.serviceId}:${it.quantity}:${it.minutes ?: ""}" }
+
+fun decodeItems(text: String): List<VisitItem> = text.split(';').filter { it.isNotBlank() }.map {
+    val p = it.split(':')
+    VisitItem(p[0], p.getOrNull(1)?.toIntOrNull() ?: 1, p.getOrNull(2)?.toIntOrNull())
+}
+
+@Dao
+interface AppointmentDao {
+    @Query("SELECT * FROM appointments WHERE startKey >= :fromKey ORDER BY startKey")
+    fun upcoming(fromKey: Long): Flow<List<Appointment>>
+
+    @Query("SELECT * FROM appointments WHERE startKey >= :fromKey AND startKey < :toKey ORDER BY startKey")
+    suspend fun inRange(fromKey: Long, toKey: Long): List<Appointment>
+
+    @Query("SELECT * FROM appointments WHERE phone = :phone ORDER BY startKey DESC LIMIT 1")
+    suspend fun lastForPhone(phone: String): Appointment?
+
+    @Query("SELECT * FROM appointments WHERE id = :id")
+    suspend fun byId(id: Long): Appointment?
+
+    @Query("SELECT * FROM appointments ORDER BY startKey")
+    suspend fun all(): List<Appointment>
+
+    @Insert
+    suspend fun insert(a: Appointment): Long
+
+    @Insert
+    suspend fun insertAll(list: List<Appointment>)
+
+    @Update
+    suspend fun update(a: Appointment)
+
+    @Delete
+    suspend fun delete(a: Appointment)
+
+    @Query("DELETE FROM appointments")
+    suspend fun deleteAll()
+}
+
+@Database(entities = [Appointment::class], version = 1, exportSchema = false)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun appointments(): AppointmentDao
+}

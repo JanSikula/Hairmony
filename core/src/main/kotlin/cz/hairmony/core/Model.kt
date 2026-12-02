@@ -1,0 +1,97 @@
+package cz.hairmony.core
+
+import java.time.DayOfWeek
+import java.time.LocalTime
+
+/** Délka vlasů, podle které se liší cena a čas úkonu. */
+enum class HairLength(val id: String, val label: String) {
+    SHORT("kratke", "Krátké"),
+    MEDIUM("polodlouhe", "Polodlouhé"),
+    LONG("dlouhe", "Dlouhé");
+
+    companion object {
+        fun fromId(id: String): HairLength =
+            entries.firstOrNull { it.id == id } ?: throw IllegalArgumentException("Neznámá délka vlasů: $id")
+    }
+}
+
+/** Jak se úkon účtuje. */
+enum class PriceType {
+    /** Pevná cena podle délky vlasů. */
+    FIXED,
+    /** Cena i čas krát počet kusů (např. alobaly u barevného melíru). */
+    PER_UNIT,
+    /** Hodinová sazba, délku zadá kadeřnice. */
+    HOURLY,
+}
+
+/**
+ * Jeden úkon z ceníku.
+ *
+ * [priceByLength] a [workMinByLength] obsahují null tam, kde se úkon pro danou délku vlasů nedělá.
+ * U [PriceType.HOURLY] je [hourlyRate] sazba za hodinu a čas se zadává při objednání.
+ */
+data class Service(
+    val id: String,
+    val name: String,
+    val priceType: PriceType,
+    val priceByLength: Map<HairLength, Int?>,
+    val workMinByLength: Map<HairLength, Int?>,
+    val waitAfterMin: Int,
+    val hourlyRate: Int? = null,
+    val unit: String? = null,
+    val note: String? = null,
+) {
+    fun isAvailableFor(length: HairLength): Boolean = when (priceType) {
+        PriceType.HOURLY -> true
+        else -> priceByLength[length] != null && workMinByLength[length] != null
+    }
+}
+
+/** Balíček = pojmenovaná řada úkonů v daném pořadí. */
+data class ServicePackage(val id: String, val name: String, val serviceIds: List<String>)
+
+/** Časový úsek v rámci dne, např. 7:00–12:00. Konec je výlučný. */
+data class TimeRange(val from: LocalTime, val to: LocalTime) {
+    init {
+        require(from < to) { "Začátek $from musí být před koncem $to" }
+    }
+
+    operator fun contains(time: LocalTime): Boolean = time >= from && time < to
+}
+
+/** Část dne, podle které se nabízejí termíny (Dopoledne, Odpoledne, Večer). */
+data class DayPart(val name: String, val range: TimeRange)
+
+/** Pracovní doba a části dne pro každý den v týdnu. */
+data class WeekSchedule(
+    val workingHours: Map<DayOfWeek, List<TimeRange>>,
+    val dayParts: Map<DayOfWeek, List<DayPart>>,
+) {
+    fun hoursFor(day: DayOfWeek): List<TimeRange> = workingHours[day].orEmpty()
+    fun partsFor(day: DayOfWeek): List<DayPart> = dayParts[day].orEmpty()
+    fun isWorkingDay(day: DayOfWeek): Boolean = hoursFor(day).isNotEmpty()
+}
+
+/** Pravidla salonu. */
+data class Rules(
+    val maxConcurrentClients: Int,
+    val slotStepMin: Int,
+    val reminderTime: LocalTime,
+    val onlyMobileNumbers: Boolean,
+)
+
+/** Celý ceník načtený ze `sluzby.json`. */
+data class Catalog(
+    val version: Int,
+    val services: List<Service>,
+    val packages: List<ServicePackage>,
+    val schedule: WeekSchedule,
+    val rules: Rules,
+) {
+    private val byId = services.associateBy { it.id }
+
+    fun service(id: String): Service = byId[id] ?: throw IllegalArgumentException("Neznámý úkon: $id")
+    fun findService(id: String): Service? = byId[id]
+    fun packageById(id: String): ServicePackage? = packages.firstOrNull { it.id == id }
+}

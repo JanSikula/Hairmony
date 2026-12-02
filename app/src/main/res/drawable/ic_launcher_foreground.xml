@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Hřeben: hřbet a zuby -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,40 h48 a4,4 0 0 1 4,4 v6 h-56 v-6 a4,4 0 0 1 4,-4 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,50 h4 v20 h-4 z M36,50 h4 v20 h-4 z M44,50 h4 v20 h-4 z M52,50 h4 v20 h-4 z M60,50 h4 v20 h-4 z M68,50 h4 v20 h-4 z M76,50 h4 v20 h-4 z" />
+</vector>

@@ -1,0 +1,58 @@
+package cz.hairmony.data
+
+import cz.hairmony.core.Booking
+import cz.hairmony.core.Interval
+import cz.hairmony.core.formatMinutes
+import cz.hairmony.core.formatPrice
+import java.time.LocalDate
+
+/** Termíny: databáze v telefonu + zápis do kalendáře. */
+class AppointmentRepository(
+    private val dao: AppointmentDao,
+    private val calendar: CalendarRepository,
+    private val settings: AppSettings,
+) {
+    fun upcoming(from: LocalDate) = dao.upcoming(from.atStartOfDay().toKey())
+
+    suspend fun lastForPhone(phone: String): Appointment? = if (phone.isBlank()) null else dao.lastForPhone(phone)
+
+    /** Obsazenost pro hledání termínů: termíny z aplikace (s fázemi) a blokovaný čas z kalendáře. */
+    suspend fun loadSchedule(from: LocalDate, to: LocalDate): Pair<List<Booking>, List<Interval>> {
+        val bookings = dao.inRange(from.minusDays(1).atStartOfDay().toKey(), to.atStartOfDay().toKey())
+            .map { it.toBooking() }
+        val blocked = runCatching { calendar.blockedIntervals(settings.calendarId, from, to) }.getOrDefault(emptyList())
+        return bookings to blocked
+    }
+
+    /** Uloží termín a zapíše ho do kalendáře. */
+    suspend fun create(a: Appointment): Appointment {
+        val id = dao.insert(a)
+        var saved = a.copy(id = id)
+        val eventId = runCatching {
+            calendar.insertEvent(settings.calendarId, eventTitle(saved), eventDescription(saved), saved.start, saved.end)
+        }.getOrNull()
+        if (eventId != null) {
+            saved = saved.copy(calendarEventId = eventId)
+            dao.update(saved)
+        }
+        return saved
+    }
+
+    /** Zruší termín a smaže ho z kalendáře. */
+    suspend fun cancel(a: Appointment) {
+        a.calendarEventId?.let { runCatching { calendar.deleteEvent(it) } }
+        dao.delete(a)
+    }
+
+    suspend fun update(a: Appointment) = dao.update(a)
+
+    private fun eventTitle(a: Appointment) = "${a.clientName} – ${a.servicesLabel}"
+
+    private fun eventDescription(a: Appointment) = buildString {
+        appendLine("${a.servicesLabel} (${a.length.label.lowercase()} vlasy)")
+        appendLine("${formatPrice(a.price)}, ${formatMinutes(a.durationMin)}")
+        if (a.phone.isNotBlank()) appendLine("Tel.: ${a.phone}")
+        if (a.note.isNotBlank()) appendLine(a.note)
+        append("${CalendarRepository.EVENT_MARKER}${a.id}]")
+    }
+}

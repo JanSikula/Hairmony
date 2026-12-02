@@ -1,0 +1,58 @@
+package cz.hairmony.data
+
+import android.content.Context
+import cz.hairmony.core.SmsTemplates
+
+/** Nastavení aplikace uložené v telefonu (zálohuje se spolu s daty). */
+class AppSettings(context: Context) {
+    private val p = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    var calendarId: Long
+        get() = p.getLong(K_CALENDAR, -1L)
+        set(v) = p.edit().putLong(K_CALENDAR, v).apply()
+
+    var salonPhone: String
+        get() = p.getString(K_PHONE, "") ?: ""
+        set(v) = p.edit().putString(K_PHONE, v).apply()
+
+    var remindersEnabled: Boolean
+        get() = p.getBoolean(K_REMINDERS, true)
+        set(v) = p.edit().putBoolean(K_REMINDERS, v).apply()
+
+    var withoutDiacritics: Boolean
+        get() = p.getBoolean(K_NO_DIACRITICS, true)
+        set(v) = p.edit().putBoolean(K_NO_DIACRITICS, v).apply()
+
+    var reminderTemplate: String
+        get() = p.getString(K_REMINDER_TPL, null) ?: SmsTemplates.DEFAULT_REMINDER
+        set(v) = p.edit().putString(K_REMINDER_TPL, v).apply()
+
+    var confirmationTemplate: String
+        get() = p.getString(K_CONFIRM_TPL, null) ?: SmsTemplates.DEFAULT_CONFIRMATION
+        set(v) = p.edit().putString(K_CONFIRM_TPL, v).apply()
+
+    fun toMap(): Map<String, String> = mapOf(
+        K_PHONE to salonPhone,
+        K_REMINDERS to remindersEnabled.toString(),
+        K_NO_DIACRITICS to withoutDiacritics.toString(),
+        K_REMINDER_TPL to reminderTemplate,
+        K_CONFIRM_TPL to confirmationTemplate,
+    )
+
+    fun fromMap(m: Map<String, String>) {
+        m[K_PHONE]?.let { salonPhone = it }
+        m[K_REMINDERS]?.let { remindersEnabled = it.toBoolean() }
+        m[K_NO_DIACRITICS]?.let { withoutDiacritics = it.toBoolean() }
+        m[K_REMINDER_TPL]?.let { reminderTemplate = it }
+        m[K_CONFIRM_TPL]?.let { confirmationTemplate = it }
+    }
+
+    private companion object {
+        const val K_CALENDAR = "calendarId"
+        const val K_PHONE = "salonPhone"
+        const val K_REMINDERS = "remindersEnabled"
+        const val K_NO_DIACRITICS = "withoutDiacritics"
+        const val K_REMINDER_TPL = "reminderTemplate"
+        const val K_CONFIRM_TPL = "confirmationTemplate"
+    }
+}
