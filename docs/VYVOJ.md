@@ -56,8 +56,9 @@ předchozí verze. Klíč je uložený v tajných proměnných repozitáře
 | `SIGNING_KEY_ALIAS` | `hairmony` |
 | `SIGNING_KEY_PASSWORD` | heslo (stejné) |
 
-Dokud nejsou nastavené, sestavení projde, ale APK je podepsané dočasným klíčem
-a další verzi nepůjde nainstalovat přes ni (nutná odinstalace, data se ztratí).
+Klíč je nastavený (prosinec 2026). Kdyby proměnné chyběly, testovací verze z PR se podepíše
+dočasným klíčem, ale ostrá verze z `main` se nevydá vůbec, aby se do telefonu nedostalo APK,
+přes které nepůjde další aktualizace.
 **Klíč nikdy neztraťte a nesdílejte.** Záloha klíče je ve složce projektu `hairmony/podpisovy-klic/`.
 
 ## Omezení MVP a další etapy

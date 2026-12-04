@@ -43,9 +43,19 @@ jobs:
             echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "APK bude podepsané stálým klíčem."
+          elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "::error::Chybí tajné proměnné s podpisovým klíčem (viz docs/VYVOJ.md). Ostrá verze se bez nich nevydá."
+            exit 1
           else
             echo "::warning::Chybí tajné proměnné s podpisovým klíčem (viz docs/VYVOJ.md). APK se podepíše dočasným klíčem a aktualizace přes starší verzi nepůjde."
           fi
+
+      - name: Kontrola podpisu
+        if: env.SIGNING_KEYSTORE_PATH != ''
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: keytool -list -keystore "$SIGNING_KEYSTORE_PATH" -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" > /dev/null
 
       - name: Sestavení APK
         env:
