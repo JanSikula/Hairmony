@@ -35,6 +35,9 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 1. V repozitáři otevřete **Releases** a stáhněte nejnovější `Hairmony-x.y.z.apk`
    (testovací verze z pull requestů jsou označené jako *Pre-release*).
 2. Na telefonu soubor otevřete a povolte instalaci z neznámých zdrojů.
+   Při prvním spuštění aplikace povolte kalendář a SMS (každé má na hlavní obrazovce vlastní tlačítko).
+   Android u aplikací mimo Obchod Play povolení SMS blokuje jako „omezené nastavení“: aplikace pak ukáže návod
+   (Nastavení aplikace → ⋮ → Povolit omezená nastavení → Oprávnění → SMS → Povolit).
 3. Doporučení: aplikace [Obtainium](https://obtainium.imranr.dev/) umí hlídat Releases a nabízet aktualizace.
    Protože je repozitář soukromý, potřebuje GitHub token (Obtainium → nastavení → GitHub).
 

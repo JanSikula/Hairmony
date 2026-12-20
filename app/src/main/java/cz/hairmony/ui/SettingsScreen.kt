@@ -1,6 +1,5 @@
 package cz.hairmony.ui
 
-import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -34,7 +33,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,9 +60,11 @@ fun SettingsScreen(onBack: () -> Unit) {
     val settings = container.settings
     val scope = rememberCoroutineScope()
 
-    var refresh by remember { mutableIntStateOf(0) }
-    val calendars = remember(refresh) { runCatching { container.calendar.writableCalendars() }.getOrDefault(emptyList()) }
-    val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+    val calendarPerm = rememberPermissionRequest(CALENDAR_PERMISSIONS, CALENDAR_SETTINGS_HINT)
+    val smsPerm = rememberPermissionRequest(SMS_PERMISSIONS, SMS_SETTINGS_HINT)
+    val calendars = remember(calendarPerm.granted) {
+        runCatching { container.calendar.writableCalendars() }.getOrDefault(emptyList())
+    }
 
     var calendarId by remember { mutableLongStateOf(settings.calendarId) }
     var salonPhone by remember { mutableStateOf(settings.salonPhone) }
@@ -107,10 +107,8 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             // --- Kalendář ---
             Text("Kalendář pro termíny", style = MaterialTheme.typography.titleMedium)
-            if (!container.calendar.hasPermission()) {
-                OutlinedButton(onClick = {
-                    calendarPermission.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
-                }) { Text("Povolit přístup ke kalendáři") }
+            if (!calendarPerm.granted) {
+                OutlinedButton(onClick = calendarPerm.request) { Text("Povolit přístup ke kalendáři") }
             } else if (calendars.isEmpty()) {
                 Text("V telefonu není žádný kalendář, do kterého jde zapisovat.")
             }
@@ -141,6 +139,10 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             // --- SMS ---
             Text("SMS", style = MaterialTheme.typography.titleMedium)
+            if (!smsPerm.granted) {
+                Text("Aplikace zatím nemá povolení posílat SMS.", color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = smsPerm.request) { Text("Povolit SMS") }
+            }
             OutlinedTextField(
                 value = salonPhone,
                 onValueChange = {

@@ -1,9 +1,5 @@
 package cz.hairmony.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import cz.hairmony.HairmonyApp
 import cz.hairmony.core.formatMinutes
 import cz.hairmony.core.formatPrice
@@ -50,12 +44,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-
-private val PERMISSIONS = arrayOf(
-    Manifest.permission.SEND_SMS,
-    Manifest.permission.READ_CALENDAR,
-    Manifest.permission.WRITE_CALENDAR,
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,14 +55,12 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit) {
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Appointment?>(null) }
     var smsFor by remember { mutableStateOf<Appointment?>(null) }
-    var refresh by remember { mutableIntStateOf(0) }
-    val missing = remember(refresh) {
-        PERMISSIONS.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+    // Každé oprávnění zvlášť: odmítnutí SMS nesmí blokovat kalendář a naopak.
+    val calendarPerm = rememberPermissionRequest(CALENDAR_PERMISSIONS, CALENDAR_SETTINGS_HINT)
+    val smsPerm = rememberPermissionRequest(SMS_PERMISSIONS, SMS_SETTINGS_HINT)
 
-    // Při otevření aplikace dohnat připomínky, které telefon na pozadí odložil.
-    LaunchedEffect(refresh) { withContext(Dispatchers.IO) { container.reminders.sendDue() } }
+    // Při otevření aplikace (a po povolení SMS) dohnat připomínky, které telefon na pozadí odložil.
+    LaunchedEffect(smsPerm.granted) { withContext(Dispatchers.IO) { container.reminders.sendDue() } }
 
     Scaffold(
         topBar = {
@@ -98,15 +84,25 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (missing.isNotEmpty()) {
+            if (!calendarPerm.granted) {
                 item {
                     WarningCard(
-                        "Aplikace potřebuje přístup ke kalendáři (zápis termínů) a k SMS (připomínky).",
-                        "Povolit",
-                    ) { launcher.launch(missing.toTypedArray()) }
+                        "Aplikace potřebuje přístup ke kalendáři, aby do něj zapisovala termíny.",
+                        "Povolit kalendář",
+                        calendarPerm.request,
+                    )
                 }
             }
-            if (container.settings.calendarId < 0) {
+            if (!smsPerm.granted) {
+                item {
+                    WarningCard(
+                        "Bez povolení SMS se klientkám neodešlou připomínky ani potvrzení.",
+                        "Povolit SMS",
+                        smsPerm.request,
+                    )
+                }
+            }
+            if (calendarPerm.granted && container.settings.calendarId < 0) {
                 item {
                     WarningCard("Vyberte kalendář, do kterého se mají termíny zapisovat.", "Otevřít nastavení", onSettings)
                 }
