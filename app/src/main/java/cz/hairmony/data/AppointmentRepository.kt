@@ -17,8 +17,9 @@ class AppointmentRepository(
     suspend fun lastForPhone(phone: String): Appointment? = if (phone.isBlank()) null else dao.lastForPhone(phone)
 
     /** Obsazenost pro hledání termínů: termíny z aplikace (s fázemi) a blokovaný čas z kalendáře. */
-    suspend fun loadSchedule(from: LocalDate, to: LocalDate): Pair<List<Booking>, List<Interval>> {
+    suspend fun loadSchedule(from: LocalDate, to: LocalDate, excludeId: Long? = null): Pair<List<Booking>, List<Interval>> {
         val bookings = dao.inRange(from.minusDays(1).atStartOfDay().toKey(), to.atStartOfDay().toKey())
+            .filter { it.id != excludeId }
             .map { it.toBooking() }
         val blocked = runCatching { calendar.blockedIntervals(settings.calendarId, from, to) }.getOrDefault(emptyList())
         return bookings to blocked
@@ -70,6 +71,21 @@ class AppointmentRepository(
         runCatching { calendar.deleteAppEvents(settings.calendarId) }
         dao.deleteAll()
         return all.size
+    }
+
+    /**
+     * Uloží úpravu termínu (jiné úkony nebo čas). Událost v kalendáři se nahradí novou.
+     * Při změně začátku se připomínka pošle znovu.
+     */
+    suspend fun reschedule(old: Appointment, updated: Appointment): Appointment {
+        old.calendarEventId?.let { runCatching { calendar.deleteEvent(it) } }
+        val timeChanged = old.startKey != updated.startKey
+        var a = updated.copy(id = old.id, calendarEventId = null, createdAt = old.createdAt)
+        if (timeChanged && a.reminderStatus in setOf(ReminderStatus.SENT, ReminderStatus.FAILED)) {
+            a = a.copy(reminderStatus = ReminderStatus.PENDING, reminderSentAt = null, reminderError = null)
+        }
+        dao.update(a)
+        return writeToCalendar(a).getOrDefault(a)
     }
 
     /** Zruší termín a smaže ho z kalendáře. */

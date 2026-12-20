@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { HOME, NEW, SLOTS, SETTINGS, CLIENTS, CLIENT }
+enum class Screen { HOME, NEW, SLOTS, PICK_CLIENT, SETTINGS, CLIENTS, CLIENT }
 
 @Composable
 fun HairmonyRoot() {
@@ -36,6 +36,7 @@ fun HairmonyRoot() {
     BackHandler(enabled = screen != Screen.HOME) {
         screen = when (screen) {
             Screen.SLOTS -> Screen.NEW
+            Screen.PICK_CLIENT -> Screen.SLOTS
             Screen.CLIENT -> Screen.CLIENTS
             else -> Screen.HOME
         }
@@ -49,6 +50,10 @@ fun HairmonyRoot() {
             },
             onSettings = { screen = Screen.SETTINGS },
             onClients = { screen = Screen.CLIENTS },
+            onEdit = { a ->
+                booking.startEdit(a)
+                screen = Screen.NEW
+            },
         )
         Screen.NEW -> NewBookingScreen(
             vm = booking,
@@ -61,6 +66,12 @@ fun HairmonyRoot() {
         Screen.SLOTS -> SlotsScreen(
             vm = booking,
             onBack = { screen = Screen.NEW },
+            onBooked = { screen = Screen.HOME },
+            onPickClient = { screen = Screen.PICK_CLIENT },
+        )
+        Screen.PICK_CLIENT -> ClientPickScreen(
+            vm = booking,
+            onBack = { screen = Screen.SLOTS },
             onBooked = { screen = Screen.HOME },
         )
         Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })

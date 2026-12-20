@@ -51,6 +51,14 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     var note by mutableStateOf("")
     val items = mutableStateListOf<VisitItem>()
 
+    /** Upravovaný termín, nebo null u nového. */
+    var editing by mutableStateOf<Appointment?>(null)
+        private set
+
+    /** Čas vybraný v mřížce, klientka se vybírá až potom. */
+    var pickedSlot by mutableStateOf<Slot?>(null)
+    var saveToContacts by mutableStateOf(true)
+
     // Filtry mřížky termínů
     var hiddenParts by mutableStateOf(setOf<String>())
     var hiddenDays by mutableStateOf(setOf<DayOfWeek>())
@@ -74,6 +82,9 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     fun reset() {
+        editing = null
+        pickedSlot = null
+        saveToContacts = true
         clientName = ""
         phone = ""
         lookupKey = null
@@ -88,15 +99,32 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         grid = GridUi.Loading
     }
 
+    /** Načte termín k úpravě: úkony, délku vlasů, poznámku a klientku. */
+    fun startEdit(a: Appointment) {
+        reset()
+        editing = a
+        clientName = a.clientName
+        phone = a.phone
+        lookupKey = a.contactLookupKey
+        noSms = a.reminderStatus == ReminderStatus.DISABLED
+        length = a.length
+        note = a.note
+        items.addAll(cz.hairmony.data.decodeItems(a.items))
+        packageName = a.servicesLabel.takeIf { label -> catalog.packages.any { it.name == label } }
+        fromDate = maxOf(LocalDate.now(), a.start.toLocalDate().minusDays(3))
+    }
+
+    /** Klientka z kartotéky. */
+    fun setClient(name: String, phone: String) {
+        clientName = name
+        this.phone = phone
+        lookupKey = null
+    }
+
     fun setContact(c: PickedContact) {
         clientName = c.name
         phone = c.phone
         lookupKey = c.lookupKey
-        // Délka vlasů z minulé návštěvy.
-        viewModelScope.launch {
-            val last = withContext(Dispatchers.IO) { container.appointments.lastForPhone(c.phone) }
-            if (last != null) length = last.length
-        }
     }
 
     fun applyPackage(id: String) {
@@ -142,7 +170,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             grid = try {
                 val (bookings, blocked) = withContext(Dispatchers.IO) {
-                    container.appointments.loadSchedule(from, from.plusDays(70))
+                    container.appointments.loadSchedule(from, from.plusDays(70), excludeId = editing?.id)
                 }
                 val rows = withContext(Dispatchers.Default) {
                     SlotFinder(catalog).grid(from, 40, p.phases, bookings, blocked, notBefore = LocalDateTime.now())
@@ -165,17 +193,19 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     fun nearest(rows: List<GridRow>): List<Slot> =
         visibleRows(rows).flatMap { row -> row.cells.mapNotNull { it.first } }.take(3)
 
-    /** Uloží termín. Vrací uložený termín. */
+    /** Uloží nový termín, nebo úpravu termínu. Vrací uložený termín. */
     suspend fun book(slot: Slot): Appointment {
         val p = plan.getOrThrow()
+        val normalizedPhone = Phones.classify(phone).normalized.ifEmpty { phone.trim() }
         val status = when {
             noSms -> ReminderStatus.DISABLED
             phoneType != PhoneType.MOBILE -> ReminderStatus.NO_MOBILE
-            else -> ReminderStatus.PENDING
+            else -> editing?.reminderStatus?.takeIf { it != ReminderStatus.DISABLED && it != ReminderStatus.NO_MOBILE }
+                ?: ReminderStatus.PENDING
         }
         val a = Appointment(
             clientName = clientName.trim(),
-            phone = phone.trim(),
+            phone = normalizedPhone,
             contactLookupKey = lookupKey,
             startKey = slot.start.toKey(),
             phases = Phase.encode(p.phases),
@@ -186,8 +216,34 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
             price = p.totalPrice,
             note = note.trim(),
             reminderStatus = status,
+            reminderSentAt = editing?.reminderSentAt,
         )
-        return withContext(Dispatchers.IO) { container.appointments.create(a) }
+        val old = editing
+        return withContext(Dispatchers.IO) {
+            if (old != null) {
+                container.appointments.reschedule(old, a)
+            } else {
+                runCatching { container.history.dao.ensureClient(a.clientName, a.phone) }
+                container.appointments.create(a)
+            }
+        }
+    }
+
+    /** Uloží novou klientku do Google Kontaktů (účet vybraného kalendáře). Vrací chybu nebo null. */
+    suspend fun saveNewContact(): String? = withContext(Dispatchers.IO) {
+        val account = runCatching {
+            container.calendar.writableCalendars().firstOrNull { it.id == container.settings.calendarId }?.account
+        }.getOrNull()
+        container.contacts.insert(clientName.trim(), phone.trim(), account)
+    }
+
+    /** Slot pro ponechání původního času při úpravě. */
+    fun keepTimeSlot(): Slot? {
+        val e = editing ?: return null
+        val p = plan.getOrNull() ?: return null
+        return Slot(e.start, e.start.plusMinutes(p.totalMinutes.toLong()), catalog.schedule.partsFor(e.start.dayOfWeek)
+            .firstOrNull { e.start.toLocalTime() in it.range } ?: catalog.schedule.partsFor(e.start.dayOfWeek).firstOrNull()
+            ?: return null, usesWaitGap = false)
     }
 
     fun confirmationText(a: Appointment): String = container.reminders.confirmationText(a)

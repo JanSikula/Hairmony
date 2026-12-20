@@ -124,6 +124,17 @@ abstract class ClientDao {
     @Query("DELETE FROM client_notes")
     abstract suspend fun deleteNotes()
 
+    /** Přidá klientku do kartotéky, pokud tam ještě není (podle telefonu, jinak podle jména). */
+    @Transaction
+    open suspend fun ensureClient(name: String, phone: String): Long {
+        if (phone.isNotBlank()) byPhone(phone)?.let { return it.id }
+        byName(name)?.let { if (phone.isBlank() || it.phone.isBlank()) return it.id }
+        return insert(Client(name = name, phone = phone, contactNotes = "", fromContact = true))
+    }
+
+    @Query("SELECT * FROM clients WHERE name = :name LIMIT 1")
+    abstract suspend fun byName(name: String): Client?
+
     /** Smaže celou kartotéku (klientky, historii, poznámky). */
     @Transaction
     open suspend fun clearAll() {

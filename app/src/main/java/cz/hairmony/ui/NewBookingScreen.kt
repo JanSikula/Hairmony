@@ -63,15 +63,12 @@ import cz.hairmony.core.formatPrice
 @Composable
 fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () -> Unit) {
     val context = LocalContext.current
-    val pickContact = rememberLauncherForActivityResult(PickPhoneContact()) { picked ->
-        if (picked != null) vm.setContact(picked)
-    }
     val plan = vm.plan
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Nový termín") },
+                title = { Text(if (vm.editing != null) "Upravit termín" else "Nový termín – úkony") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zpět") }
                 },
@@ -86,61 +83,15 @@ fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () ->
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // --- Klientka ---
-            Text("Klientka", style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = {
-                try {
-                    pickContact.launch(Unit)
-                } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(context, "Kontakty nejdou otevřít", Toast.LENGTH_SHORT).show()
-                }
-            }) {
-                Icon(Icons.Default.Person, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Vybrat z kontaktů")
+            vm.editing?.let { e ->
+                Text("Úprava termínu", style = MaterialTheme.typography.titleMedium)
+                Text("${e.clientName} · ${e.start.toLocalDate().dayLabel()} ${e.start.time()}", fontWeight = FontWeight.Medium)
+                Text(
+                    "Změňte úkony a pak vyberte nový čas, nebo ponechte původní.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                HorizontalDivider()
             }
-            OutlinedTextField(
-                value = vm.clientName,
-                onValueChange = { vm.clientName = it },
-                label = { Text("Jméno") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = vm.phone,
-                onValueChange = {
-                    vm.phone = it
-                    vm.lookupKey = null
-                },
-                label = { Text("Telefon") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                supportingText = {
-                    Text(
-                        when (vm.phoneType) {
-                            PhoneType.MOBILE -> "Mobil, SMS připomínka půjde"
-                            PhoneType.LANDLINE -> "Pevná linka, SMS se neposílá"
-                            PhoneType.INVALID -> if (vm.phone.isBlank()) "Bez telefonu se SMS neposílá" else "Neplatné číslo"
-                        },
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = vm.noSms, onCheckedChange = { vm.noSms = it })
-                Text("Neposílat této klientce SMS")
-            }
-            if (vm.lookupKey == null && vm.clientName.isNotBlank() && vm.phone.isNotBlank()) {
-                TextButton(onClick = {
-                    try {
-                        context.startActivity(newContactIntent(vm.clientName, vm.phone))
-                    } catch (e: ActivityNotFoundException) {
-                        Toast.makeText(context, "Kontakty nejdou otevřít", Toast.LENGTH_SHORT).show()
-                    }
-                }) { Text("Uložit novou klientku do Kontaktů") }
-            }
-
-            HorizontalDivider()
 
             // --- Délka vlasů ---
             Text("Délka vlasů", style = MaterialTheme.typography.titleMedium)
@@ -262,9 +213,9 @@ fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () ->
 
             Button(
                 onClick = onFindSlot,
-                enabled = vm.clientName.isNotBlank() && plan.isSuccess,
+                enabled = plan.isSuccess,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text("Najít termín") }
+            ) { Text(if (vm.editing != null) "Vybrat čas" else "Najít termín") }
         }
     }
 }

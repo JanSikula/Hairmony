@@ -10,6 +10,7 @@ import cz.hairmony.data.AppSettings
 import cz.hairmony.data.AppointmentRepository
 import cz.hairmony.data.Backup
 import cz.hairmony.data.CalendarRepository
+import cz.hairmony.data.ContactsWriter
 import cz.hairmony.data.FutureMigration
 import cz.hairmony.data.HistoryImporter
 import cz.hairmony.data.MIGRATION_1_2
@@ -43,5 +44,6 @@ class AppContainer(context: Context) {
     val reminders = ReminderService(db.appointments(), settings, sms, catalog)
     val backup = Backup(db.appointments(), settings)
     val history = HistoryImporter(db.clients())
+    val contacts = ContactsWriter(context)
     val migration = FutureMigration(db.clients(), db.appointments(), appointments, catalog)
 }

@@ -18,6 +18,15 @@
 | `app/src/main/java/cz/hairmony/sms/` | odesílání SMS a plánování připomínek (WorkManager) |
 | `app/src/main/java/cz/hairmony/ui/` | obrazovky: přehled, nový termín, výběr termínu, nastavení |
 
+## Postup objednání a úpravy
+
+`NewBookingScreen` (úkony) → `SlotsScreen` (čas) → `ClientPickScreen` (kartotéka / kontakty telefonu / nová
+klientka). Nová klientka se zapíše do Google kontaktů přes `ContactsWriter` (oprávnění `WRITE_CONTACTS`,
+účet = účet vybraného kalendáře) a do kartotéky (`ClientDao.ensureClient`). Úprava termínu (`BookingViewModel.startEdit`)
+jde přes stejné obrazovky bez výběru klientky; mřížka nepočítá s upravovaným termínem a nabídne i „Ponechat
+původní čas“. Uložení: `AppointmentRepository.reschedule` (nová událost v kalendáři, při změně času znovu SMS).
+Přehled kreslí `DayTimeline`: fáze práce a působení v měřítku 1,6 dp za minutu, překrývající se termín ve druhé dráze.
+
 ## Jak se počítá termín
 
 Každý úkon = práce (kadeřnice obsazená) a případně působení (kadeřnice volná).

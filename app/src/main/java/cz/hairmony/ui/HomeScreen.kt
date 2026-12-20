@@ -50,7 +50,7 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit) {
+fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit, onEdit: (Appointment) -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     val today = remember { LocalDate.now() }
@@ -147,17 +147,8 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
                 }
                 val appts = list.filter { it.start.toLocalDate() == date }
                 val entries = otherEntries.filter { it.start.toLocalDate() == date }
-                val rows: List<Any> = (appts + entries).sortedBy {
-                    when (it) {
-                        is Appointment -> it.start
-                        else -> (it as CalendarEntry).start
-                    }
-                }
-                items(rows, key = { if (it is Appointment) "a${it.id}" else "c${(it as CalendarEntry).id}-${it.start}" }) { row ->
-                    when (row) {
-                        is Appointment -> AppointmentCard(row) { selected = row }
-                        is CalendarEntry -> CalendarEntryCard(row) { selectedEntry = row }
-                    }
+                item(key = "t$date") {
+                    DayTimeline(appts, entries, onAppointment = { selected = it }, onEntry = { selectedEntry = it })
                 }
             }
         }
@@ -190,10 +181,16 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
                         }
                     }) { Text("Ano, zrušit") }
                 } else {
-                    TextButton(onClick = {
-                        smsFor = a
-                        selected = null
-                    }) { Text("Poslat SMS") }
+                    Row {
+                        TextButton(onClick = {
+                            selected = null
+                            onEdit(a)
+                        }) { Text("Upravit") }
+                        TextButton(onClick = {
+                            smsFor = a
+                            selected = null
+                        }) { Text("SMS") }
+                    }
                 }
             },
             dismissButton = {

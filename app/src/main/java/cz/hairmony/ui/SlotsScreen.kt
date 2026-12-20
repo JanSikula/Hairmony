@@ -40,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +66,7 @@ import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit) {
+fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, onPickClient: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     val scope = rememberCoroutineScope()
@@ -94,7 +95,7 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit) 
         Column(Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "${vm.clientName} · ${vm.servicesLabel}" +
+                    (if (vm.editing != null) "${vm.clientName} · " else "") + vm.servicesLabel +
                         (plan?.let { " · ${formatMinutes(it.totalMinutes)}" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -153,6 +154,11 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit) 
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         item {
+                            vm.keepTimeSlot()?.let { keep ->
+                                OutlinedButton(onClick = { picked = keep }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Ponechat původní čas ${keep.start.toLocalDate().dayLabel()} ${keep.start.time()}")
+                                }
+                            }
                             Text("Nejbližší volné", style = MaterialTheme.typography.titleSmall)
                             if (nearest.isEmpty()) Text("Žádný volný termín")
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,12 +227,22 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit) 
         )
     }
 
-    picked?.let { s ->
+    // Nový termín: po výběru času se vybírá klientka.
+    LaunchedEffect(picked) {
+        val s = picked
+        if (s != null && vm.editing == null) {
+            vm.pickedSlot = s
+            picked = null
+            onPickClient()
+        }
+    }
+
+    picked?.takeIf { vm.editing != null }?.let { s ->
         val canSms = !vm.noSms && vm.phoneType == PhoneType.MOBILE
-        var sendConfirmation by remember(s) { mutableStateOf(canSms) }
+        var sendConfirmation by remember(s) { mutableStateOf(canSms && s.start != vm.editing?.start) }
         AlertDialog(
             onDismissRequest = { picked = null },
-            title = { Text("Zapsat termín?") },
+            title = { Text("Uložit změnu termínu?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(vm.clientName, fontWeight = FontWeight.Bold)
@@ -237,7 +253,7 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit) 
                     if (canSms) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = sendConfirmation, onCheckedChange = { sendConfirmation = it })
-                            Text("Poslat potvrzující SMS")
+                            Text("Poslat SMS o změně")
                         }
                     }
                 }
@@ -251,14 +267,14 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit) 
                             if (sendConfirmation && canSms) {
                                 booked = a
                             } else {
-                                Toast.makeText(context, "Termín zapsán", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Termín uložen", Toast.LENGTH_SHORT).show()
                                 onBooked()
                             }
                         } catch (e: Exception) {
                             Toast.makeText(context, "Chyba: ${e.message}", Toast.LENGTH_LONG).show()
                         }
                     }
-                }) { Text("Zapsat") }
+                }) { Text("Uložit") }
             },
             dismissButton = { TextButton(onClick = { picked = null }) { Text("Zpět") } },
         )

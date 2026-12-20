@@ -25,6 +25,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 
 val SMS_PERMISSIONS = arrayOf(Manifest.permission.SEND_SMS)
 val CALENDAR_PERMISSIONS = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+val CONTACTS_PERMISSIONS = arrayOf(Manifest.permission.WRITE_CONTACTS)
+const val CONTACTS_SETTINGS_HINT = "Povolte v nastavení aplikace Oprávnění → Kontakty → Povolit."
 
 const val SMS_SETTINGS_HINT =
     "Android povolení SMS nepustil. U aplikací instalovaných mimo Obchod Play je to tzv. omezené nastavení.\n\n" +

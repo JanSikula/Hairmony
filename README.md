@@ -8,9 +8,13 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 
 ## Co umí
 
-- **Nový termín:** klientka z Kontaktů (nebo ručně), délka vlasů, balíček nebo jednotlivé úkony v pořadí.
-  Aplikace hned ukáže cenu a délku, např. *660 Kč · 1 h 37 min, z toho 30 min působení*.
-  Délka vlasů se předvyplní z minulé návštěvy.
+- **Nový termín** ve třech krocích: 1) délka vlasů a úkony (balíček nebo jednotlivé úkony v pořadí, hned je vidět
+  cena a délka, např. *660 Kč · 1 h 30 min, z toho 30 min působení*), 2) čas v mřížce, 3) klientka z kartotéky,
+  z kontaktů telefonu, nebo nová. Nová klientka se uloží do Google kontaktů (účet vybraného kalendáře).
+- **Úprava termínu:** klepnutím na termín → *Upravit*: změna úkonů a nový čas (nebo ponechat původní).
+  Událost v kalendáři se nahradí, při změně času se připomínka pošle znovu.
+- **Přehled jako časová osa:** práce je plný blok, působení světlý blok (mezera). Klientka zapsaná do působení
+  jiné klientky je odsazená vpravo se značkou ◐. V Google Kalendáři je termín jednou událostí na celou dobu.
 - **Hledání termínu:** mřížka 14 pracovních dní, v každém dni políčka podle části dne
   (Po/St/Pá dopoledne a odpoledne, Út/Čt odpoledne a večer). V políčku je nejbližší volný čas,
   klepnutím se ukážou všechny možnosti po 15 minutách. Nahoře jsou 3 nejbližší volné termíny
