@@ -35,14 +35,14 @@ class SlotFinderTest {
 
     @Test
     fun `termin nepresahne obed ani konec dne`() {
-        // Střih komplet, dlouhé vlasy = 100 min.
+        // Střih komplet, dlouhé vlasy = 90 min.
         val t = times(finder.slotsForDay(MONDAY, strihDlouhe, emptyList()))
-        assertTrue(LocalTime.of(10, 15) in t, "10:15–11:55 se vejde před oběd")
-        assertFalse(LocalTime.of(10, 30) in t, "10:30 by zasahovalo do oběda")
+        assertTrue(LocalTime.of(10, 30) in t, "10:30–12:00 se vejde před oběd")
+        assertFalse(LocalTime.of(10, 45) in t, "10:45 by zasahovalo do oběda")
         assertFalse(LocalTime.of(12, 0) in t, "v obědě se nezačíná")
         assertTrue(LocalTime.of(13, 0) in t)
-        assertFalse(LocalTime.of(14, 0) in t, "14:00 + 100 min přesáhne 15:30")
-        assertTrue(LocalTime.of(13, 45) in t, "13:45–15:25 se vejde")
+        assertTrue(LocalTime.of(14, 0) in t, "14:00–15:30 se vejde")
+        assertFalse(LocalTime.of(14, 15) in t, "14:15 + 90 min přesáhne 15:30")
     }
 
     @Test
@@ -61,13 +61,13 @@ class SlotFinderTest {
 
     @Test
     fun `prace se neprekryva s jinou klientkou`() {
-        val existing = listOf(Booking(at(MONDAY, 9), strihDlouhe)) // 9:00–10:40
+        val existing = listOf(Booking(at(MONDAY, 9), strihDlouhe)) // 9:00–10:30
         val t = times(finder.slotsForDay(MONDAY, zastrih, existing))
         assertTrue(LocalTime.of(8, 45) in t)
         assertFalse(LocalTime.of(8, 55) in t)
         assertFalse(LocalTime.of(9, 0) in t)
-        assertFalse(LocalTime.of(10, 30) in t)
-        assertTrue(LocalTime.of(10, 45) in t)
+        assertFalse(LocalTime.of(10, 15) in t)
+        assertTrue(LocalTime.of(10, 30) in t)
     }
 
     @Test
@@ -161,7 +161,7 @@ class SlotFinderTest {
     @Test
     fun `nejblizsi terminy od zadaneho data a casu`() {
         val slots = finder.nearest(at(MONDAY, 14), 3, strihDlouhe, emptyList())
-        // Po 14:00 se 100 min už nevejde, další je úterý odpoledne, úterý večer, středa dopoledne.
-        assertEquals(listOf(at(TUESDAY, 13), at(TUESDAY, 17), at(TUESDAY.plusDays(1), 7)), slots.map { it.start })
+        // 14:00–15:30 se ještě vejde, další je úterý odpoledne a úterý večer.
+        assertEquals(listOf(at(MONDAY, 14), at(TUESDAY, 13), at(TUESDAY, 17)), slots.map { it.start })
     }
 }

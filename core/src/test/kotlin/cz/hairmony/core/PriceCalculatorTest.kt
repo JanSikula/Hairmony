@@ -19,20 +19,20 @@ class PriceCalculatorTest {
     fun `balicky odpovidaji zadani`() {
         val expected = listOf(
             Triple("foukana_komplet", SHORT, Triple(210, 25, 0)),
-            Triple("foukana_komplet", MEDIUM, Triple(320, 37, 0)),
-            Triple("foukana_komplet", LONG, Triple(460, 55, 0)),
+            Triple("foukana_komplet", MEDIUM, Triple(320, 30, 0)),
+            Triple("foukana_komplet", LONG, Triple(460, 50, 0)),
             Triple("strih_komplet", SHORT, Triple(400, 45, 0)),
-            Triple("strih_komplet", MEDIUM, Triple(550, 67, 0)),
-            Triple("strih_komplet", LONG, Triple(750, 100, 0)),
+            Triple("strih_komplet", MEDIUM, Triple(550, 60, 0)),
+            Triple("strih_komplet", LONG, Triple(750, 90, 0)),
             Triple("barveni_komplet", SHORT, Triple(510, 45, 30)),
-            Triple("barveni_komplet", MEDIUM, Triple(660, 67, 30)),
-            Triple("barveni_komplet", LONG, Triple(960, 100, 30)),
+            Triple("barveni_komplet", MEDIUM, Triple(660, 60, 30)),
+            Triple("barveni_komplet", LONG, Triple(960, 90, 30)),
             Triple("barveni_strih_komplet", SHORT, Triple(710, 65, 30)),
-            Triple("barveni_strih_komplet", MEDIUM, Triple(910, 97, 30)),
-            Triple("barveni_strih_komplet", LONG, Triple(1280, 145, 30)),
+            Triple("barveni_strih_komplet", MEDIUM, Triple(910, 90, 30)),
+            Triple("barveni_strih_komplet", LONG, Triple(1280, 130, 30)),
             Triple("trvala_strih_komplet", SHORT, Triple(730, 85, 0)),
-            Triple("trvala_strih_komplet", MEDIUM, Triple(970, 117, 0)),
-            Triple("trvala_strih_komplet", LONG, Triple(1280, 160, 0)),
+            Triple("trvala_strih_komplet", MEDIUM, Triple(970, 110, 0)),
+            Triple("trvala_strih_komplet", LONG, Triple(1280, 150, 0)),
         )
         for ((id, len, exp) in expected) {
             val plan = pkg(id, len)

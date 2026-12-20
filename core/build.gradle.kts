@@ -23,6 +23,8 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
     systemProperty("sluzby", rootProject.file("app/src/main/assets/sluzby.json").absolutePath)
+    // Změna ceníku musí testy spustit znovu.
+    inputs.file(rootProject.file("app/src/main/assets/sluzby.json"))
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
