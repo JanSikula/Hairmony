@@ -23,14 +23,14 @@ jobs:
     env:
       VERSION: 0.1.${{ github.run_number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Testy (hledání termínů, výpočet ceny, SMS)
         run: ./gradlew :core:test
@@ -67,7 +67,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "Hairmony-$VERSION.apk"
 
       # Pomocná kopie; APK se doručuje přes Releases, proto plná kvóta úložiště sestavení nezastaví.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
           name: Hairmony-${{ env.VERSION }}
