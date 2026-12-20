@@ -66,10 +66,13 @@ jobs:
           ./gradlew :app:assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "Hairmony-$VERSION.apk"
 
+      # Pomocná kopie; APK se doručuje přes Releases, proto plná kvóta úložiště sestavení nezastaví.
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: Hairmony-${{ env.VERSION }}
           path: Hairmony-*.apk
+          retention-days: 7
 
       - name: Vydání (main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

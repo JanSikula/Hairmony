@@ -43,6 +43,22 @@ působení. Termín projde, když:
 - Česká čísla začínající 6 nebo 7 jsou mobilní, ostatní (2–5, 8, 9) se přeskočí.
   Zahraniční čísla se považují za mobilní.
 
+## Oprávnění
+
+- Kalendář (`READ/WRITE_CALENDAR`) a SMS (`SEND_SMS`) se žádají zvlášť, každé má na přehledu
+  vlastní kartu a tlačítko (`ui/Permissions.kt`, `rememberPermissionRequest`). Odmítnutí jednoho
+  neblokuje druhé.
+- Aplikace se instaluje mimo Google Play, proto Android (od verze 13) bere SMS jako „omezené nastavení“
+  a systémový dotaz jen zablokuje. Když se Android už nezeptá (zamítnuto natrvalo nebo omezené
+  nastavení), aplikace ukáže návod a otevře nastavení aplikace:
+  ⋮ → Povolit omezená nastavení → Oprávnění → SMS → Povolit.
+- Stav oprávnění se načte znovu po každém návratu do aplikace.
+
+## Sestavení (GitHub Actions)
+
+APK se doručuje přes Releases. Kopie v *Artifacts* je jen pomocná (drží se 7 dní) a její selhání
+(např. vyčerpaná kvóta úložiště) sestavení nezastaví.
+
 ## Podpisový klíč (jednorázové nastavení)
 
 Android dovolí nainstalovat aktualizaci jen tehdy, když je podepsaná stejným klíčem jako
