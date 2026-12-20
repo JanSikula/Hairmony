@@ -1,0 +1,182 @@
+package cz.hairmony.data
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import cz.hairmony.core.ImportedHistory
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+
+/** Klientka v kartotéce (zatím jen z importu historie). */
+@Entity(tableName = "clients", indices = [Index("phone")])
+data class Client(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val phone: String,
+    /** Celá poznámka z Google Kontaktů beze změn. */
+    val contactNotes: String,
+    /** false = jméno jen z kalendáře, kontakt se nenašel. */
+    val fromContact: Boolean,
+)
+
+/** Minulá návštěva převzatá z kalendáře. */
+@Entity(tableName = "history_visits", indices = [Index("clientId"), Index("startKey")])
+data class HistoryVisit(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clientId: Long,
+    /** Začátek jako [toKey]. */
+    val startKey: Long,
+    val durationMin: Int,
+    /** Zkratka z kalendáře, např. „BMS“. */
+    val code: String,
+    /** ID úkonů z ceníku oddělená čárkou. */
+    val serviceIds: String,
+    val servicesLabel: String,
+    /** Původní název události v kalendáři. */
+    val title: String,
+    /** Receptura z kontaktu ke stejnému dni. */
+    val recipe: String?,
+) {
+    val start get() = keyToDateTime(startKey)
+}
+
+/** Záznam z poznámky kontaktu (receptura). [epochDay] null = bez data. */
+@Entity(tableName = "client_notes", indices = [Index("clientId")])
+data class ClientNote(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clientId: Long,
+    val epochDay: Long?,
+    /** Další data, ke kterým záznam patří (oddělená čárkou), např. „2019-01-08“. */
+    val otherDates: String,
+    val text: String,
+) {
+    val date: LocalDate? get() = epochDay?.let(LocalDate::ofEpochDay)
+}
+
+/** Řádek seznamu klientek. */
+data class ClientSummary(
+    val id: Long,
+    val name: String,
+    val phone: String,
+    val fromContact: Boolean,
+    val visits: Int,
+    val lastKey: Long?,
+    val lastLabel: String?,
+)
+
+@Dao
+abstract class ClientDao {
+    @Query(
+        """
+        SELECT c.id, c.name, c.phone, c.fromContact,
+          (SELECT COUNT(*) FROM history_visits v WHERE v.clientId = c.id AND v.startKey < :nowKey) AS visits,
+          (SELECT MAX(v.startKey) FROM history_visits v WHERE v.clientId = c.id AND v.startKey < :nowKey) AS lastKey,
+          (SELECT v.servicesLabel FROM history_visits v WHERE v.clientId = c.id AND v.startKey < :nowKey
+             ORDER BY v.startKey DESC LIMIT 1) AS lastLabel
+        FROM clients c
+        ORDER BY lastKey IS NULL, lastKey DESC, c.name
+        """,
+    )
+    abstract fun summaries(nowKey: Long): Flow<List<ClientSummary>>
+
+    @Query("SELECT * FROM clients WHERE id = :id")
+    abstract suspend fun byId(id: Long): Client?
+
+    @Query("SELECT * FROM clients WHERE phone = :phone LIMIT 1")
+    abstract suspend fun byPhone(phone: String): Client?
+
+    @Query("SELECT * FROM history_visits WHERE clientId = :clientId ORDER BY startKey DESC")
+    abstract suspend fun visits(clientId: Long): List<HistoryVisit>
+
+    @Query("SELECT * FROM client_notes WHERE clientId = :clientId ORDER BY epochDay IS NULL, epochDay DESC")
+    abstract suspend fun notes(clientId: Long): List<ClientNote>
+
+    @Query("SELECT COUNT(*) FROM clients")
+    abstract suspend fun count(): Int
+
+    @Insert
+    abstract suspend fun insert(c: Client): Long
+
+    @Insert
+    abstract suspend fun insertVisits(list: List<HistoryVisit>)
+
+    @Insert
+    abstract suspend fun insertNotes(list: List<ClientNote>)
+
+    @Query("DELETE FROM clients")
+    abstract suspend fun deleteClients()
+
+    @Query("DELETE FROM history_visits")
+    abstract suspend fun deleteVisits()
+
+    @Query("DELETE FROM client_notes")
+    abstract suspend fun deleteNotes()
+
+    /** Nahradí celou kartotéku obsahem importu. */
+    @Transaction
+    open suspend fun replaceAll(history: ImportedHistory) {
+        deleteVisits()
+        deleteNotes()
+        deleteClients()
+        val ids = HashMap<String, Long>()
+        history.clients.forEach { c ->
+            val id = insert(Client(name = c.name, phone = c.phone, contactNotes = c.contactNotes, fromContact = c.fromContact))
+            ids[c.key] = id
+            insertNotes(
+                c.entries.map { e ->
+                    ClientNote(
+                        clientId = id,
+                        epochDay = e.date?.toEpochDay(),
+                        otherDates = e.dates.drop(1).joinToString(","),
+                        text = e.text,
+                    )
+                },
+            )
+        }
+        insertVisits(
+            history.visits.mapNotNull { v ->
+                val id = ids[v.clientKey] ?: return@mapNotNull null
+                HistoryVisit(
+                    clientId = id,
+                    startKey = v.start.toKey(),
+                    durationMin = v.durationMin,
+                    code = v.code,
+                    serviceIds = v.serviceIds.joinToString(","),
+                    servicesLabel = v.label,
+                    title = v.title,
+                    recipe = v.recipe,
+                )
+            },
+        )
+    }
+}
+
+/** Verze 1 → 2: přibyla kartotéka (klientky, historie návštěv, receptury). Termíny zůstávají. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `clients` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, `phone` TEXT NOT NULL, `contactNotes` TEXT NOT NULL, `fromContact` INTEGER NOT NULL)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_clients_phone` ON `clients` (`phone`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `history_visits` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`clientId` INTEGER NOT NULL, `startKey` INTEGER NOT NULL, `durationMin` INTEGER NOT NULL, " +
+                "`code` TEXT NOT NULL, `serviceIds` TEXT NOT NULL, `servicesLabel` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, `recipe` TEXT)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_history_visits_clientId` ON `history_visits` (`clientId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_history_visits_startKey` ON `history_visits` (`startKey`)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `client_notes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`clientId` INTEGER NOT NULL, `epochDay` INTEGER, `otherDates` TEXT NOT NULL, `text` TEXT NOT NULL)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_client_notes_clientId` ON `client_notes` (`clientId`)")
+    }
+}

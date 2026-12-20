@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -24,15 +25,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { HOME, NEW, SLOTS, SETTINGS }
+enum class Screen { HOME, NEW, SLOTS, SETTINGS, CLIENTS, CLIENT }
 
 @Composable
 fun HairmonyRoot() {
     val booking: BookingViewModel = viewModel()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+    var clientId by rememberSaveable { mutableLongStateOf(0L) }
 
     BackHandler(enabled = screen != Screen.HOME) {
-        screen = if (screen == Screen.SLOTS) Screen.NEW else Screen.HOME
+        screen = when (screen) {
+            Screen.SLOTS -> Screen.NEW
+            Screen.CLIENT -> Screen.CLIENTS
+            else -> Screen.HOME
+        }
     }
 
     when (screen) {
@@ -42,6 +48,7 @@ fun HairmonyRoot() {
                 screen = Screen.NEW
             },
             onSettings = { screen = Screen.SETTINGS },
+            onClients = { screen = Screen.CLIENTS },
         )
         Screen.NEW -> NewBookingScreen(
             vm = booking,
@@ -57,5 +64,14 @@ fun HairmonyRoot() {
             onBooked = { screen = Screen.HOME },
         )
         Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })
+        Screen.CLIENTS -> ClientsScreen(
+            onBack = { screen = Screen.HOME },
+            onOpen = {
+                clientId = it
+                screen = Screen.CLIENT
+            },
+            onSettings = { screen = Screen.SETTINGS },
+        )
+        Screen.CLIENT -> ClientDetailScreen(clientId, onBack = { screen = Screen.CLIENTS })
     }
 }

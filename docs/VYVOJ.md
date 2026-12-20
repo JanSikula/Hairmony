@@ -54,6 +54,43 @@ působení. Termín projde, když:
   ⋮ → Povolit omezená nastavení → Oprávnění → SMS → Povolit.
 - Stav oprávnění se načte znovu po každém návratu do aplikace.
 
+## Historie klientek (import z Googlu)
+
+Kód: `core/.../History.kt` (převod, testy v `HistoryTest.kt`), `app/.../data/Clients.kt` (tabulky),
+`HistoryImporter.kt`, obrazovky `ui/ClientsScreen.kt`. Kadeřnice vybere v Nastavení dva soubory
+najednou: export kalendáře (`.ics`) a export kontaktů (Google CSV). Kartotéka se pokaždé celá nahradí,
+termíny z aplikace se nemění. Klientská data patří jen do telefonu, do repozitáře se nikdy necommitují
+(testy používají smyšlená jména).
+
+**Zkratky v kalendáři.** Událost začíná zkratkou velkými písmeny, každé písmeno je úkon:
+
+| Písmeno | Úkon | ID v ceníku |
+|---|---|---|
+| S | střih | `strih` |
+| B | barvení | `barveni` |
+| M | melír | `melir_blond` |
+| F | foukaná | `foukana` |
+| V | vodová | `vodova` |
+| T | trvalá | `trvala` |
+| U | účes | `spolecensky_uces` |
+| P | přeliv | `barveni` |
+| Ž | žehlení | `styling` |
+
+Opakované písmeno = víc lidí (`SS Novákovi` = dva střihy). Zkratka s jiným písmenem (UZV, DOD, RTG…)
+je osobní událost a přeskočí se, stejně jako události, které zapsala sama aplikace.
+V jedné události může být víc klientek: `BMS Nováková, 16:30 S Dvořáková` (čas odděluje další klientku,
+zkratka po čase může být i malým písmem) nebo `MB Malá BS Velká`.
+
+**Přiřazení ke kontaktu.** Podle telefonu v názvu, jinak podle jména (bez diakritiky, celé slovo 3 body,
+stejný začátek 2 nebo 1 bod: Alča – Alena, Vl – Vladimíra). Když jméno sedí na víc kontaktů stejně,
+rozhodne záznam v poznámce kontaktu do 3 dnů od návštěvy. Jinak návštěva zůstane pod jménem z kalendáře
+(„jen z kalendáře“). Duplicitní kontakty se slučují podle telefonu (platí delší poznámka).
+
+**Poznámky v kontaktech.** Řádek začínající celým datem (`31.7.2019`, `19/2/2020`, `13. 4. 2018`) začíná nový
+záznam, text pod ním je receptura. Víc dat za sebou bez textu patří ke stejnému záznamu. Receptura se ukáže
+u návštěvy ze stejného dne (nebo do 3 dnů), ostatní záznamy jsou v kartě jako „Další poznámky“.
+Do kartotéky se dostanou kontakty s návštěvou nebo s kadeřnickou poznámkou (gramy, %, barvení…).
+
 ## Sestavení (GitHub Actions)
 
 APK se doručuje přes Releases. Kopie v *Artifacts* je jen pomocná (drží se 7 dní) a její selhání
@@ -81,6 +118,7 @@ přes které nepůjde další aktualizace.
 
 - Ceník a pracovní dobu zatím nejde měnit v aplikaci, mění se v `sluzby.json` (nová verze aplikace).
 - Termín nejde přesunout, jen zrušit a zapsat znovu.
-- Etapa 2: kartotéka s recepturami, převod poznámek z Kontaktů, výpočet ceny ze skutečných úkonů,
+- Kartotéka je zatím jen pro čtení a vzniká importem. Nové termíny z aplikace se v kartě ukážou podle telefonu.
+- Etapa 2: úpravy kartotéky v aplikaci, receptura k novému termínu, výpočet ceny ze skutečných úkonů,
   QR platba, statistiky.
 - Etapa 3: sklad s fotkou regálu.

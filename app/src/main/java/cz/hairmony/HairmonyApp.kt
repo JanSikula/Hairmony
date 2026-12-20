@@ -10,6 +10,8 @@ import cz.hairmony.data.AppSettings
 import cz.hairmony.data.AppointmentRepository
 import cz.hairmony.data.Backup
 import cz.hairmony.data.CalendarRepository
+import cz.hairmony.data.HistoryImporter
+import cz.hairmony.data.MIGRATION_1_2
 import cz.hairmony.sms.ReminderService
 import cz.hairmony.sms.ReminderWorker
 import cz.hairmony.sms.SmsSender
@@ -30,11 +32,14 @@ class AppContainer(context: Context) {
     val catalog: Catalog = CatalogParser.parse(
         context.assets.open("sluzby.json").bufferedReader().use { it.readText() },
     )
-    val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "hairmony.db").build()
+    val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "hairmony.db")
+        .addMigrations(MIGRATION_1_2)
+        .build()
     val settings = AppSettings(context)
     val calendar = CalendarRepository(context)
     val sms = SmsSender(context)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings)
     val reminders = ReminderService(db.appointments(), settings, sms, catalog)
     val backup = Backup(db.appointments(), settings)
+    val history = HistoryImporter(db.clients())
 }

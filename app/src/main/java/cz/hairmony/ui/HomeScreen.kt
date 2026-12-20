@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -47,7 +48,7 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     val today = remember { LocalDate.now() }
@@ -67,6 +68,7 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit) {
             TopAppBar(
                 title = { Text("Hairmony") },
                 actions = {
+                    IconButton(onClick = onClients) { Icon(Icons.Default.Person, contentDescription = "Klientky") }
                     IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Nastavení") }
                 },
             )

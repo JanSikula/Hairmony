@@ -86,6 +86,12 @@ fun SettingsScreen(onBack: () -> Unit) {
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> importUri = uri }
+    var historyUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var historyBusy by remember { mutableStateOf(false) }
+    var historyResult by remember { mutableStateOf<String?>(null) }
+    val historyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        historyUris = uris
+    }
 
     Scaffold(
         topBar = {
@@ -241,6 +247,21 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             HorizontalDivider()
 
+            // --- Historie klientek ---
+            Text("Historie klientek", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Načte minulé návštěvy z Google Kalendáře a receptury z poznámek v Google Kontaktech. " +
+                    "Vyberte najednou dva soubory: kalendář (.ics, calendar.google.com → Nastavení → " +
+                    "Import a export → Exportovat) a kontakty (.csv, contacts.google.com → Exportovat → Google CSV). " +
+                    "Kartotéka se při každém načtení nahradí, termíny z aplikace zůstanou.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedButton(enabled = !historyBusy, onClick = { historyLauncher.launch(arrayOf("*/*")) }) {
+                Text(if (historyBusy) "Načítám…" else "Načíst historii ze souborů")
+            }
+
+            HorizontalDivider()
+
             // --- Informace ---
             Text("Pracovní doba", style = MaterialTheme.typography.titleMedium)
             DayOfWeek.entries.forEach { d ->
@@ -256,6 +277,44 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
             Text("Verze ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
         }
+    }
+
+    if (historyUris.isNotEmpty()) {
+        val uris = historyUris
+        AlertDialog(
+            onDismissRequest = { historyUris = emptyList() },
+            title = { Text("Načíst historii?") },
+            text = { Text("Vybráno souborů: ${uris.size}. Dosavadní kartotéka se nahradí novou. Termíny z aplikace zůstanou.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    historyUris = emptyList()
+                    historyBusy = true
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                val texts = uris.map { u ->
+                                    context.contentResolver.openInputStream(u)?.use { it.readBytes().decodeToString() }
+                                        ?: error("Soubor nejde otevřít")
+                                }
+                                container.history.import(texts)
+                            }
+                        }
+                        historyBusy = false
+                        historyResult = result.fold({ historyReportText(it) }, { "Chyba: ${it.message}" })
+                    }
+                }) { Text("Načíst") }
+            },
+            dismissButton = { TextButton(onClick = { historyUris = emptyList() }) { Text("Zrušit") } },
+        )
+    }
+
+    historyResult?.let { text ->
+        AlertDialog(
+            onDismissRequest = { historyResult = null },
+            title = { Text(if (text.startsWith("Chyba")) "Načtení se nepovedlo" else "Historie načtena") },
+            text = { Text(text, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { historyResult = null }) { Text("OK") } },
+        )
     }
 
     importUri?.let { uri ->
@@ -290,6 +349,23 @@ fun SettingsScreen(onBack: () -> Unit) {
         )
     }
 }
+
+private fun historyReportText(r: cz.hairmony.core.ImportReport): String = buildString {
+    appendLine("Návštěv: ${r.visits} (z ${r.eventsTotal} událostí v kalendáři)")
+    appendLine("Klientek: ${r.clients}, z toho s kontaktem ${r.clientsFromContacts}")
+    appendLine("Návštěv přiřazených ke kontaktu: ${r.visitsMatchedToContact}")
+    appendLine("Receptur přiřazených k návštěvě: ${r.recipesMatchedToVisit} z ${r.recipesTotal}")
+    if (r.ambiguousNames.isNotEmpty()) {
+        appendLine()
+        appendLine("Jméno sedí na víc kontaktů (zůstává pod jménem z kalendáře):")
+        appendLine(r.ambiguousNames.entries.take(15).joinToString(", ") { "${it.key} ${it.value}×" })
+    }
+    if (r.skippedCodes.isNotEmpty()) {
+        appendLine()
+        appendLine("Přeskočené zkratky (nejsou úkony):")
+        append(r.skippedCodes.entries.take(15).joinToString(", ") { "${it.key} ${it.value}×" })
+    }
+}.trim()
 
 @Composable
 private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {

@@ -80,6 +80,9 @@ interface AppointmentDao {
     @Query("SELECT * FROM appointments WHERE phone = :phone ORDER BY startKey DESC LIMIT 1")
     suspend fun lastForPhone(phone: String): Appointment?
 
+    @Query("SELECT * FROM appointments WHERE phone = :phone ORDER BY startKey DESC")
+    suspend fun forPhone(phone: String): List<Appointment>
+
     @Query("SELECT * FROM appointments WHERE id = :id")
     suspend fun byId(id: Long): Appointment?
 
@@ -102,7 +105,12 @@ interface AppointmentDao {
     suspend fun deleteAll()
 }
 
-@Database(entities = [Appointment::class], version = 1, exportSchema = false)
+@Database(
+    entities = [Appointment::class, Client::class, HistoryVisit::class, ClientNote::class],
+    version = 2,
+    exportSchema = false,
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appointments(): AppointmentDao
+    abstract fun clients(): ClientDao
 }
