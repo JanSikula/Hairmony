@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,11 @@ fun SettingsScreen(onBack: () -> Unit) {
     var historyUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var historyBusy by remember { mutableStateOf(false) }
     var historyResult by remember { mutableStateOf<String?>(null) }
+    var pendingFuture by remember { mutableStateOf(0) }
+    var confirmMigration by remember { mutableStateOf(false) }
+    LaunchedEffect(historyBusy) {
+        if (!historyBusy) pendingFuture = withContext(Dispatchers.IO) { runCatching { container.migration.pending().size }.getOrDefault(0) }
+    }
     val historyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         historyUris = uris
     }
@@ -259,6 +265,21 @@ fun SettingsScreen(onBack: () -> Unit) {
             OutlinedButton(enabled = !historyBusy, onClick = { historyLauncher.launch(arrayOf("*/*")) }) {
                 Text(if (historyBusy) "Načítám…" else "Načíst historii ze souborů")
             }
+            if (pendingFuture > 0) {
+                Text(
+                    "V importované historii je $pendingFuture naplánovaných termínů ze starého kalendáře. " +
+                        "Převzetím se z nich stanou běžné termíny aplikace: zůstane začátek a úkony, konec a cena " +
+                        "se spočítají z ceníku (polodlouhé vlasy), klientky dostanou SMS připomínku a aplikace " +
+                        "termíny zapíše do vybraného kalendáře.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (calendarId < 0) {
+                    Text("Nejdřív nahoře vyberte kalendář pro termíny.", color = MaterialTheme.colorScheme.error)
+                }
+                OutlinedButton(enabled = !historyBusy && calendarId >= 0, onClick = { confirmMigration = true }) {
+                    Text("Převzít $pendingFuture naplánovaných termínů")
+                }
+            }
 
             HorizontalDivider()
 
@@ -308,10 +329,50 @@ fun SettingsScreen(onBack: () -> Unit) {
         )
     }
 
+    if (confirmMigration) {
+        AlertDialog(
+            onDismissRequest = { confirmMigration = false },
+            title = { Text("Převzít naplánované termíny?") },
+            text = {
+                Text(
+                    "Do aplikace a do vybraného kalendáře se zapíše $pendingFuture termínů. " +
+                        "Ve starém kalendáři zůstanou, smažte je tam až po kontrole. " +
+                        "Pokud jste do nového kalendáře už naimportovali soubor .ics, smažte tyto události z něj, " +
+                        "jinak tam budou dvakrát.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmMigration = false
+                    historyBusy = true
+                    scope.launch {
+                        val result = runCatching { withContext(Dispatchers.IO) { container.migration.migrate() } }
+                        historyBusy = false
+                        historyResult = result.fold(
+                            { r ->
+                                buildString {
+                                    appendLine("Převzato termínů: ${r.created}")
+                                    if (r.skipped > 0) appendLine("Už v aplikaci byly: ${r.skipped}")
+                                    if (r.withoutCalendar > 0) appendLine("Nezapsáno do kalendáře: ${r.withoutCalendar} (chybí povolení kalendáře?)")
+                                    if (r.failed.isNotEmpty()) {
+                                        appendLine("Nepodařilo se převést (zkratka bez úkonu):")
+                                        append(r.failed.joinToString("\n"))
+                                    }
+                                }.trim()
+                            },
+                            { "Chyba: ${it.message}" },
+                        )
+                    }
+                }) { Text("Převzít") }
+            },
+            dismissButton = { TextButton(onClick = { confirmMigration = false }) { Text("Zrušit") } },
+        )
+    }
+
     historyResult?.let { text ->
         AlertDialog(
             onDismissRequest = { historyResult = null },
-            title = { Text(if (text.startsWith("Chyba")) "Načtení se nepovedlo" else "Historie načtena") },
+            title = { Text(if (text.startsWith("Chyba")) "Nepovedlo se" else "Hotovo") },
             text = { Text(text, modifier = Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = { TextButton(onClick = { historyResult = null }) { Text("OK") } },
         )

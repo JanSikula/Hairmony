@@ -97,6 +97,12 @@ abstract class ClientDao {
     @Query("SELECT * FROM client_notes WHERE clientId = :clientId ORDER BY epochDay IS NULL, epochDay DESC")
     abstract suspend fun notes(clientId: Long): List<ClientNote>
 
+    @Query("SELECT * FROM history_visits WHERE startKey >= :fromKey ORDER BY startKey")
+    abstract suspend fun futureVisits(fromKey: Long): List<HistoryVisit>
+
+    @Query("DELETE FROM history_visits WHERE id = :id")
+    abstract suspend fun deleteVisit(id: Long)
+
     @Query("SELECT COUNT(*) FROM clients")
     abstract suspend fun count(): Int
 

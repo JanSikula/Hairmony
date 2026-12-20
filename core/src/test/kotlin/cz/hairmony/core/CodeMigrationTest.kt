@@ -1,0 +1,55 @@
+package cz.hairmony.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class CodeMigrationTest {
+    private val catalog = TestData.catalog
+    private val calc = PriceCalculator(catalog)
+    private fun ids(code: String) = CodeMigration.services(code, catalog)!!.items.map { it.serviceId }
+
+    @Test
+    fun balicky() {
+        assertEquals("strih_komplet", CodeMigration.services("S", catalog)!!.packageId)
+        assertEquals("barveni_strih_komplet", CodeMigration.services("BS", catalog)!!.packageId)
+        assertEquals("barveni_komplet", CodeMigration.services("B", catalog)!!.packageId)
+        assertEquals("trvala_strih_komplet", CodeMigration.services("TS", catalog)!!.packageId)
+        assertEquals("foukana_komplet", CodeMigration.services("F", catalog)!!.packageId)
+    }
+
+    @Test
+    fun skladaniBezBalicku() {
+        assertEquals(listOf("barveni", "melir_blond", "myti", "maska", "strih", "foukana", "styling"), ids("BMS"))
+        assertEquals(listOf("melir_blond", "myti", "maska", "strih", "foukana", "styling"), ids("MS"))
+        assertEquals(listOf("trvala", "myti", "maska", "strih", "vodova", "styling"), ids("TSV"))
+        assertEquals(listOf("barveni", "myti", "maska", "foukana", "styling"), ids("P"))
+    }
+
+    @Test
+    fun viceLidi() {
+        assertEquals(listOf("myti", "strih", "foukana", "styling", "myti", "strih", "foukana"), ids("SS"))
+        assertEquals(2, ids("BSS").count { it == "strih" })
+    }
+
+    @Test
+    fun ucesHodinovy() {
+        val items = CodeMigration.services("U", catalog)!!.items
+        assertEquals(VisitItem("spolecensky_uces", minutes = 60), items.single())
+    }
+
+    @Test
+    fun vsechnyZkratkyJdeSpocitat() {
+        listOf("S", "BS", "BMS", "MS", "SS", "F", "B", "M", "TSV", "V", "SSS", "U", "TSF", "MBS", "SV", "P", "SF", "BM", "PS", "TS", "FŽ")
+            .forEach { code ->
+                val plan = calc.calculate(CodeMigration.services(code, catalog)!!.items, HairLength.MEDIUM)
+                assertTrue(plan.totalMinutes > 0, code)
+            }
+    }
+
+    @Test
+    fun neznamaZkratka() {
+        assertNull(CodeMigration.services("UZV", catalog))
+    }
+}

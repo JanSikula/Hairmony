@@ -1,0 +1,64 @@
+package cz.hairmony.core
+
+/** Úkony pro termín převzatý z kalendáře: balíček (pokud zkratce přesně odpovídá) a položky v pořadí fází. */
+data class MigratedServices(val packageId: String?, val items: List<VisitItem>)
+
+/**
+ * Převod zkratky z kalendáře (BS, BMS, SS…) na úkony z ceníku, aby se termín převzatý z kalendáře
+ * choval stejně, jako kdyby ho kadeřnice zapsala v aplikaci. Délka termínu pak vychází z úkonů.
+ *
+ * - Zkratka, která přesně odpovídá balíčku, se převede na balíček (S → Střih komplet, BS → Barvení se
+ *   střihem komplet, B → Barvení komplet, TS → Trvalá se střihem komplet, F → Foukaná komplet).
+ * - Jinak: barvení / melír / trvalá (působení) → mytí (+ maska po barvě) → střih → foukaná nebo vodová
+ *   → styling. Bez foukané a vodové se po střihu nebo barvě přidá foukaná, jako v balíčcích.
+ * - Opakované písmeno je další člověk: každý další střih je mytí + střih + foukaná, jiné písmeno se zopakuje.
+ * - Účes (U) je hodinový, počítá se 60 minut.
+ */
+object CodeMigration {
+    private val packages = mapOf(
+        "S" to "strih_komplet",
+        "BS" to "barveni_strih_komplet",
+        "B" to "barveni_komplet",
+        "TS" to "trvala_strih_komplet",
+        "F" to "foukana_komplet",
+    )
+
+    fun services(code: String, catalog: Catalog): MigratedServices? {
+        val parsed = VisitCodes.parse(code) ?: return null
+        val letters = code.uppercase()
+        val sorted = letters.toSet().sorted().joinToString("")
+        // Balíček jen tehdy, když každé písmeno je ve zkratce jednou.
+        packages.entries.firstOrNull { it.key.toSet().sorted().joinToString("") == sorted && letters.length == it.key.length }
+            ?.let { (_, id) ->
+                catalog.packageById(id)?.let { p -> return MigratedServices(id, p.serviceIds.map { VisitItem(it) }) }
+            }
+
+        val counts = parsed.groupingBy { it.letter }.eachCount()
+        val has = { c: Char -> (counts[c] ?: 0) > 0 }
+        val ids = mutableListOf<String>()
+        val colored = has('B') || has('P') || has('M')
+        if (has('B') || has('P')) ids += "barveni"
+        if (has('M')) ids += "melir_blond"
+        if (has('T')) ids += "trvala"
+        val needsWash = colored || has('T') || has('S') || has('F') || has('V')
+        if (needsWash) ids += "myti"
+        if (colored || has('T')) ids += "maska"
+        if (has('S')) ids += "strih"
+        when {
+            has('V') -> ids += "vodova"
+            has('F') -> ids += "foukana"
+            has('S') || colored || has('T') -> ids += "foukana"
+        }
+        if (has('Ž') || needsWash) ids += "styling"
+        val items = ids.map { VisitItem(it) }.toMutableList()
+        if (has('U')) items += VisitItem("spolecensky_uces", minutes = 60)
+
+        // Další lidé (SS, BSS, SSS…).
+        repeat((counts['S'] ?: 0) - 1) { items += listOf("myti", "strih", "foukana").map { VisitItem(it) } }
+        counts.filterKeys { it != 'S' }.forEach { (letter, n) ->
+            repeat(n - 1) { items += VisitItem(VisitCodes.letters.getValue(letter).serviceId, minutes = if (letter == 'U') 60 else null) }
+        }
+        val known = items.filter { catalog.findService(it.serviceId) != null }
+        return if (known.isEmpty()) null else MigratedServices(null, known)
+    }
+}

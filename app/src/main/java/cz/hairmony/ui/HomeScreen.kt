@@ -130,7 +130,9 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
                     )
                 }
             }
-            val days = (list.map { it.start.toLocalDate() } + calendarEntries.map { it.start.toLocalDate() }).distinct().sorted()
+            // Událost se stejným začátkem jako termín z aplikace je jeho kopie (např. dřívější import .ics).
+            val otherEntries = calendarEntries.filter { e -> list.none { it.start == e.start } }
+            val days = (list.map { it.start.toLocalDate() } + otherEntries.map { it.start.toLocalDate() }).distinct().sorted()
             days.forEach { date ->
                 item(key = "d$date") {
                     Text(
@@ -140,7 +142,7 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
                     )
                 }
                 val appts = list.filter { it.start.toLocalDate() == date }
-                val entries = calendarEntries.filter { it.start.toLocalDate() == date }
+                val entries = otherEntries.filter { it.start.toLocalDate() == date }
                 val rows: List<Any> = (appts + entries).sortedBy {
                     when (it) {
                         is Appointment -> it.start

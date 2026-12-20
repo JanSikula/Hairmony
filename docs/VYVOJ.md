@@ -91,6 +91,16 @@ záznam, text pod ním je receptura. Víc dat za sebou bez textu patří ke stej
 u návštěvy ze stejného dne (nebo do 3 dnů), ostatní záznamy jsou v kartě jako „Další poznámky“.
 Do kartotéky se dostanou kontakty s návštěvou nebo s kadeřnickou poznámkou (gramy, %, barvení…).
 
+### Převzetí naplánovaných termínů
+
+`FutureMigration` (app) vezme budoucí návštěvy z importované historie a uloží je přes
+`AppointmentRepository.create`, tedy stejně jako termín z aplikace (zápis do kalendáře, SMS připomínka).
+Začátek zůstává, úkony určí `CodeMigration` (core, testy `CodeMigrationTest`): zkratka shodná s balíčkem
+→ balíček (S Střih komplet, BS Barvení se střihem komplet, B Barvení komplet, TS Trvalá se střihem komplet,
+F Foukaná komplet), jinak barva/melír/trvalá → mytí (+ maska) → střih → foukaná/vodová → styling;
+další písmeno S = další člověk (mytí, střih, foukaná). Délka vlasů polodlouhé. Převzatá návštěva se
+z historie smaže a termín se stejným začátkem a jménem se nevytvoří dvakrát.
+
 ### Termíny zapsané v kalendáři mimo aplikaci
 
 `CalendarRepository.otherEvents` čte z vybraného kalendáře události bez značky aplikace. Přehled (`HomeScreen`)
