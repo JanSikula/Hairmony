@@ -78,6 +78,8 @@ data class ImportReport(
     val ambiguousNames: Map<String, Int>,
     /** Přehled párování jmen z kalendáře na kontakty (pro kontrolu v tabulce). */
     val names: List<NameMatch> = emptyList(),
+    /** Totéž jen pro návštěvy od [HistoryBuilder.FULL_MATCHING_FROM]. */
+    val recentNames: List<NameMatch> = emptyList(),
 )
 
 /** Jak se jméno z kalendáře spárovalo s kontaktem. */
@@ -91,6 +93,7 @@ enum class MatchStatus(val label: String) {
     AMBIGUOUS("nejasné, víc kontaktů"),
     CONFLICT("kontakt má jiné křestní jméno"),
     NOT_FOUND("kontakt nenalezen"),
+    OLD_NOT_MATCHED("starší záznam bez jednoznačné shody, nepárováno"),
 }
 
 data class Match<T>(val contact: T?, val status: MatchStatus, val candidates: List<T>) {
@@ -412,7 +415,17 @@ object HistoryBuilder {
         "na", "s", "bab", "neter", "holky", "kluci", "deti", "tata", "manzel", "manzelka", "sousedka", "nas",
     )
 
-    fun build(events: List<CalendarEvent>, contacts: List<ContactRecord>): ImportedHistory {
+    /** Od tohoto data se páruje naplno (odhady, receptury). Starší návštěvy jen při jednoznačné shodě. */
+    val FULL_MATCHING_FROM: LocalDate = LocalDate.of(2025, 1, 1)
+
+    /** Shody, které platí i pro starší návštěvy: jediný možný kontakt. */
+    private val uniqueStatuses = setOf(MatchStatus.PHONE, MatchStatus.SURE, MatchStatus.SURNAME_ONLY, MatchStatus.FAMILY)
+
+    fun build(
+        events: List<CalendarEvent>,
+        contacts: List<ContactRecord>,
+        fullMatchingFrom: LocalDate = FULL_MATCHING_FROM,
+    ): ImportedHistory {
         // --- Kontakty: sloučit duplicity podle telefonu, nechat delší poznámku ---
         data class C(val key: String, val record: ContactRecord, val phone: String, val tokens: Set<String>)
         val merged = LinkedHashMap<String, ContactRecord>()
@@ -516,6 +529,8 @@ object HistoryBuilder {
         val unmatchedNames = HashMap<String, String>() // klíč -> zobrazované jméno
         var matchedCount = 0
         val nameLog = LinkedHashMap<String, MutableList<Match<Pair<String, String>>>>()
+        val recentLog = LinkedHashMap<String, MutableList<Match<Pair<String, String>>>>()
+        fun display0(s: TitleSegment) = s.name.ifBlank { s.phone ?: "?" }
         val salonEvents = events.filter { !it.description.contains(APP_EVENT_MARKER) }
         for (e in salonEvents.sortedBy { it.start }) {
             val segs = TitleParser.parse(e.title)
@@ -537,8 +552,15 @@ object HistoryBuilder {
                     nextStart != null -> java.time.Duration.between(start, nextStart).toMinutes().toInt()
                     else -> java.time.Duration.between(start, e.end).toMinutes().toInt()
                 }.coerceIn(0, maxOf(totalMin, 0))
-                val match = findContact(s.name, s.phone, start.toLocalDate())
+                val found = findContact(s.name, s.phone, start.toLocalDate())
+                // Starší návštěvy: jen jednoznačná shoda, jinak zůstanou pod jménem z kalendáře.
+                val match = if (start.toLocalDate() < fullMatchingFrom && found.status !in uniqueStatuses) {
+                    Match(null, MatchStatus.OLD_NOT_MATCHED, found.candidates)
+                } else found
                 val contact = match.contact
+                if (start.toLocalDate() >= fullMatchingFrom) {
+                    recentLog.getOrPut(display0(s)) { mutableListOf() } += match.map { c -> c.record.displayName to c.phone }
+                }
                 val display = s.name.ifBlank { s.phone ?: "?" }
                 nameLog.getOrPut(display) { mutableListOf() } += match.map { c -> c.record.displayName to c.phone }
                 val key = if (contact != null) {
@@ -615,7 +637,14 @@ object HistoryBuilder {
             skippedCodes = skipped.toSortedMapByCount(),
             unmatchedNames = unmatched.toSortedMapByCount(),
             ambiguousNames = ambiguous.toSortedMapByCount(),
-            names = nameLog.map { (name, list) ->
+            names = summarize(nameLog),
+            recentNames = summarize(recentLog),
+        )
+        return ImportedHistory(clients, outVisits, report)
+    }
+
+    private fun summarize(log: Map<String, List<Match<Pair<String, String>>>>): List<NameMatch> =
+        log.map { (name, list) ->
                 val chosen = list.mapNotNull { it.contact }.groupingBy { it }.eachCount()
                 NameMatch(
                     calendarName = name,
@@ -624,10 +653,7 @@ object HistoryBuilder {
                     statuses = list.groupingBy { it.status }.eachCount(),
                     candidates = list.flatMap { it.candidates }.distinct(),
                 )
-            }.sortedByDescending { it.visits },
-        )
-        return ImportedHistory(clients, outVisits, report)
-    }
+            }.sortedByDescending { it.visits }
 
     /** Domácí jména a zkratky → úřední jména (malá písmena bez diakritiky). */
     private val nicknames: Map<String, List<String>> = mapOf(

@@ -98,6 +98,9 @@ Jen příjmení a jediný kontakt → přiřadí se. Rodina (`Grofovi`) → jedi
 Jinak rozhodne záznam v poznámce kontaktu do 3 dnů od návštěvy, a když ani to ne, návštěva zůstane pod
 jménem z kalendáře („jen z kalendáře“). Duplicitní kontakty se slučují podle telefonu (platí delší poznámka).
 Přehled párování je v `ImportReport.names` (stav `MatchStatus`).
+Naplno (odhad, podle receptury) se páruje jen od `HistoryBuilder.FULL_MATCHING_FROM` (1. 1. 2025).
+Starší návštěvy dostanou kontakt jen při jednoznačné shodě (telefon, jméno + příjmení, jediný kontakt
+s příjmením, rodina), jinak zůstanou pod jménem z kalendáře. Přehled pro novější je v `ImportReport.recentNames`.
 
 **Poznámky v kontaktech.** Řádek začínající celým datem (`31.7.2019`, `19/2/2020`, `13. 4. 2018`) začíná nový
 záznam, text pod ním je receptura. Víc dat za sebou bez textu patří ke stejnému záznamu. Receptura se ukáže
