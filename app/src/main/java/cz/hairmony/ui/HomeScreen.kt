@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ import cz.hairmony.HairmonyApp
 import cz.hairmony.core.formatMinutes
 import cz.hairmony.core.formatPrice
 import cz.hairmony.data.Appointment
+import cz.hairmony.data.CalendarEntry
 import cz.hairmony.data.ReminderStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,6 +55,9 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
     val container = (context.applicationContext as HairmonyApp).container
     val today = remember { LocalDate.now() }
     val list by remember { container.appointments.upcoming(today) }.collectAsState(initial = emptyList())
+    // Termíny zapsané v kalendáři mimo aplikaci (ručně nebo importem), jen pro čtení.
+    var calendarEntries by remember { mutableStateOf<List<CalendarEntry>>(emptyList()) }
+    var selectedEntry by remember { mutableStateOf<CalendarEntry?>(null) }
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Appointment?>(null) }
     var smsFor by remember { mutableStateOf<Appointment?>(null) }
@@ -62,6 +67,14 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
 
     // Při otevření aplikace (a po povolení SMS) dohnat připomínky, které telefon na pozadí odložil.
     LaunchedEffect(smsPerm.granted) { withContext(Dispatchers.IO) { container.reminders.sendDue() } }
+    LaunchedEffect(calendarPerm.granted, list) {
+        calendarEntries = withContext(Dispatchers.IO) {
+            runCatching {
+                container.calendar.otherEvents(container.settings.calendarId, today, today.plusDays(90))
+                    .filter { cz.hairmony.core.TitleParser.parse(it.title) != null }
+            }.getOrDefault(emptyList())
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -109,7 +122,7 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
                     WarningCard("Vyberte kalendář, do kterého se mají termíny zapisovat.", "Otevřít nastavení", onSettings)
                 }
             }
-            if (list.isEmpty()) {
+            if (list.isEmpty() && calendarEntries.isEmpty()) {
                 item {
                     Text(
                         "Zatím žádné naplánované termíny. Nový přidáte tlačítkem dole.",
@@ -117,7 +130,8 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
                     )
                 }
             }
-            list.groupBy { it.start.toLocalDate() }.forEach { (date, appts) ->
+            val days = (list.map { it.start.toLocalDate() } + calendarEntries.map { it.start.toLocalDate() }).distinct().sorted()
+            days.forEach { date ->
                 item(key = "d$date") {
                     Text(
                         date.headerLabel(today),
@@ -125,7 +139,20 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
                         modifier = Modifier.padding(top = 12.dp),
                     )
                 }
-                items(appts, key = { it.id }) { a -> AppointmentCard(a) { selected = a } }
+                val appts = list.filter { it.start.toLocalDate() == date }
+                val entries = calendarEntries.filter { it.start.toLocalDate() == date }
+                val rows: List<Any> = (appts + entries).sortedBy {
+                    when (it) {
+                        is Appointment -> it.start
+                        else -> (it as CalendarEntry).start
+                    }
+                }
+                items(rows, key = { if (it is Appointment) "a${it.id}" else "c${(it as CalendarEntry).id}-${it.start}" }) { row ->
+                    when (row) {
+                        is Appointment -> AppointmentCard(row) { selected = row }
+                        is CalendarEntry -> CalendarEntryCard(row) { selectedEntry = row }
+                    }
+                }
             }
         }
     }
@@ -172,6 +199,25 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
         )
     }
 
+    selectedEntry?.let { e ->
+        AlertDialog(
+            onDismissRequest = { selectedEntry = null },
+            title = { Text(e.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${e.start.toLocalDate().dayLabel()} ${e.start.time()}–${e.end.time()}")
+                    if (e.description.isNotBlank()) Text(e.description)
+                    Text(
+                        "Termín je zapsaný jen v kalendáři. SMS připomínka se k němu neposílá, " +
+                            "upravit nebo zrušit ho můžete v Google Kalendáři.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { selectedEntry = null }) { Text("Zavřít") } },
+        )
+    }
+
     smsFor?.let { a ->
         SmsDialog(
             title = "SMS pro ${a.clientName}",
@@ -198,6 +244,32 @@ private fun AppointmentCard(a: Appointment, onClick: () -> Unit) {
                 color = if (a.reminderStatus == ReminderStatus.FAILED) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarEntryCard(e: CalendarEntry, onClick: () -> Unit) {
+    val segments = remember(e.title) { cz.hairmony.core.TitleParser.parse(e.title).orEmpty() }
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${e.start.time()}–${e.end.time()}", fontWeight = FontWeight.Bold)
+                Text(segments.joinToString(", ") { it.name }.ifBlank { e.title }, fontWeight = FontWeight.Bold)
+            }
+            segments.forEach { s ->
+                Text(
+                    (s.time?.let { "$it " } ?: "") + cz.hairmony.core.VisitCodes.label(s.code) +
+                        if (segments.size > 1) " – ${s.name}" else "",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Text("z kalendáře · bez SMS", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

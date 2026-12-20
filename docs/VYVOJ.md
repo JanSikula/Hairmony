@@ -91,6 +91,13 @@ záznam, text pod ním je receptura. Víc dat za sebou bez textu patří ke stej
 u návštěvy ze stejného dne (nebo do 3 dnů), ostatní záznamy jsou v kartě jako „Další poznámky“.
 Do kartotéky se dostanou kontakty s návštěvou nebo s kadeřnickou poznámkou (gramy, %, barvení…).
 
+### Termíny zapsané v kalendáři mimo aplikaci
+
+`CalendarRepository.otherEvents` čte z vybraného kalendáře události bez značky aplikace. Přehled (`HomeScreen`)
+z nich ukáže ty, které `TitleParser` pozná jako návštěvu (90 dní dopředu), osobní události ne.
+Nemají SMS připomínku ani cenu, mění se jen v Google Kalendáři. Takto se do aplikace dostaly
+termíny naplánované ve starém kalendáři (import souboru .ics do nového kalendáře).
+
 ## Sestavení (GitHub Actions)
 
 APK se doručuje přes Releases. Kopie v *Artifacts* je jen pomocná (drží se 7 dní) a její selhání

@@ -19,6 +19,9 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   Ostatní události v tom kalendáři (lékař, dovolená, ručně zapsané termíny) se berou jako obsazený čas.
 - **SMS:** připomínka den předem v 16:00 z čísla telefonu, potvrzení při objednání, ruční SMS u termínu.
   Pevné linky a klientky s vypnutými SMS se přeskočí. Texty jdou upravit v Nastavení.
+- **Termíny z kalendáře na přehledu:** události ve vybraném kalendáři, které začínají zkratkou úkonů
+  (`BS Nováková`), se ukážou na hlavní obrazovce šedě s popiskem „z kalendáře“. Jsou jen pro čtení
+  a SMS připomínka se k nim neposílá. Hledání volného termínu je bere jako obsazený čas.
 - **Kartotéka klientek (zkušebně):** historie návštěv načtená z Google Kalendáře a receptury z poznámek
   v Google Kontaktech. Ikona osoby na hlavní obrazovce → seznam klientek s hledáním → karta klientky
   (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Načtení v *Nastavení → Historie klientek*.

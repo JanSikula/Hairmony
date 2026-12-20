@@ -16,6 +16,15 @@ import java.time.ZoneOffset
 
 data class CalendarInfo(val id: Long, val name: String, val account: String)
 
+/** Událost zapsaná v kalendáři mimo aplikaci (ručně nebo importem). */
+data class CalendarEntry(
+    val id: Long,
+    val start: LocalDateTime,
+    val end: LocalDateTime,
+    val title: String,
+    val description: String,
+)
+
 /**
  * Práce s kalendářem v telefonu. Google Kalendář se s ním synchronizuje sám,
  * takže aplikace nepotřebuje žádné přihlášení ke Googlu.
@@ -110,6 +119,44 @@ class CalendarRepository(private val context: Context) {
             }
         }
         return out
+    }
+
+    /**
+     * Události v kalendáři mezi [from] a [to], které nezapsala tato aplikace (ručně zapsané
+     * nebo importované termíny). Celodenní a zrušené události se vynechají.
+     */
+    fun otherEvents(calendarId: Long, from: LocalDate, to: LocalDate): List<CalendarEntry> {
+        if (!hasPermission() || calendarId < 0) return emptyList()
+        val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        ContentUris.appendId(uriBuilder, from.atStartOfDay(zone).toInstant().toEpochMilli())
+        ContentUris.appendId(uriBuilder, to.atStartOfDay(zone).toInstant().toEpochMilli())
+        val projection = arrayOf(
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.STATUS,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.DESCRIPTION,
+        )
+        val selection = "${CalendarContract.Instances.CALENDAR_ID} = ?"
+        val out = mutableListOf<CalendarEntry>()
+        context.contentResolver.query(uriBuilder.build(), projection, selection, arrayOf(calendarId.toString()), null)?.use { c ->
+            while (c.moveToNext()) {
+                val description = c.getString(6) ?: ""
+                if (description.contains(EVENT_MARKER)) continue
+                if (c.getInt(3) == 1) continue
+                if (!c.isNull(4) && c.getInt(4) == CalendarContract.Instances.STATUS_CANCELED) continue
+                out += CalendarEntry(
+                    id = c.getLong(0),
+                    start = LocalDateTime.ofInstant(Instant.ofEpochMilli(c.getLong(1)), zone),
+                    end = LocalDateTime.ofInstant(Instant.ofEpochMilli(c.getLong(2)), zone),
+                    title = c.getString(5) ?: "",
+                    description = description,
+                )
+            }
+        }
+        return out.sortedBy { it.start }
     }
 
     companion object {
