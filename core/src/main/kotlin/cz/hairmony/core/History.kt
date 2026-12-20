@@ -76,6 +76,35 @@ data class ImportReport(
     val unmatchedNames: Map<String, Int>,
     /** Jména, která sedí na víc kontaktů. */
     val ambiguousNames: Map<String, Int>,
+    /** Přehled párování jmen z kalendáře na kontakty (pro kontrolu v tabulce). */
+    val names: List<NameMatch> = emptyList(),
+)
+
+/** Jak se jméno z kalendáře spárovalo s kontaktem. */
+enum class MatchStatus(val label: String) {
+    PHONE("podle telefonu"),
+    FAMILY("rodina, jediný kontakt s tímto příjmením"),
+    SURE("jisté (příjmení + jméno/iniciála)"),
+    SURNAME_ONLY("jen příjmení, jediný kontakt"),
+    BEST_GUESS("odhad (příjmení, ostatní kontakty mají jiné jméno)"),
+    BY_RECIPE("podle data v poznámce kontaktu"),
+    AMBIGUOUS("nejasné, víc kontaktů"),
+    CONFLICT("kontakt má jiné křestní jméno"),
+    NOT_FOUND("kontakt nenalezen"),
+}
+
+data class Match<T>(val contact: T?, val status: MatchStatus, val candidates: List<T>) {
+    fun <R> map(f: (T) -> R): Match<R> = Match(contact?.let(f), status, candidates.map(f))
+}
+
+/** Souhrn pro jedno jméno z kalendáře: kolik návštěv, ke kterým kontaktům se přiřadily a proč. */
+data class NameMatch(
+    val calendarName: String,
+    val visits: Int,
+    /** Jméno kontaktu, telefon, počet návštěv. */
+    val contacts: List<Triple<String, String, Int>>,
+    val statuses: Map<MatchStatus, Int>,
+    val candidates: List<Pair<String, String>>,
 )
 
 data class ImportedHistory(
@@ -408,33 +437,74 @@ object HistoryBuilder {
         /** Datované záznamy v poznámkách, aby šlo rozhodnout mezi kontakty se stejným příjmením. */
         val noteDates = indexed.associate { c -> c.key to NotesParser.parse(c.record.notes).flatMap { it.dates }.map { it.toEpochDay() } }
 
-        fun findContact(name: String, phone: String?, day: LocalDate): Pair<C?, Boolean> {
-            phone?.let { p -> byPhone[p]?.let { return it to false } }
-            val t = tokens(name)
-            if (t.isEmpty()) return null to false
-            val candidates = t.filter { it.length >= 4 }.flatMap { byToken[it].orEmpty() }.distinct()
-            if (candidates.isEmpty()) return null to false
-            // Celé slovo 3 body, stejný začátek (Alča – Alena, Vl – Vladimíra) 2 nebo 1 bod.
-            val scored = candidates.map { c ->
-                c to t.sumOf { tok ->
-                    when {
-                        tok in c.tokens -> 3
-                        tok.length >= 3 && c.tokens.any { it.take(3) == tok.take(3) } -> 2
-                        c.tokens.any { it.take(2) == tok.take(2) } -> 1
-                        else -> 0
-                    }.toInt()
+        /**
+         * Najde kontakt ke jménu z kalendáře. Příjmení musí sedět celé. Křestní jméno, iniciála („Smoláková B“)
+         * nebo domácí jméno („Alča“ = Alena) rozhodne mezi kontakty se stejným příjmením. Když křestní jméno
+         * v kalendáři odporuje kontaktu („Zemanová Jana“ × Hana Zemanová), kontakt se nepřiřadí.
+         */
+        fun pickOne(list: List<C>): C? = when {
+            list.size == 1 -> list.first()
+            list.isNotEmpty() && list.map { it.tokens }.toSet().size == 1 ->
+                list.maxWith(compareBy<C>({ it.phone.isNotEmpty() }, { it.record.notes.length }))
+            else -> null
+        }
+
+        fun findContact(name: String, phone: String?, day: LocalDate): Match<C> {
+            phone?.let { p -> byPhone[p]?.let { return Match(it, MatchStatus.PHONE, listOf(it)) } }
+            val t = nameTokens(name)
+            if (t.isEmpty()) return Match(null, MatchStatus.NOT_FOUND, emptyList())
+            // Příjmení = slovo, které má některý kontakt a není běžné křestní jméno.
+            val surnames = t.filter { it.length >= 4 && byToken.containsKey(it) && it !in firstNames }
+            if (surnames.isEmpty()) {
+                // Rodina („Kaplánkovi“, „Motlovi“): kontakt s příjmením Kaplánková / Motl, pokud je jediný.
+                t.firstOrNull { it.length >= 6 && (it.endsWith("ovi") || it.endsWith("ovy")) }?.let { fam ->
+                    val stem = fam.dropLast(3)
+                    val fc = (byToken[stem + "ova"].orEmpty() + byToken[stem].orEmpty()).distinct()
+                    pickOne(fc)?.let { return Match(it, MatchStatus.FAMILY, fc) }
+                    if (fc.isNotEmpty()) return Match(null, MatchStatus.AMBIGUOUS, fc)
                 }
+                // Jen křestní jména („Martin Marek“): kontakt musí obsahovat všechna slova.
+                val full = t.filter { it.length >= 2 }
+                if (full.size < 2) return Match(null, MatchStatus.NOT_FOUND, emptyList())
+                val all = full.map { byToken[it].orEmpty().toSet() }.reduce { a, b -> a intersect b }.toList()
+                return when {
+                    all.size == 1 -> Match(all.first(), MatchStatus.SURE, all)
+                    all.isEmpty() -> Match(null, MatchStatus.NOT_FOUND, emptyList())
+                    all.map { it.tokens }.toSet().size == 1 ->
+                        Match(all.maxWith(compareBy<C>({ it.phone.isNotEmpty() }, { it.record.notes.length })), MatchStatus.SURE, all)
+                    else -> Match(null, MatchStatus.AMBIGUOUS, all)
+                }
+            }
+            val candidates = surnames.flatMap { byToken[it].orEmpty() }.distinct()
+            // Body za křestní jméno: kladné = shoda, záporné = rozpor, 0 = nic neříká.
+            val scored = candidates.map { c ->
+                val given = t.filter { it !in surnames }
+                val others = c.tokens.filter { it !in surnames }
+                val score = if (given.isEmpty()) 0 else given.sumOf { g -> givenNameScore(g, others) }
+                c to score
             }
             val best = scored.maxOf { it.second }
             val top = scored.filter { it.second == best }.map { it.first }
-            if (top.size == 1) return top.first() to false
-            // Tentýž člověk uložený vícekrát (jednou bez čísla): vezme se záznam s číslem a delší poznámkou.
-            if (top.map { it.tokens }.toSet().size == 1) {
-                return top.maxWith(compareBy<C>({ it.phone.isNotEmpty() }, { it.record.notes.length })) to false
+            fun pick(list: List<C>): C? = when {
+                list.size == 1 -> list.first()
+                // Tentýž člověk uložený vícekrát (jednou bez čísla): vezme se záznam s číslem a delší poznámkou.
+                list.map { it.tokens }.toSet().size == 1 ->
+                    list.maxWith(compareBy<C>({ it.phone.isNotEmpty() }, { it.record.notes.length }))
+                else -> null
             }
-            // Shoda jen v příjmení: rozhodne záznam v poznámce kontaktu ze stejných dnů.
+            pick(top)?.let { c ->
+                return when {
+                    best > 0 -> Match(c, MatchStatus.SURE, candidates)
+                    best == 0 && candidates.size == 1 -> Match(c, MatchStatus.SURNAME_ONLY, candidates)
+                    best == 0 -> Match(c, MatchStatus.BEST_GUESS, candidates)
+                    else -> Match(null, MatchStatus.CONFLICT, candidates)
+                }
+            }
+            if (best < 0) return Match(null, MatchStatus.CONFLICT, candidates)
+            // Víc kontaktů stejně dobře: rozhodne záznam v poznámce kontaktu ze stejných dnů.
             val near = top.filter { c -> noteDates[c.key].orEmpty().any { kotlin.math.abs(it - day.toEpochDay()) <= 3 } }
-            return if (near.size == 1) near.first() to false else null to true
+            pick(near)?.let { return Match(it, MatchStatus.BY_RECIPE, candidates) }
+            return Match(null, MatchStatus.AMBIGUOUS, top)
         }
 
         // --- Kalendář: návštěvy ---
@@ -445,6 +515,7 @@ object HistoryBuilder {
         val ambiguous = HashMap<String, Int>()
         val unmatchedNames = HashMap<String, String>() // klíč -> zobrazované jméno
         var matchedCount = 0
+        val nameLog = LinkedHashMap<String, MutableList<Match<Pair<String, String>>>>()
         val salonEvents = events.filter { !it.description.contains(APP_EVENT_MARKER) }
         for (e in salonEvents.sortedBy { it.start }) {
             val segs = TitleParser.parse(e.title)
@@ -466,13 +537,15 @@ object HistoryBuilder {
                     nextStart != null -> java.time.Duration.between(start, nextStart).toMinutes().toInt()
                     else -> java.time.Duration.between(start, e.end).toMinutes().toInt()
                 }.coerceIn(0, maxOf(totalMin, 0))
-                val (contact, isAmbiguous) = findContact(s.name, s.phone, start.toLocalDate())
+                val match = findContact(s.name, s.phone, start.toLocalDate())
+                val contact = match.contact
+                val display = s.name.ifBlank { s.phone ?: "?" }
+                nameLog.getOrPut(display) { mutableListOf() } += match.map { c -> c.record.displayName to c.phone }
                 val key = if (contact != null) {
                     matchedCount++
                     contact.key
                 } else {
-                    val display = s.name.ifBlank { s.phone ?: "?" }
-                    if (isAmbiguous) ambiguous.merge(display, 1, Int::plus) else unmatched.merge(display, 1, Int::plus)
+                    if (match.status == MatchStatus.AMBIGUOUS) ambiguous.merge(display, 1, Int::plus) else unmatched.merge(display, 1, Int::plus)
                     val k = "n:" + tokens(display).sorted().joinToString(" ").ifEmpty { norm(display) }
                     unmatchedNames.putIfAbsent(k, display)
                     k
@@ -542,9 +615,83 @@ object HistoryBuilder {
             skippedCodes = skipped.toSortedMapByCount(),
             unmatchedNames = unmatched.toSortedMapByCount(),
             ambiguousNames = ambiguous.toSortedMapByCount(),
+            names = nameLog.map { (name, list) ->
+                val chosen = list.mapNotNull { it.contact }.groupingBy { it }.eachCount()
+                NameMatch(
+                    calendarName = name,
+                    visits = list.size,
+                    contacts = chosen.entries.sortedByDescending { it.value }.map { Triple(it.key.first, it.key.second, it.value) },
+                    statuses = list.groupingBy { it.status }.eachCount(),
+                    candidates = list.flatMap { it.candidates }.distinct(),
+                )
+            }.sortedByDescending { it.visits },
         )
         return ImportedHistory(clients, outVisits, report)
     }
+
+    /** Domácí jména a zkratky → úřední jména (malá písmena bez diakritiky). */
+    private val nicknames: Map<String, List<String>> = mapOf(
+        "alca" to listOf("alena", "alexandra"), "ala" to listOf("alena"), "aja" to listOf("alena", "alexandra", "aneta"),
+        "janca" to listOf("jana"), "janka" to listOf("jana"), "janicka" to listOf("jana"),
+        "ivca" to listOf("iva", "ivana"), "ivka" to listOf("iva", "ivana"), "ivanka" to listOf("ivana"),
+        "evca" to listOf("eva"), "evicka" to listOf("eva"), "evka" to listOf("eva"),
+        "misa" to listOf("michaela", "michal", "milena"), "vladka" to listOf("vladimira"), "vlada" to listOf("vladimira", "vladimir"),
+        "mila" to listOf("miloslava", "ludmila", "milada", "milena"), "milenka" to listOf("milena"),
+        "gabca" to listOf("gabriela"), "gabina" to listOf("gabriela"), "gabka" to listOf("gabriela"),
+        "verca" to listOf("veronika"), "verunka" to listOf("veronika"), "verka" to listOf("vera"), "verusk" to listOf("vera"),
+        "klarka" to listOf("klara"), "majka" to listOf("marie"), "maja" to listOf("marie"), "marenka" to listOf("marie"),
+        "olinka" to listOf("olga"), "standa" to listOf("stanislav", "stanislava"), "stana" to listOf("stanislava"),
+        "pepa" to listOf("josef"), "bohdanka" to listOf("bohdana"), "lucka" to listOf("lucie"),
+        "katka" to listOf("katerina"), "kaca" to listOf("katerina"), "kacka" to listOf("katerina"),
+        "peta" to listOf("petra", "petr"), "petka" to listOf("petra"), "dasa" to listOf("dagmar"),
+        "hanka" to listOf("hana"), "hanicka" to listOf("hana"), "irenka" to listOf("irena"), "marcelka" to listOf("marcela"),
+        "terezka" to listOf("tereza"), "jarka" to listOf("jaroslava"), "mirka" to listOf("miroslava"),
+        "danka" to listOf("daniela", "dana"), "zuzka" to listOf("zuzana"), "kveta" to listOf("kvetoslava"),
+        "kvetka" to listOf("kvetoslava"), "liba" to listOf("libuse"), "simca" to listOf("simona"), "nikca" to listOf("nikola"),
+        "adelka" to listOf("adela"), "anicka" to listOf("anna"), "anca" to listOf("anna"), "andulka" to listOf("anna"),
+        "bara" to listOf("barbora"), "barca" to listOf("barbora"), "tyna" to listOf("kristyna"), "kiki" to listOf("kristyna"),
+        "pavlinka" to listOf("pavla", "pavlina"), "magda" to listOf("magdalena"), "sonka" to listOf("sona"),
+        "tana" to listOf("tatana"), "tanicka" to listOf("tatana"), "elis" to listOf("eliska"), "eli" to listOf("eliska"),
+        "honza" to listOf("jan"), "honzik" to listOf("jan"), "tom" to listOf("tomas"), "tomik" to listOf("tomas"),
+        "kuba" to listOf("jakub"), "vojta" to listOf("vojtech"), "ondra" to listOf("ondrej"), "maty" to listOf("matej"),
+        "matysek" to listOf("matej"), "jirka" to listOf("jiri"), "fila" to listOf("filip"), "sima" to listOf("simon"),
+        "lenicka" to listOf("lenka"), "martinka" to listOf("martina"), "sarka" to listOf("sarka"), "radka" to listOf("radka", "radmila"),
+        "zdenicka" to listOf("zdenka", "zdenka"), "zdena" to listOf("zdenka", "zdenek"), "vlasta" to listOf("vlasta", "vlastimila"),
+        "dominka" to listOf("dominika"), "nela" to listOf("nela", "nella"), "renda" to listOf("renata"),
+    )
+
+    /** Běžná křestní jména (bez diakritiky), aby se „Marie“ nebo „Jana“ nebrala jako příjmení. */
+    private val firstNames: Set<String> = nicknames.keys + nicknames.values.flatten() + setOf(
+        "jana", "marie", "petra", "hana", "eva", "lenka", "martina", "alena", "vera", "monika", "lucie", "katerina",
+        "michaela", "ivana", "iva", "zuzana", "veronika", "jitka", "tereza", "dana", "pavla", "marketa", "kristyna",
+        "anna", "barbora", "simona", "irena", "renata", "vladimira", "milena", "blanka", "zdenka", "sarka", "andrea",
+        "nikola", "eliska", "klara", "gabriela", "adela", "dagmar", "ludmila", "jarmila", "jaroslava", "miroslava",
+        "stanislava", "olga", "marcela", "radka", "romana", "helena", "libuse", "kveta", "bohdana", "magdalena",
+        "denisa", "karolina", "natalie", "sona", "edita", "vendula", "vendulka", "ilona", "iveta", "lada", "miluse",
+        "vlasta", "hedvika", "jindriska", "lydie", "emilie", "ema", "sabina", "silvie", "aneta", "pavlina", "milada",
+        "martin", "petr", "jan", "pavel", "tomas", "jiri", "josef", "jakub", "lukas", "ondrej", "vojtech", "david",
+        "michal", "milan", "marek", "filip", "adam", "stanislav", "ladislav", "zdenek", "karel", "frantisek", "vaclav",
+        "roman", "richard", "daniel", "matej", "libor", "miroslav", "jaroslav", "vladimir", "antonin", "simon",
+        "patrik", "dominik", "radek", "ales", "ivan", "viktor", "lubos", "ludek", "vit", "kamil", "dalibor", "oldrich",
+    )
+
+    /** Shoda křestního jména z kalendáře [g] se slovy kontaktu [others] (bez příjmení). */
+    private fun givenNameScore(g: String, others: List<String>): Int {
+        if (others.isEmpty()) return 0
+        if (g in others) return 3
+        nicknames[g]?.let { full -> if (full.any { it in others }) return 3 }
+        // Iniciála nebo zkratka: „B“ = Bohdana, „Vl“ = Vladimíra, „Zd“ = Zdeňka.
+        // Shoda s křestním jménem má přednost před jiným slovem v kontaktu („tchyně od p. Vladimíry“).
+        fun w(token: String) = if (token in firstNames) 2 else 1
+        if (g.length <= 2) return others.filter { it.startsWith(g) }.maxOfOrNull(::w) ?: -1
+        return others.filter { it.length >= 3 && it.take(3) == g.take(3) }.maxOfOrNull(::w) ?: -1
+    }
+
+    /** Slova jména z kalendáře včetně iniciál („Smoláková B“). */
+    private fun nameTokens(s: String): List<String> = norm(s)
+        .split(Regex("[^a-z]+"))
+        .filter { it.isNotEmpty() && it !in ignoredTokens }
+        .distinct()
 
     /** Malá písmena bez diakritiky. */
     fun norm(s: String): String =

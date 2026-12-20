@@ -81,10 +81,14 @@ je osobní událost a přeskočí se, stejně jako události, které zapsala sam
 V jedné události může být víc klientek: `BMS Nováková, 16:30 S Dvořáková` (čas odděluje další klientku,
 zkratka po čase může být i malým písmem) nebo `MB Malá BS Velká`.
 
-**Přiřazení ke kontaktu.** Podle telefonu v názvu, jinak podle jména (bez diakritiky, celé slovo 3 body,
-stejný začátek 2 nebo 1 bod: Alča – Alena, Vl – Vladimíra). Když jméno sedí na víc kontaktů stejně,
-rozhodne záznam v poznámce kontaktu do 3 dnů od návštěvy. Jinak návštěva zůstane pod jménem z kalendáře
-(„jen z kalendáře“). Duplicitní kontakty se slučují podle telefonu (platí delší poznámka).
+**Přiřazení ke kontaktu.** Podle telefonu v názvu, jinak podle jména (bez diakritiky). Příjmení musí sedět
+celé a nesmí to být běžné křestní jméno (Marie, Jana). Mezi kontakty se stejným příjmením rozhodne křestní
+jméno, iniciála (`Smoláková B` = Bohdana, `Skalická Vl` = Vladimíra) nebo domácí jméno (Alča = Alena, Ivča =
+Iva). Když křestní jméno v kalendáři odporuje kontaktu (`Zemanová Jana` × Hana Zemanová), nepřiřadí se.
+Jen příjmení a jediný kontakt → přiřadí se. Rodina (`Grofovi`) → jediný kontakt s tím příjmením.
+Jinak rozhodne záznam v poznámce kontaktu do 3 dnů od návštěvy, a když ani to ne, návštěva zůstane pod
+jménem z kalendáře („jen z kalendáře“). Duplicitní kontakty se slučují podle telefonu (platí delší poznámka).
+Přehled párování je v `ImportReport.names` (stav `MatchStatus`).
 
 **Poznámky v kontaktech.** Řádek začínající celým datem (`31.7.2019`, `19/2/2020`, `13. 4. 2018`) začíná nový
 záznam, text pod ním je receptura. Víc dat za sebou bez textu patří ke stejnému záznamu. Receptura se ukáže
