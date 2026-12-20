@@ -101,6 +101,14 @@ F Foukaná komplet), jinak barva/melír/trvalá → mytí (+ maska) → střih �
 další písmeno S = další člověk (mytí, střih, foukaná). Délka vlasů polodlouhé. Převzatá návštěva se
 z historie smaže a termín se stejným začátkem a jménem se nevytvoří dvakrát.
 
+### Synchronizace s kalendářem a mazání
+
+Zdrojem pravdy je aplikace, kalendář je její kopie. `AppointmentRepository.syncCalendar` (při otevření
+přehledu a tlačítkem v Nastavení) projde budoucí termíny: chybějící událost zapíše, událost v jiném
+kalendáři smaže a zapíše do vybraného. Chyba zápisu (`insertEvent` hlásí důvod: chybí povolení, není
+vybraný kalendář, kalendář zápis odmítl) se ukáže v Nastavení. `deleteAll` smaže termíny i jejich události,
+navíc všechny události se značkou aplikace ve vybraném kalendáři. `ClientDao.clearAll` smaže kartotéku.
+
 ### Termíny zapsané v kalendáři mimo aplikaci
 
 `CalendarRepository.otherEvents` čte z vybraného kalendáře události bez značky aplikace. Přehled (`HomeScreen`)

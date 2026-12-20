@@ -24,18 +24,52 @@ class AppointmentRepository(
         return bookings to blocked
     }
 
+    /** Poslední chyba zápisu do kalendáře (pro zobrazení), nebo null. */
+    @Volatile
+    var lastCalendarError: String? = null
+        private set
+
     /** Uloží termín a zapíše ho do kalendáře. */
     suspend fun create(a: Appointment): Appointment {
         val id = dao.insert(a)
-        var saved = a.copy(id = id)
-        val eventId = runCatching {
-            calendar.insertEvent(settings.calendarId, eventTitle(saved), eventDescription(saved), saved.start, saved.end)
-        }.getOrNull()
-        if (eventId != null) {
-            saved = saved.copy(calendarEventId = eventId)
-            dao.update(saved)
+        val saved = a.copy(id = id)
+        return writeToCalendar(saved).getOrDefault(saved)
+    }
+
+    private suspend fun writeToCalendar(a: Appointment): Result<Appointment> = runCatching {
+        val eventId = calendar.insertEvent(settings.calendarId, eventTitle(a), eventDescription(a), a.start, a.end)
+        val updated = a.copy(calendarEventId = eventId)
+        dao.update(updated)
+        lastCalendarError = null
+        updated
+    }.onFailure { lastCalendarError = it.message }
+
+    /**
+     * Zkontroluje, že každý budoucí termín má událost ve vybraném kalendáři. Chybějící zapíše,
+     * událost v jiném (dříve vybraném) kalendáři přesune. Vrací počet opravených a chybu, pokud nějaká byla.
+     */
+    suspend fun syncCalendar(from: LocalDate = LocalDate.now()): Pair<Int, String?> {
+        val target = settings.calendarId
+        if (target < 0 || !calendar.hasPermission()) return 0 to null
+        var fixed = 0
+        var error: String? = null
+        for (a in dao.inRange(from.atStartOfDay().toKey(), Long.MAX_VALUE)) {
+            val current = a.calendarEventId?.let { calendar.calendarOfEvent(it) }
+            if (current == target) continue
+            if (current != null) a.calendarEventId?.let { runCatching { calendar.deleteEvent(it) } }
+            writeToCalendar(a).fold({ fixed++ }, { error = it.message })
         }
-        return saved
+        return fixed to error
+    }
+
+    /** Smaže všechny termíny z aplikace i jejich události v kalendáři. Vrací počet smazaných termínů. */
+    suspend fun deleteAll(): Int {
+        val all = dao.all()
+        all.forEach { a -> a.calendarEventId?.let { runCatching { calendar.deleteEvent(it) } } }
+        // Pojistka: i události aplikace, ke kterým už termín v databázi není.
+        runCatching { calendar.deleteAppEvents(settings.calendarId) }
+        dao.deleteAll()
+        return all.size
     }
 
     /** Zruší termín a smaže ho z kalendáře. */

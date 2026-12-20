@@ -56,8 +56,10 @@ class CalendarRepository(private val context: Context) {
         return out
     }
 
-    fun insertEvent(calendarId: Long, title: String, description: String, start: LocalDateTime, end: LocalDateTime): Long? {
-        if (!hasPermission() || calendarId < 0) return null
+    /** Zapíše událost. Při chybě vyhodí výjimku s českým popisem příčiny. */
+    fun insertEvent(calendarId: Long, title: String, description: String, start: LocalDateTime, end: LocalDateTime): Long {
+        check(hasPermission()) { "aplikace nemá povolený přístup ke kalendáři" }
+        check(calendarId >= 0) { "v Nastavení není vybraný kalendář" }
         val values = ContentValues().apply {
             put(CalendarContract.Events.CALENDAR_ID, calendarId)
             put(CalendarContract.Events.TITLE, title)
@@ -66,8 +68,31 @@ class CalendarRepository(private val context: Context) {
             put(CalendarContract.Events.DTEND, end.atZone(zone).toInstant().toEpochMilli())
             put(CalendarContract.Events.EVENT_TIMEZONE, zone.id)
         }
-        val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values) ?: return null
+        val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
+            ?: error("kalendář zápis odmítl")
         return ContentUris.parseId(uri)
+    }
+
+    /** Kalendář, ve kterém událost je, nebo null, když už neexistuje (smazaná). */
+    fun calendarOfEvent(eventId: Long): Long? {
+        if (!hasPermission()) return null
+        val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+        val projection = arrayOf(CalendarContract.Events.CALENDAR_ID, CalendarContract.Events.DELETED)
+        context.contentResolver.query(uri, projection, null, null, null)?.use { c ->
+            if (c.moveToFirst() && c.getInt(1) == 0) return c.getLong(0)
+        }
+        return null
+    }
+
+    /** Smaže z kalendáře všechny události, které zapsala tato aplikace. Vrací počet. */
+    fun deleteAppEvents(calendarId: Long): Int {
+        if (!hasPermission() || calendarId < 0) return 0
+        val selection = "${CalendarContract.Events.CALENDAR_ID} = ? AND ${CalendarContract.Events.DESCRIPTION} LIKE ?"
+        return context.contentResolver.delete(
+            CalendarContract.Events.CONTENT_URI,
+            selection,
+            arrayOf(calendarId.toString(), "%$EVENT_MARKER%"),
+        )
     }
 
     fun deleteEvent(eventId: Long) {

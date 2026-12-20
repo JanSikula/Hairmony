@@ -10,7 +10,13 @@ import cz.hairmony.core.PriceCalculator
 import cz.hairmony.core.VisitCodes
 import java.time.LocalDateTime
 
-data class MigrationResult(val created: Int, val skipped: Int, val failed: List<String>, val withoutCalendar: Int)
+data class MigrationResult(
+    val created: Int,
+    val skipped: Int,
+    val failed: List<String>,
+    val withoutCalendar: Int,
+    val calendarError: String?,
+)
 
 /**
  * Převezme naplánované termíny z importované historie (budoucí návštěvy ze starého kalendáře)
@@ -70,6 +76,6 @@ class FutureMigration(
             clients.deleteVisit(v.id)
             created++
         }
-        return MigrationResult(created, skipped, failed, withoutCalendar)
+        return MigrationResult(created, skipped, failed, withoutCalendar, if (withoutCalendar > 0) appointments.lastCalendarError else null)
     }
 }

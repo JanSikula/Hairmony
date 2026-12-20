@@ -1,7 +1,7 @@
 {
-  "verze": 3,
+  "verze": 4,
   "mena": "CZK",
-  "zdroj": "kadernictvi ukony.xlsx (aktualizovaný), převedeno 2. 12. 2026",
+  "zdroj": "kadernictvi ukony.xlsx (aktualizovaný 20. 12. 2026): nové časy mytí, střihu, foukané a barvení",
   "delky_vlasu": [
     {
       "id": "kratke",
@@ -148,7 +148,7 @@
       },
       "prace_min": {
         "kratke": 5,
-        "polodlouhe": 7,
+        "polodlouhe": 5,
         "dlouhe": 10
       },
       "cekani_po_min": 0
@@ -165,7 +165,7 @@
       "prace_min": {
         "kratke": 20,
         "polodlouhe": 30,
-        "dlouhe": 45
+        "dlouhe": 40
       },
       "cekani_po_min": 0,
       "poznamka": "Stříhání za sucha pouze na čistých vlasech."
@@ -181,8 +181,8 @@
       },
       "prace_min": {
         "kratke": 20,
-        "polodlouhe": 30,
-        "dlouhe": 45
+        "polodlouhe": 25,
+        "dlouhe": 40
       },
       "cekani_po_min": 0
     },
@@ -214,7 +214,7 @@
       "prace_min": {
         "kratke": 20,
         "polodlouhe": 30,
-        "dlouhe": 45
+        "dlouhe": 40
       },
       "cekani_po_min": 30
     },

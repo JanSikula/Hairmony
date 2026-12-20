@@ -124,6 +124,14 @@ abstract class ClientDao {
     @Query("DELETE FROM client_notes")
     abstract suspend fun deleteNotes()
 
+    /** Smaže celou kartotéku (klientky, historii, poznámky). */
+    @Transaction
+    open suspend fun clearAll() {
+        deleteVisits()
+        deleteNotes()
+        deleteClients()
+    }
+
     /** Nahradí celou kartotéku obsahem importu. */
     @Transaction
     open suspend fun replaceAll(history: ImportedHistory) {

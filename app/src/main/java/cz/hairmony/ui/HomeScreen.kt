@@ -67,6 +67,10 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit)
 
     // Při otevření aplikace (a po povolení SMS) dohnat připomínky, které telefon na pozadí odložil.
     LaunchedEffect(smsPerm.granted) { withContext(Dispatchers.IO) { container.reminders.sendDue() } }
+    // Budoucí termíny, které ve vybraném kalendáři chybí (např. kalendář vybraný až později), se dopíšou.
+    LaunchedEffect(calendarPerm.granted) {
+        if (calendarPerm.granted) withContext(Dispatchers.IO) { runCatching { container.appointments.syncCalendar(today) } }
+    }
     LaunchedEffect(calendarPerm.granted, list) {
         calendarEntries = withContext(Dispatchers.IO) {
             runCatching {

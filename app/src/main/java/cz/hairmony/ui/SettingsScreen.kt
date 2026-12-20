@@ -92,6 +92,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     var historyResult by remember { mutableStateOf<String?>(null) }
     var pendingFuture by remember { mutableStateOf(0) }
     var confirmMigration by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(historyBusy) {
         if (!historyBusy) pendingFuture = withContext(Dispatchers.IO) { runCatching { container.migration.pending().size }.getOrDefault(0) }
     }
@@ -283,6 +284,36 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             HorizontalDivider()
 
+            // --- Testování ---
+            Text("Kalendář a testování", style = MaterialTheme.typography.titleMedium)
+            OutlinedButton(enabled = !historyBusy, onClick = {
+                historyBusy = true
+                scope.launch {
+                    val r = runCatching { withContext(Dispatchers.IO) { container.appointments.syncCalendar() } }
+                    historyBusy = false
+                    historyResult = r.fold(
+                        { (fixed, error) ->
+                            when {
+                                error != null -> "Chyba: zápis do kalendáře se nepovedl ($error). Zapsáno: $fixed"
+                                fixed == 0 -> "Všechny budoucí termíny už ve vybraném kalendáři jsou."
+                                else -> "Do kalendáře zapsáno termínů: $fixed"
+                            }
+                        },
+                        { "Chyba: ${it.message}" },
+                    )
+                }
+            }) { Text("Zapsat chybějící termíny do kalendáře") }
+            Text(
+                "Pro testování: smazání nejde vrátit. Termíny se smažou z aplikace i z vybraného kalendáře.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = !historyBusy, onClick = { confirmDelete = "terminy" }) { Text("Smazat všechny termíny") }
+                OutlinedButton(enabled = !historyBusy, onClick = { confirmDelete = "kartoteka" }) { Text("Smazat kartotéku") }
+            }
+
+            HorizontalDivider()
+
             // --- Informace ---
             Text("Pracovní doba", style = MaterialTheme.typography.titleMedium)
             DayOfWeek.entries.forEach { d ->
@@ -329,6 +360,40 @@ fun SettingsScreen(onBack: () -> Unit) {
         )
     }
 
+    confirmDelete?.let { what ->
+        val appointmentsToo = what == "terminy"
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text(if (appointmentsToo) "Smazat všechny termíny?" else "Smazat kartotéku?") },
+            text = {
+                Text(
+                    if (appointmentsToo) "Smažou se všechny termíny v aplikaci a jejich události ve vybraném kalendáři. Nejde to vrátit."
+                    else "Smažou se všechny klientky, historie návštěv a receptury. Termíny zůstanou. Kartotéku jde znovu načíst ze souborů.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = null
+                    historyBusy = true
+                    scope.launch {
+                        val r = runCatching {
+                            withContext(Dispatchers.IO) {
+                                if (appointmentsToo) "Smazáno termínů: ${container.appointments.deleteAll()}"
+                                else {
+                                    container.history.dao.clearAll()
+                                    "Kartotéka smazána."
+                                }
+                            }
+                        }
+                        historyBusy = false
+                        historyResult = r.fold({ it }, { "Chyba: ${it.message}" })
+                    }
+                }) { Text("Smazat") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Zrušit") } },
+        )
+    }
+
     if (confirmMigration) {
         AlertDialog(
             onDismissRequest = { confirmMigration = false },
@@ -353,7 +418,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                                 buildString {
                                     appendLine("Převzato termínů: ${r.created}")
                                     if (r.skipped > 0) appendLine("Už v aplikaci byly: ${r.skipped}")
-                                    if (r.withoutCalendar > 0) appendLine("Nezapsáno do kalendáře: ${r.withoutCalendar} (chybí povolení kalendáře?)")
+                                    if (r.withoutCalendar > 0) appendLine("Nezapsáno do kalendáře: ${r.withoutCalendar}, důvod: ${r.calendarError ?: "neznámý"}")
                                     if (r.failed.isNotEmpty()) {
                                         appendLine("Nepodařilo se převést (zkratka bez úkonu):")
                                         append(r.failed.joinToString("\n"))
