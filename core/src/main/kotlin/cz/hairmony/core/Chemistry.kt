@@ -122,7 +122,10 @@ object ChemistryPlanner {
 object RecipeParser {
     data class Draft(val rows: List<ChemRow>, val complete: Boolean)
 
-    private val codeRe = Regex("""(?<![\d/])(\d{1,2}(?:[.,]5)?/\d{1,3})(?![\d/])""")
+    private val codeRe = Regex(
+        // „6/00“, „7,5/71“, nebo starší zápis s tečkou „7.34“, „10.00“ (ne datum „15.10.“, ne „1.5%“ či „7.5g“).
+        """(?<![\d/.,])(\d{1,2}(?:[.,]5)?/\d{1,3}|\d{1,2}\.\d{1,2}(?![\d.]|\s*(?:%|g\b|g\d)))(?![\d/])""",
+    )
     private val gramRe = Regex("""(\d+(?:[.,]\d+)?)\s*g(?![a-zá-ž])""", RegexOption.IGNORE_CASE)
     private val pctRe = Regex("""(\d+(?:[.,] ?\d+)?)\s*%""")
     private val minRe = Regex("""(\d+)\s*min""", RegexOption.IGNORE_CASE)
@@ -174,7 +177,7 @@ object RecipeParser {
             for (t in toks) when (t.kind) {
                 'c' -> {
                     if (mixRows.isNotEmpty() && pending.isEmpty() && (oxG != null || oxPct != null)) flush()
-                    pending += t.value.replace(',', '.')
+                    pending += normCode(t.value)
                 }
                 'g' -> {
                     val g = num(t.value)
@@ -194,6 +197,10 @@ object RecipeParser {
         }
         return Draft(rows, complete && rows.isNotEmpty())
     }
+
+    /** „7,5/00“ → „7.5/00“, „7.34“ → „7/34“. */
+    private fun normCode(c: String): String =
+        if ('/' in c) c.replace(',', '.') else c.replace('.', '/')
 
     private fun num(s: String) = s.replace(',', '.').replace(" ", "").toDouble()
     private fun round1(d: Double) = Math.round(d * 10) / 10.0

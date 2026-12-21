@@ -98,4 +98,11 @@ class ChemistryTest {
         assertEquals(listOf(3.0, 3.0, 1.5, 1.5), d.rows.map { it.oxidantPct }) // „1, 5%“ i s mezerou
         assertEquals(listOf(22.5, 22.5, 5.0, 5.0), d.rows.map { it.oxidantG })
     }
+
+    @Test
+    fun starsiZapisSTeckou() {
+        val d = RecipeParser.parse("Ae 10.00 +10.7 40g + 6% 60g\n15.10. dobarvení s 1.5%")
+        assertEquals(listOf("10/00", "10/7"), d.rows.map { it.code })
+        assertEquals(listOf(20.0, 20.0), d.rows.map { it.amountG })
+    }
 }
