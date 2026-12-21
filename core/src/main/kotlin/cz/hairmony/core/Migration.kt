@@ -14,6 +14,24 @@ data class MigratedServices(val packageId: String?, val items: List<VisitItem>)
  * - Opakované písmeno je další člověk: každý další střih je mytí + střih + foukaná, jiné písmeno se zopakuje.
  * - Účes (U) je hodinový, počítá se 60 minut.
  */
+/** Čitelný popis úkonů termínu: název balíčku, pokud úkony přesně odpovídají, jinak výčet. */
+object ItemsLabel {
+    fun of(items: List<VisitItem>, catalog: Catalog): String {
+        if (items.all { it.quantity == 1 && it.minutes == null }) {
+            val ids = items.map { it.serviceId }.sorted()
+            catalog.packages.firstOrNull { it.serviceIds.sorted() == ids }?.let { return it.name }
+        }
+        return items.joinToString(", ") { item ->
+            val s = catalog.service(item.serviceId)
+            when (s.priceType) {
+                PriceType.PER_UNIT -> "${s.name} ×${item.quantity}"
+                PriceType.HOURLY -> "${s.name} (${item.minutes ?: 0} min)"
+                PriceType.FIXED -> if (item.quantity > 1) "${s.name} ×${item.quantity}" else s.name
+            }
+        }
+    }
+}
+
 object CodeMigration {
     private val packages = mapOf(
         "S" to "strih_komplet",

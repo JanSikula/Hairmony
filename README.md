@@ -28,7 +28,8 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   a SMS připomínka se k nim neposílá. Hledání volného termínu je bere jako obsazený čas.
 - **Převzetí naplánovaných termínů:** po načtení historie nabídne *Nastavení → Historie klientek* převzít
   budoucí termíny ze starého kalendáře. Stanou se z nich běžné termíny aplikace (začátek a úkony zůstanou,
-  konec a cena podle ceníku, SMS připomínka) a aplikace je zapíše do svého kalendáře.
+  konec a cena podle ceníku, SMS připomínka) a aplikace je zapíše do svého kalendáře. Soubor kartotéky
+  může u termínu určit náročnost a přesné úkony, jinak se úkony odvodí ze zkratky (polodlouhé vlasy).
 - **Kartotéka klientek (zkušebně):** historie návštěv načtená z Google Kalendáře a receptury z poznámek
   v Google Kontaktech. Ikona osoby na hlavní obrazovce → seznam klientek s hledáním → karta klientky
   (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Načtení v *Nastavení → Historie klientek*.

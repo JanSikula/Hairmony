@@ -42,6 +42,10 @@ data class HistoryVisit(
     val title: String,
     /** Receptura z kontaktu ke stejnému dni. */
     val recipe: String?,
+    /** Zkontrolované úkony naplánovaného termínu ([encodeItems]), jinak se odvodí ze zkratky. */
+    val plannedItems: String? = null,
+    /** Náročnost (délka vlasů) naplánovaného termínu, [cz.hairmony.core.HairLength.id]. */
+    val hairLength: String? = null,
 ) {
     val start get() = keyToDateTime(startKey)
 }
@@ -176,6 +180,8 @@ abstract class ClientDao {
                     servicesLabel = v.label,
                     title = v.title,
                     recipe = v.recipe,
+                    plannedItems = v.plannedItems?.let(::encodeItems),
+                    hairLength = v.hairLength?.id,
                 )
             },
         )
@@ -203,5 +209,13 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
                 "`clientId` INTEGER NOT NULL, `epochDay` INTEGER, `otherDates` TEXT NOT NULL, `text` TEXT NOT NULL)",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_client_notes_clientId` ON `client_notes` (`clientId`)")
+    }
+}
+
+/** Verze 4 → 5: zkontrolované úkony a náročnost u naplánovaných návštěv z kartotéky. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `history_visits` ADD COLUMN `plannedItems` TEXT")
+        db.execSQL("ALTER TABLE `history_visits` ADD COLUMN `hairLength` TEXT")
     }
 }

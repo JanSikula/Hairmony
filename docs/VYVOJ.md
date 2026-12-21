@@ -114,7 +114,11 @@ podle obsahu a musí být vybraný samostatně). Formát:
                  "zaznam_v_kalendari": "BS Nováková A", "receptura": null }] }
 ```
 
-Budoucí návštěvy ze souboru se pak převezmou jako termíny stejně jako u importu z Googlu. Návštěva může mít i pole `chemie`
+Budoucí návštěvy ze souboru se pak převezmou jako termíny stejně jako u importu z Googlu. Naplánovaná
+návštěva může mít `"narocnost": "krátké"` (krátké / polodlouhé / dlouhé) a `"polozky": [{"id": "strih",
+"pocet": 1, "min": null}]` (zkontrolované úkony z ceníku). Převzetí (`FutureMigration`) je pak použije
+pro výpočet délky a ceny; bez nich se úkony odvodí ze zkratky a vlasy jsou polodlouhé (DB verze 5,
+`MIGRATION_4_5`). Popis úkonů dělá `ItemsLabel` (název balíčku, když úkony přesně odpovídají). Návštěva může mít i pole `chemie`
 (viz níže).
 
 ## Chemie

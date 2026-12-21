@@ -107,7 +107,7 @@ interface AppointmentDao {
 
 @Database(
     entities = [Appointment::class, Client::class, HistoryVisit::class, ClientNote::class, ChemistryRow::class],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

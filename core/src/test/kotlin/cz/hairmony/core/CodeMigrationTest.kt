@@ -52,4 +52,12 @@ class CodeMigrationTest {
     fun neznamaZkratka() {
         assertNull(CodeMigration.services("UZV", catalog))
     }
+
+    @Test
+    fun popisUkonu() {
+        val c = TestData.catalog
+        assertEquals("Střih komplet", ItemsLabel.of(listOf("myti", "strih", "foukana", "styling").map { VisitItem(it) }, c))
+        val other = ItemsLabel.of(listOf(VisitItem("strih", 2), VisitItem("myti")), c)
+        assertEquals("${c.service("strih").name} ×2, ${c.service("myti").name}", other)
+    }
 }

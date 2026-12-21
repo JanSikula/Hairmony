@@ -72,6 +72,14 @@ object KartotekaFile {
                 label = o.str("popis") ?: VisitCodes.label(code),
                 title = o.str("zaznam_v_kalendari").orEmpty(),
                 recipe = o.str("receptura"),
+                plannedItems = o["polozky"]?.takeIf { it !is JsonNull }?.let { _ ->
+                    o.arr("polozky").map { p ->
+                        val po = p.jsonObject
+                        val id = po.str("id") ?: throw IllegalArgumentException("Úkon bez id (${start.toLocalDate()})")
+                        VisitItem(id, po.num("pocet")?.toInt() ?: 1, po.num("min")?.toInt())
+                    }
+                },
+                hairLength = o.str("narocnost")?.let { hairLength(it, start) },
             )
         }
         val report = ImportReport(
@@ -87,6 +95,13 @@ object KartotekaFile {
             ambiguousNames = emptyMap(),
         )
         return ImportedHistory(clients, visits, report, chemistry)
+    }
+
+    /** „krátké“ / „kratke“ / „polodlouhé“ / „dlouhé“. */
+    private fun hairLength(text: String, start: LocalDateTime): HairLength {
+        val t = HistoryBuilder.norm(text.trim())
+        return HairLength.entries.firstOrNull { it.id == t || HistoryBuilder.norm(it.label) == t }
+            ?: throw IllegalArgumentException("Neznámá náročnost „$text“ (${start.toLocalDate()})")
     }
 
     private fun chemRow(o: JsonObject, n: Int, start: LocalDateTime): ChemRow {

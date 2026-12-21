@@ -271,7 +271,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Text(
                     "V importované historii je $pendingFuture naplánovaných termínů ze starého kalendáře. " +
                         "Převzetím se z nich stanou běžné termíny aplikace: zůstane začátek a úkony, konec a cena " +
-                        "se spočítají z ceníku (polodlouhé vlasy), klientky dostanou SMS připomínku a aplikace " +
+                        "se spočítají z ceníku podle úkonů a náročnosti ze souboru (jinak polodlouhé vlasy), klientky dostanou SMS připomínku a aplikace " +
                         "termíny zapíše do vybraného kalendáře.",
                     style = MaterialTheme.typography.bodySmall,
                 )

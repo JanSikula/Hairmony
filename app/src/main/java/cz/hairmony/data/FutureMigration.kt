@@ -3,11 +3,11 @@ package cz.hairmony.data
 import cz.hairmony.core.Catalog
 import cz.hairmony.core.CodeMigration
 import cz.hairmony.core.HairLength
+import cz.hairmony.core.ItemsLabel
 import cz.hairmony.core.Phase
 import cz.hairmony.core.PhoneType
 import cz.hairmony.core.Phones
 import cz.hairmony.core.PriceCalculator
-import cz.hairmony.core.VisitCodes
 import java.time.LocalDateTime
 
 data class MigrationResult(
@@ -21,7 +21,7 @@ data class MigrationResult(
 /**
  * Převezme naplánované termíny z importované historie (budoucí návštěvy ze starého kalendáře)
  * do aplikace. Každý se uloží jako běžný termín: zůstane začátek a úkony, konec a cena se spočítají
- * z ceníku (polodlouhé vlasy), SMS připomínka jako u nového termínu. Aplikace termín zapíše
+ * z ceníku podle náročnosti (bez ní polodlouhé vlasy), SMS připomínka jako u nového termínu. Aplikace termín zapíše
  * do navázaného kalendáře. Převzatá návštěva se z historie odstraní, takže se nepřevezme dvakrát.
  */
 class FutureMigration(
@@ -49,25 +49,29 @@ class FutureMigration(
                 skipped++
                 continue
             }
-            val services = CodeMigration.services(v.code, catalog)
-            val plan = services?.let { runCatching { calculator.calculate(it.items, HairLength.MEDIUM) }.getOrNull() }
-            if (services == null || plan == null) {
-                failed += "${v.start.toLocalDate()} ${v.title}"
+            // Úkony a náročnost ze souboru kartotéky, jinak odvozené ze zkratky (polodlouhé vlasy).
+            val length = v.hairLength?.let { runCatching { HairLength.fromId(it) }.getOrNull() } ?: HairLength.MEDIUM
+            val items = v.plannedItems?.let(::decodeItems)?.takeIf { it.isNotEmpty() }
+                ?: CodeMigration.services(v.code, catalog)?.items
+            val plan = items?.let { runCatching { calculator.calculate(it, length) } }
+            if (items == null || plan == null || plan.isFailure) {
+                failed += "${v.start.toLocalDate()} ${v.title}" + (plan?.exceptionOrNull()?.message?.let { " ($it)" } ?: "")
                 continue
             }
+            val p = plan.getOrThrow()
             val phone = client?.phone.orEmpty()
-            val label = services.packageId?.let { catalog.packageById(it)?.name } ?: VisitCodes.label(v.code)
+            val label = ItemsLabel.of(items, catalog)
             val saved = appointments.create(
                 Appointment(
                     clientName = name,
                     phone = phone,
                     startKey = v.startKey,
-                    phases = Phase.encode(plan.phases),
-                    durationMin = plan.totalMinutes,
-                    hairLength = HairLength.MEDIUM.id,
-                    items = encodeItems(services.items),
+                    phases = Phase.encode(p.phases),
+                    durationMin = p.totalMinutes,
+                    hairLength = length.id,
+                    items = encodeItems(items),
                     servicesLabel = label,
-                    price = plan.totalPrice,
+                    price = p.totalPrice,
                     note = "Převzato ze starého kalendáře: ${v.title}",
                     reminderStatus = if (Phones.classify(phone).type == PhoneType.MOBILE) ReminderStatus.PENDING else ReminderStatus.NO_MOBILE,
                 ),

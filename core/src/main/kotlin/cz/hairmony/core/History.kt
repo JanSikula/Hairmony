@@ -67,6 +67,10 @@ data class ImportedVisit(
     val title: String,
     /** Receptura z kontaktu ke stejnému dni, pokud se našla. */
     val recipe: String?,
+    /** Úkony naplánovaného termínu, jak je kadeřnice zkontrolovala (jen ze souboru kartotéky). */
+    val plannedItems: List<VisitItem>? = null,
+    /** Náročnost (délka vlasů) naplánovaného termínu. */
+    val hairLength: HairLength? = null,
 )
 
 data class ImportReport(
