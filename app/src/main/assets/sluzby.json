@@ -1,5 +1,5 @@
 {
-  "verze": 8,
+  "verze": 9,
   "mena": "CZK",
   "zdroj": "kadernictvi ukony.xlsx (aktualizovaný 20. 12. 2026): nové časy mytí, střihu, foukané a barvení",
   "delky_vlasu": [
@@ -148,6 +148,10 @@
       "ukony_bez_koeficientu": [
         "melir_barevny"
       ]
+    },
+    "prekryv_v_pusobeni": {
+      "popis": "Termín, který začíná v působení jiné klientky (nejdřív v okamžiku, kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o tolik procent vlastní práce.",
+      "max_procent_prace": 20
     },
     "poradi_ukonu": {
       "popis": "Pořadí úkonů u termínu, který neodpovídá žádnému balíčku (např. převzatý ze starého kalendáře).",
@@ -344,7 +348,7 @@
         "polodlouhe": 45,
         "dlouhe": 60
       },
-      "cekani_po_min": 40,
+      "cekani_po_min": 30,
       "poznamka": "Krátké vlasy pouze přes čepici.",
       "prace_min_nizka_narocnost": {
         "kratke": 25,
@@ -366,8 +370,8 @@
         "polodlouhe": 45,
         "dlouhe": 45
       },
-      "cekani_po_min": 40,
-      "poznamka": "Dobarvení melíru s 40 min působení.",
+      "cekani_po_min": 30,
+      "poznamka": "Dobarvení melíru s 30 min působení.",
       "prace_min_nizka_narocnost": {
         "kratke": 25,
         "polodlouhe": 30,
@@ -409,7 +413,7 @@
         "polodlouhe": 3,
         "dlouhe": 3
       },
-      "cekani_po_min": 40,
+      "cekani_po_min": 30,
       "poznamka": "Cena i čas se násobí počtem alobalů/pramenů. Doba působení se počítá jednou za návštěvu.",
       "jednotka": "alobal"
     },

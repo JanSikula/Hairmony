@@ -94,10 +94,13 @@ class SlotFinderTest {
     @Test
     fun `nova barva se muze prekryt pusobenim kdyz se prace stridaji`() {
         // A: práce 7:00–7:20, působení 7:20–7:50, práce 7:50–8:15.
-        // B (barvení krátké) v 7:20: práce 7:20–7:40, působení 7:40–8:10, práce 8:10–8:35 → koliduje s A (7:50–8:15).
+        // B (barvení krátké) v 7:20: práce 7:20–7:40, působení 7:40–8:10, práce 8:10–8:35 → s A (7:50–8:15)
+        // se překrývá 5 min z 45 min práce B; bez povoleného překryvu nejde, s 20 % ano.
         val existing = listOf(Booking(at(MONDAY, 7), barveniKratke))
+        val strict = SlotFinder(catalog.schedule, catalog.rules.maxConcurrentClients, catalog.rules.slotStepMin, 0)
+        assertFalse(LocalTime.of(7, 20) in times(strict.slotsForDay(MONDAY, barveniKratke, existing)))
         val t = times(finder.slotsForDay(MONDAY, barveniKratke, existing))
-        assertFalse(LocalTime.of(7, 20) in t)
+        assertTrue(LocalTime.of(7, 20) in t)
         // B v 7:30 by pracovalo 7:30–7:50 a pak 8:20–8:45, A pracuje 7:50–8:15 během působení B → vejde se.
         assertTrue(LocalTime.of(7, 30) in t)
     }
@@ -163,5 +166,58 @@ class SlotFinderTest {
         val slots = finder.nearest(at(MONDAY, 14), 3, strihDlouhe, emptyList())
         // 14:00–15:30 se ještě vejde, další je úterý odpoledne a úterý večer.
         assertEquals(listOf(at(MONDAY, 14), at(TUESDAY, 13), at(TUESDAY, 17)), slots.map { it.start })
+    }
+
+    // Příklad z praxe: barvení se střihem komplet (krátké) 9:00–10:35, působení 9:20–9:50.
+    private val podklad = Booking(
+        at(MONDAY, 9),
+        calc.calculate(calc.itemsForPackage("barveni_strih_komplet"), HairLength.SHORT).phases,
+    )
+    private val doMezery = calc.calculate(
+        ItemsOrder.sort(
+            listOf(VisitItem("dobarveni_odrostu"), VisitItem("melir_barevny", 6)) +
+                calc.itemsForPackage("strih_komplet"),
+            catalog,
+        ),
+        HairLength.SHORT,
+    ).phases
+
+    @Test
+    fun `podkladovy termin ma pusobeni 9 20 az 9 50`() {
+        assertEquals(listOf(work(20), wait(30), work(45)), podklad.phases)
+        assertEquals(listOf(work(38), wait(30), work(45)), doMezery)
+    }
+
+    @Test
+    fun `do pusobeni jde termin s malym prekryvem prace`() {
+        val start = at(MONDAY, 9, 20)
+        assertTrue(finder.fits(Booking(start, doMezery), listOf(podklad), emptyList()), "9:20–11:13 má překryv 8 + 7 = 15 z 83 min práce (18 %)")
+        val slots = finder.slotsForDay(MONDAY, doMezery, listOf(podklad))
+        assertTrue(slots.any { it.start == start && it.usesWaitGap })
+    }
+
+    @Test
+    fun `prekryvajici termin nejde zacit pred pusobenim`() {
+        val t = times(finder.slotsForDay(MONDAY, doMezery, listOf(podklad)))
+        assertFalse(LocalTime.of(9, 15) in t)
+        assertFalse(LocalTime.of(9, 0) in t)
+        assertFalse(LocalTime.of(8, 45) in t)
+    }
+
+    @Test
+    fun `bez povoleneho prekryvu se do mezery nevejde`() {
+        val strict = SlotFinder(catalog.schedule, catalog.rules.maxConcurrentClients, catalog.rules.slotStepMin, 0)
+        assertFalse(strict.fits(Booking(at(MONDAY, 9, 20), doMezery), listOf(podklad), emptyList()))
+    }
+
+    @Test
+    fun `velky prekryv se nepovoli`() {
+        // Střih komplet dlouhé (90 min práce) od 9:20 by se s prací podkladu překrýval 45 min = 50 %.
+        assertFalse(finder.fits(Booking(at(MONDAY, 9, 20), strihDlouhe), listOf(podklad), emptyList()))
+    }
+
+    @Test
+    fun `procento prekryvu je v ceniku`() {
+        assertEquals(20, catalog.rules.waitOverlapPct)
     }
 }

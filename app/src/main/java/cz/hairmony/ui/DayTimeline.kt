@@ -20,7 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import cz.hairmony.core.ShortLabel
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cz.hairmony.core.Phase
@@ -69,7 +73,13 @@ fun DayTimeline(
 ) {
     val items = (
         appointments.map { a ->
-            TimelineItem(a.start, a.toBooking().phases, a.clientName, a.servicesLabel, false) { onAppointment(a) }
+            TimelineItem(
+                a.start,
+                a.toBooking().phases,
+                a.clientName,
+                ShortLabel.of(cz.hairmony.data.decodeItems(a.items).map { it.serviceId }),
+                false,
+            ) { onAppointment(a) }
         } + entries.map { e ->
             val min = Duration.between(e.start, e.end).toMinutes().toInt().coerceAtLeast(15)
             TimelineItem(e.start, listOf(Phase(PhaseKind.WORK, min)), e.title, "z kalendáře · bez SMS", true) { onEntry(e) }
@@ -142,23 +152,22 @@ private fun TimelineBlock(item: TimelineItem, inGap: Boolean, modifier: Modifier
             if (p.kind == PhaseKind.WORK) {
                 Box(Modifier.fillMaxWidth().height(h).background(workColor).padding(horizontal = 6.dp, vertical = 2.dp)) {
                     if (first) {
-                        Column {
-                            Text(
-                                (if (inGap) "◐ " else "") + "${item.start.time()}–${item.end.time()} ${item.title}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (p.minutes >= 25) {
-                                Text(
-                                    item.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        val small = MaterialTheme.typography.labelSmall
+                        Text(
+                            buildAnnotatedString {
+                                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                    append((if (inGap) "◐ " else "") + "${item.start.time()}–${item.end.time()} ${item.title}")
+                                }
+                                if (item.subtitle.isNotBlank()) {
+                                    withStyle(SpanStyle(fontSize = small.fontSize, fontWeight = FontWeight.Normal)) {
+                                        append("  " + item.subtitle)
+                                    }
+                                }
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = if (p.minutes >= 25) 2 else 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             } else {

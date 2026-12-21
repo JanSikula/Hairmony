@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.LocalDateTime
 
 sealed interface GridUi {
@@ -61,8 +62,15 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     /** Úkony přidané ručně navíc (a úkony upravovaného termínu). */
     val extras = mutableStateListOf<VisitItem>()
 
+    /** Úkony z tlačítek, které kadeřnice smazala (mytí, foukaná, regenerace). Nové klepnutí na tlačítko je vrátí. */
+    var removedFromCombo by mutableStateOf(setOf<String>())
+
     /** Úkony z tlačítek */
-    val comboItems: List<VisitItem> get() = ComboBuilder.items(choice, catalog)
+    val comboItems: List<VisitItem>
+        get() = ComboBuilder.items(choice, catalog).filter { it.serviceId !in removedFromCombo }
+
+    /** Úkon z tlačítek, který jde smazat. */
+    fun canRemoveFromCombo(serviceId: String): Boolean = serviceId in REMOVABLE_COMBO
 
     /** Všechny úkony termínu: z tlačítek a navíc, každý úkon jednou, v pořadí podle ceníku. */
     val items: List<VisitItem>
@@ -106,6 +114,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         lowDemand = false
         note = ""
         choice = ComboChoice()
+        removedFromCombo = emptySet()
         extras.clear()
         hiddenParts = emptySet()
         hiddenDays = emptySet()
@@ -145,6 +154,12 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggle(combo: Combo) {
         choice = choice.copy(combos = if (combo in choice.combos) choice.combos - combo else choice.combos + combo)
+        removedFromCombo = emptySet()
+    }
+
+    /** Smaže úkon z tlačítek (jen mytí, foukaná, regenerace / maska / styling). */
+    fun removeFromCombo(serviceId: String) {
+        if (canRemoveFromCombo(serviceId)) removedFromCombo = removedFromCombo + serviceId
     }
 
     /** Je úkon z tlačítek (ne přidaný ručně)? */
@@ -173,6 +188,10 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addService(id: String) {
+        if (id in removedFromCombo) {
+            removedFromCombo = removedFromCombo - id
+            return
+        }
         if (items.any { it.serviceId == id }) return
         val s = catalog.service(id)
         extras += when (s.priceType) {
@@ -209,10 +228,12 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             grid = try {
                 val (bookings, blocked) = withContext(Dispatchers.IO) {
-                    container.appointments.loadSchedule(from, from.plusDays(70), excludeId = editing?.id)
+                    container.appointments.loadSchedule(from, from.plusMonths(GRID_MONTHS.toLong()).plusDays(7), excludeId = editing?.id)
                 }
                 val rows = withContext(Dispatchers.Default) {
-                    SlotFinder(catalog).grid(from, 40, p.phases, bookings, blocked, notBefore = LocalDateTime.now())
+                    val last = from.withDayOfMonth(1).plusMonths(GRID_MONTHS.toLong())
+                    SlotFinder(catalog).grid(from, GRID_MONTHS * 31, p.phases, bookings, blocked, notBefore = LocalDateTime.now())
+                        .filter { it.date < last }
                 }
                 GridUi.Ready(rows)
             } catch (e: Exception) {
@@ -221,12 +242,21 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Řádky mřížky po použití filtrů (nejvýš 14 dní). */
+    /** Řádky mřížky po použití filtrů. */
     fun visibleRows(rows: List<GridRow>): List<GridRow> = rows
         .filter { it.date.dayOfWeek !in hiddenDays }
         .map { row -> row.copy(cells = row.cells.filter { it.part.name !in hiddenParts }) }
         .filter { it.cells.isNotEmpty() }
-        .take(14)
+
+    /** Měsíce mřížky (od měsíce data „od“), každý se svými řádky; mezi měsíci se listuje do stran. */
+    fun months(rows: List<GridRow>): List<Pair<YearMonth, List<GridRow>>> {
+        val visible = visibleRows(rows)
+        val first = YearMonth.from(fromDate)
+        return (0 until GRID_MONTHS).map { i ->
+            val m = first.plusMonths(i.toLong())
+            m to visible.filter { YearMonth.from(it.date) == m }
+        }
+    }
 
     /** Tři nejbližší termíny v různých částech dne (podle filtrů). */
     fun nearest(rows: List<GridRow>): List<Slot> =
@@ -292,3 +322,9 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     fun sendSms(phone: String, text: String): String? =
         runCatching { container.reminders.sendManual(phone, text) }.exceptionOrNull()?.message
 }
+
+/** Úkony z tlačítek, které jde v seznamu smazat. */
+private val REMOVABLE_COMBO = setOf("myti", "foukana", cz.hairmony.core.RMS)
+
+/** Kolik měsíců dopředu mřížka termínů ukazuje. */
+const val GRID_MONTHS = 6

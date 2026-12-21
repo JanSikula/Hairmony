@@ -14,11 +14,17 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - **Úprava termínu:** klepnutím na termín → *Upravit*: změna úkonů a nový čas (nebo ponechat původní).
   Událost v kalendáři se nahradí, při změně času se připomínka pošle znovu.
 - **Přehled jako časová osa:** práce je plný blok, působení světlý blok (mezera). Klientka zapsaná do působení
-  jiné klientky je odsazená vpravo se značkou ◐. V Google Kalendáři je termín jednou událostí na celou dobu.
-- **Hledání termínu:** mřížka 14 pracovních dní, v každém dni políčka podle části dne
+  jiné klientky je odsazená vpravo se značkou ◐. Za jménem je menším písmem jen „barvení / melír / střih“
+  (barvení = i dobarvení odrostů, melír = i dobarvení melíru a barevný melír).
+  V Google Kalendáři je termín jednou událostí na celou dobu.
+- **Hledání termínu:** mřížka po měsících (6 měsíců dopředu), v měsíci se posouvá nahoru a dolů,
+  na další měsíc se přejde přetažením prstem doleva / doprava nebo šipkami. V každém dni jsou políčka podle části dne
   (Po/St/Pá dopoledne a odpoledne, Út/Čt odpoledne a večer). V políčku je nejbližší volný čas,
   klepnutím se ukážou všechny možnosti po 15 minutách. Nahoře jsou 3 nejbližší volné termíny
   a filtry (část dne, dny v týdnu, od data). Značka ◐ = termín se vejde do působení jiné klientky.
+- **Termín do působení s překryvem:** termín, který začíná v působení jiné klientky (nejdřív v okamžiku,
+  kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
+  (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
 - **Zápis do kalendáře:** termín se uloží v aplikaci a zároveň do vybraného Google Kalendáře.
   Ostatní události v tom kalendáři (lékař, dovolená, ručně zapsané termíny) se berou jako obsazený čas.
 - **SMS:** připomínka den předem v 16:00 z čísla telefonu, potvrzení při objednání, ruční SMS u termínu.
@@ -45,7 +51,9 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   složí samy, každý jednou. Dobarvení odrostů jde přepnout na barvení / přeliv, melír blond na
   dobarvení melíru, u barevného melíru (melír spolu s barvením) se nastaví počet alobalů (výchozí 6).
 - **Nízká náročnost:** zaškrtávátko u nového termínu, zkrátí čas úkonů podle ceníku, cena zůstane.
-- **Dobarvení odrostů** má 30 min působení, dobarvení melíru 40 min (podle tabulky úkonů).
+- **Dobarvení odrostů** má 30 min působení, melír blond, dobarvení melíru i barevný melír 30 min (podle tabulky úkonů).
+- **Mazání úkonů z tlačítek:** mytí, foukanou a regeneraci / masku / styling jde v seznamu smazat.
+  Další klepnutí na tlačítko (barvení, melír…) výběr obnoví a smazané úkony se vrátí.
 - **Regenerace / maska / styling** je jeden úkon.
 - **Chemie na období:** tlačítko *Chemie* na hlavní obrazovce. Pro objednané termíny (výchozí příští
   týden, šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon

@@ -26,6 +26,10 @@ klientka). Nová klientka se zapíše do Google kontaktů přes `ContactsWriter`
 jde přes stejné obrazovky bez výběru klientky; mřížka nepočítá s upravovaným termínem a nabídne i „Ponechat
 původní čas“. Uložení: `AppointmentRepository.reschedule` (nová událost v kalendáři, při změně času znovu SMS).
 Přehled kreslí `DayTimeline`: fáze práce a působení v měřítku 1,6 dp za minutu, překrývající se termín ve druhé dráze.
+Popis za jménem dělá `ShortLabel` (core, test `ShortLabelTest`): jen barvení / melír / střih.
+Mřížka termínů (`SlotsScreen`) je `HorizontalPager` po měsících (`GRID_MONTHS` = 6), v každém měsíci `LazyColumn`.
+Výběr úkonů: `BookingViewModel.removedFromCombo` drží smazané úkony z tlačítek (mytí, foukaná, RMS),
+`toggle` ho vynuluje.
 
 ## Jak se počítá termín
 
@@ -33,14 +37,16 @@ Každý úkon = práce (kadeřnice obsazená) a případně působení (kadeřni
 Balíček „Barvení komplet, krátké“ dá fáze `práce 20 · působení 30 · práce 25`.
 Sousední fáze stejného druhu se slučují, nulové (maska, styling) se vynechají.
 U melíru barevného se cena i čas násobí počtem alobalů, působení se počítá jednou.
-Dobarvení odrostů má 30 min působení, dobarvení melíru 40 min (ceník verze 8, podle tabulky úkonů).
+Dobarvení odrostů, melír blond, dobarvení melíru i barevný melír mají 30 min působení (ceník verze 9, podle tabulky úkonů).
 U hodinových úkonů (společenský účes) se cena počítá ze zadaných minut.
 
 `SlotFinder` zkouší začátky po 15 minutách a navíc přesně v okamžiku, kdy jiné klientce začíná
 působení. Termín projde, když:
 
 - celý leží v jednom úseku pracovní doby (nepřesahuje oběd ani konec dne),
-- jeho práce se nepřekrývá s prací jiné klientky,
+- jeho práce se nepřekrývá s prací jiné klientky; výjimka: když jeden z termínů začíná v působení
+  druhého (ne dřív), smí se jejich práce překrývat celkem nejvýš o `pravidla.prekryv_v_pusobeni.max_procent_prace`
+  (20 %) práce pozdějšího termínu (`Rules.waitOverlapPct`, testy v `SlotFinderTest`),
 - v salonu nejsou současně víc než 2 klientky,
 - nepřekrývá se s blokovanou událostí v kalendáři.
 

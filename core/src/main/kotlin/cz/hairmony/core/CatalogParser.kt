@@ -83,6 +83,8 @@ object CatalogParser {
                     )
                 },
                 serviceOrder = rulesJson["poradi_ukonu"]?.jsonObject?.ids("ukony")?.toList().orEmpty(),
+                waitOverlapPct = rulesJson["prekryv_v_pusobeni"]?.jsonObject
+                    ?.get("max_procent_prace")?.jsonPrimitive?.intOrNull ?: 0,
             ),
         )
     }

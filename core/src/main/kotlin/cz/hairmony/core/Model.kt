@@ -91,6 +91,11 @@ data class Rules(
     val colorMelir: ColorMelirRule? = null,
     /** Pořadí úkonů u termínu, který neodpovídá balíčku. */
     val serviceOrder: List<String> = emptyList(),
+    /**
+     * Termín začínající v působení jiné klientky smí svou prací zasahovat do její práce
+     * nejvýš o tolik procent vlastní práce (0 = žádný překryv).
+     */
+    val waitOverlapPct: Int = 0,
 )
 
 /**

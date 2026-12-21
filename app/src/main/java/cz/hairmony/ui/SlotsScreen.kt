@@ -16,10 +16,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -51,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cz.hairmony.HairmonyApp
 import cz.hairmony.core.GridCell
@@ -63,6 +68,9 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -148,52 +156,77 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
                 }
                 is GridUi.Error -> Text(g.message, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
                 is GridUi.Ready -> {
-                    val rows = vm.visibleRows(g.rows)
+                    val months = vm.months(g.rows)
                     val nearest = vm.nearest(g.rows)
-                    LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        item {
-                            vm.keepTimeSlot()?.let { keep ->
-                                OutlinedButton(onClick = { picked = keep }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Ponechat původní čas ${keep.start.toLocalDate().dayLabel()} ${keep.start.time()}")
+                    val columns = partNames.filter { it !in vm.hiddenParts }
+                    val pager = rememberPagerState(pageCount = { months.size })
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        vm.keepTimeSlot()?.let { keep ->
+                            OutlinedButton(onClick = { picked = keep }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Ponechat původní čas ${keep.start.toLocalDate().dayLabel()} ${keep.start.time()}")
+                            }
+                        }
+                        Text("Nejbližší volné", style = MaterialTheme.typography.titleSmall)
+                        if (nearest.isEmpty()) Text("Žádný volný termín")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            nearest.forEach { s ->
+                                FilledTonalButton(onClick = { picked = s }) {
+                                    Text("${s.start.toLocalDate().dayLabel()} ${s.start.time()}")
                                 }
                             }
-                            Text("Nejbližší volné", style = MaterialTheme.typography.titleSmall)
-                            if (nearest.isEmpty()) Text("Žádný volný termín")
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                nearest.forEach { s ->
-                                    FilledTonalButton(onClick = { picked = s }) {
-                                        Text("${s.start.toLocalDate().dayLabel()} ${s.start.time()}")
-                                    }
-                                }
-                            }
+                        }
+                        // Měsíc: šipky nebo přetažení prstem doleva / doprava.
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            IconButton(
+                                onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } },
+                                enabled = pager.currentPage > 0,
+                            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Předchozí měsíc") }
                             Text(
-                                "Celý přehled (◐ = vejde se do působení jiné klientky)",
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.padding(top = 12.dp),
+                                months.getOrNull(pager.currentPage)?.first?.monthLabel() ?: "",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
                             )
+                            IconButton(
+                                onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
+                                enabled = pager.currentPage < months.size - 1,
+                            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Další měsíc") }
                         }
-                        // Pevné sloupce podle části dne (dopoledne / odpoledne / večer), den bez té části má sloupec prázdný.
-                        val columns = partNames.filter { it !in vm.hiddenParts }
-                        item(key = "hlavicka") {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Spacer(Modifier.width(72.dp))
-                                columns.forEach { name ->
-                                    Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                                }
+                        Text(
+                            "◐ = vejde se do působení jiné klientky",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        // Pevné sloupce podle části dne (dopoledne / odpoledne / večer).
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Spacer(Modifier.width(72.dp))
+                            columns.forEach { name ->
+                                Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                             }
                         }
-                        items(rows, key = { it.date.toString() }) { row ->
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(row.date.dayLabel(), modifier = Modifier.width(72.dp), fontWeight = FontWeight.Medium)
-                                columns.forEach { name ->
-                                    val cell = row.cells.firstOrNull { it.part.name == name }
-                                    if (cell != null) {
-                                        SlotCell(cell, Modifier.weight(1f)) { openCell = row.date to cell }
-                                    } else {
-                                        Spacer(Modifier.weight(1f))
+                    }
+                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+                        val rows = months[page].second
+                        if (rows.isEmpty()) {
+                            Text("V tomto měsíci není žádný den podle filtrů.", modifier = Modifier.padding(16.dp))
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                items(rows, key = { it.date.toString() }) { row ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(row.date.dayLabel(), modifier = Modifier.width(72.dp), fontWeight = FontWeight.Medium)
+                                        columns.forEach { name ->
+                                            val cell = row.cells.firstOrNull { it.part.name == name }
+                                            if (cell != null) {
+                                                SlotCell(cell, Modifier.weight(1f)) { openCell = row.date to cell }
+                                            } else {
+                                                Spacer(Modifier.weight(1f))
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -337,3 +370,8 @@ private fun SlotCell(cell: GridCell, modifier: Modifier, onClick: () -> Unit) {
         }
     }
 }
+
+private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("cs"))
+
+/** „prosinec 2026“ */
+private fun YearMonth.monthLabel(): String = atDay(1).format(monthFormat)

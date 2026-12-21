@@ -59,14 +59,22 @@ data class GridRow(val date: LocalDate, val cells: List<GridCell>)
  * - v salonu smí být současně nejvýš [Rules.maxConcurrentClients] klientek,
  * - termín se nesmí překrývat s blokovaným časem (soukromé události v kalendáři),
  * - začátky se nabízejí po [Rules.slotStepMin] minutách od začátku úseku a navíc přesně
- *   v okamžiku, kdy jiné klientce začíná působení (aby šla mezera plně využít).
+ *   v okamžiku, kdy jiné klientce začíná působení (aby šla mezera plně využít),
+ * - výjimka z překryvu práce: když jeden ze dvou termínů začíná v působení druhého (ne dřív),
+ *   smí se jejich práce překrývat celkem nejvýš o [overlapPct] % práce pozdějšího termínu.
  */
 class SlotFinder(
     private val schedule: WeekSchedule,
     private val maxConcurrent: Int = 2,
     private val stepMin: Int = 15,
+    private val overlapPct: Int = 0,
 ) {
-    constructor(catalog: Catalog) : this(catalog.schedule, catalog.rules.maxConcurrentClients, catalog.rules.slotStepMin)
+    constructor(catalog: Catalog) : this(
+        catalog.schedule,
+        catalog.rules.maxConcurrentClients,
+        catalog.rules.slotStepMin,
+        catalog.rules.waitOverlapPct,
+    )
 
     /** Všechny možné začátky v daném dni, seřazené podle času. */
     fun slotsForDay(
@@ -115,12 +123,37 @@ class SlotFinder(
     fun fits(candidate: Booking, bookings: List<Booking>, blocked: List<Interval>): Boolean {
         val span = candidate.span
         if (blocked.any { it.overlaps(span) }) return false
-        val work = candidate.workIntervals
         for (other in bookings) {
             if (!other.span.overlaps(span)) continue
-            if (other.workIntervals.any { o -> work.any { it.overlaps(o) } }) return false
+            val overlap = workOverlapMin(candidate, other)
+            if (overlap == 0L) continue
+            if (!overlapAllowed(candidate, other, overlap)) return false
         }
         return maxPresent(span, bookings) + 1 <= maxConcurrent
+    }
+
+    /** Kolik minut se překrývá práce dvou termínů. */
+    private fun workOverlapMin(a: Booking, b: Booking): Long =
+        a.workIntervals.sumOf { x ->
+            b.workIntervals.sumOf { y ->
+                val s = maxOf(x.start, y.start)
+                val e = minOf(x.end, y.end)
+                if (s < e) java.time.Duration.between(s, e).toMinutes() else 0L
+            }
+        }
+
+    /**
+     * Překryv práce je povolený, jen když pozdější termín začíná v působení dřívějšího
+     * (nejdřív v okamžiku, kdy působení začne) a překryv nepřesáhne [overlapPct] % jeho práce.
+     */
+    private fun overlapAllowed(a: Booking, b: Booking, overlapMin: Long): Boolean {
+        if (overlapPct <= 0) return false
+        val (first, later) = if (a.start <= b.start) a to b else b to a
+        if (first.start == later.start) return false
+        val startsInWait = first.waitIntervals.any { later.start >= it.start && later.start < it.end }
+        if (!startsInWait) return false
+        val laterWork = later.workIntervals.sumOf { java.time.Duration.between(it.start, it.end).toMinutes() }
+        return overlapMin * 100 <= laterWork * overlapPct
     }
 
     /** Kolik klientek je nejvýš současně v salonu během [window]. */

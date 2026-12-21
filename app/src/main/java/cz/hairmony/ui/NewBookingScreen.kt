@@ -182,6 +182,10 @@ fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () ->
                         IconButton(onClick = { vm.removeExtra(item.serviceId) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Odebrat")
                         }
+                    } else if (vm.canRemoveFromCombo(item.serviceId)) {
+                        IconButton(onClick = { vm.removeFromCombo(item.serviceId) }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Smazat")
+                        }
                     }
                 }
             }

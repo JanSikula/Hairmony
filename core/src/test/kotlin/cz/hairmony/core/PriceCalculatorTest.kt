@@ -54,14 +54,14 @@ class PriceCalculatorTest {
         val plan = calc.calculate(listOf(VisitItem("melir_barevny", quantity = 10)), MEDIUM)
         assertEquals(200, plan.totalPrice)
         assertEquals(30, plan.workMinutes)
-        assertEquals(40, plan.waitMinutes)
+        assertEquals(30, plan.waitMinutes)
 
         val twice = calc.calculate(
             listOf(VisitItem("melir_barevny", quantity = 4), VisitItem("melir_barevny", quantity = 2)),
             SHORT,
         )
         assertEquals(60, twice.totalPrice)
-        assertEquals(40, twice.waitMinutes)
+        assertEquals(30, twice.waitMinutes)
     }
 
     @Test
@@ -115,7 +115,7 @@ class PriceCalculatorTest {
     fun `barveni a melir za sebou maji zkracenou praci a jedno pusobeni`() {
         // Příklad 1 (krátké): barvení 20 + 30 působení, melír blond 30 + 40 → (20 + 30) × 0,7 = 35, působení 40.
         val plan = calc.calculate(listOf(VisitItem("barveni"), VisitItem("melir_blond")), SHORT)
-        assertEquals(listOf(work(35), wait(40)), plan.phases)
+        assertEquals(listOf(work(35), wait(30)), plan.phases)
     }
 
     @Test
@@ -125,13 +125,13 @@ class PriceCalculatorTest {
             listOf(VisitItem("barveni"), VisitItem("melir_barevny", quantity = 5), VisitItem("melir_blond")),
             SHORT,
         )
-        assertEquals(listOf(work(50), wait(40)), plan.phases)
+        assertEquals(listOf(work(50), wait(30)), plan.phases)
     }
 
     @Test
     fun `barveni s barevnym melirem bez koeficientu jen jedno pusobeni`() {
         val plan = calc.calculate(listOf(VisitItem("barveni"), VisitItem("melir_barevny", quantity = 2)), SHORT)
-        assertEquals(listOf(work(26), wait(40)), plan.phases)
+        assertEquals(listOf(work(26), wait(30)), plan.phases)
     }
 
     @Test

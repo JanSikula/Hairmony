@@ -98,3 +98,18 @@ object CodeMigration {
         return if (known.isEmpty()) null else MigratedServices(null, known)
     }
 }
+
+/**
+ * Krátký popis termínu do přehledu: jen slova „barvení“, „melír“, „střih“.
+ * Barvení zahrnuje i dobarvení odrostů, melír i dobarvení melíru, barevný melír a balayage.
+ */
+object ShortLabel {
+    private val groups = listOf(
+        "barvení" to setOf("barveni", "dobarveni_odrostu"),
+        "melír" to setOf("melir_blond", "dobarveni_meliru", "melir_barevny", "balayage"),
+        "střih" to setOf("strih", "zastrih"),
+    )
+
+    fun of(serviceIds: Collection<String>): String =
+        groups.filter { (_, ids) -> serviceIds.any { it in ids } }.joinToString(", ") { it.first }
+}
