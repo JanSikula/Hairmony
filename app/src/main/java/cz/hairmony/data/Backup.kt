@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -17,7 +18,7 @@ import kotlinx.serialization.json.put
  * Ruční záloha do souboru (např. na Google Disk přes „Uložit do“).
  * Automatickou zálohu dělá Android sám přes zálohu Google, pokud je v telefonu zapnutá.
  */
-class Backup(private val dao: AppointmentDao, private val settings: AppSettings) {
+class Backup(private val dao: AppointmentDao, private val chemistry: ChemistryDao, private val settings: AppSettings) {
 
     suspend fun export(): String {
         val root = buildJsonObject {
@@ -42,6 +43,21 @@ class Backup(private val dao: AppointmentDao, private val settings: AppSettings)
                         a.calendarEventId?.let { put("udalost", it) }
                         put("sms", a.reminderStatus)
                         a.reminderSentAt?.let { put("smsOdeslana", it) }
+                    })
+                }
+            })
+            put("chemie", buildJsonArray {
+                chemistry.all().forEach { r ->
+                    add(buildJsonObject {
+                        put("klientka", r.clientKey)
+                        put("startKey", r.startKey)
+                        put("poradi", r.position)
+                        put("barva", r.code)
+                        put("mnozstvi", r.amountG)
+                        r.minutes?.let { put("casMin", it) }
+                        put("chemie", r.type)
+                        r.oxidantPct?.let { put("oxidantPct", it) }
+                        r.oxidantG?.let { put("oxidantG", it) }
                     })
                 }
             })
@@ -76,8 +92,27 @@ class Backup(private val dao: AppointmentDao, private val settings: AppSettings)
         root["nastaveni"]?.jsonObject?.let { m ->
             settings.fromMap(m.mapValues { it.value.jsonPrimitive.contentOrNull ?: "" })
         }
+        // Starší záloha chemii nemá: pak zapsaná chemie zůstane, jak je.
+        val chem = root["chemie"]?.jsonArray?.map { el ->
+            val o = el.jsonObject
+            ChemistryRow(
+                clientKey = o["klientka"]!!.jsonPrimitive.content,
+                startKey = o["startKey"]!!.jsonPrimitive.longOrNull!!,
+                position = o["poradi"]?.jsonPrimitive?.intOrNull ?: 0,
+                code = o["barva"]!!.jsonPrimitive.content,
+                amountG = o["mnozstvi"]!!.jsonPrimitive.doubleOrNull ?: 0.0,
+                minutes = o["casMin"]?.jsonPrimitive?.intOrNull,
+                type = o["chemie"]!!.jsonPrimitive.content,
+                oxidantPct = o["oxidantPct"]?.jsonPrimitive?.doubleOrNull,
+                oxidantG = o["oxidantG"]?.jsonPrimitive?.doubleOrNull,
+            )
+        }
         dao.deleteAll()
         dao.insertAll(list)
+        if (chem != null) {
+            chemistry.deleteAll()
+            chemistry.insertAll(chem)
+        }
         return list.size
     }
 }

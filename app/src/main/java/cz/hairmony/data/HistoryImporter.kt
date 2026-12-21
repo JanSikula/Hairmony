@@ -12,7 +12,7 @@ import cz.hairmony.core.KartotekaFile
  * Načte historii do kartotéky: buď z exportu Google Kalendáře (.ics) a Google Kontaktů (.csv),
  * nebo z připraveného souboru kartotéky (.json, už spárované klientky a návštěvy).
  */
-class HistoryImporter(val dao: ClientDao) {
+class HistoryImporter(val dao: ClientDao, private val chemistry: ChemistryDao) {
 
     /**
      * [files] jsou obsahy vybraných souborů. Který je kalendář a který kontakty, se pozná z obsahu.
@@ -23,6 +23,7 @@ class HistoryImporter(val dao: ClientDao) {
             require(files.size == 1) { "Soubor kartotéky (.json) vyberte samostatně, bez kalendáře a kontaktů" }
             val history = KartotekaFile.parse(json)
             dao.replaceAll(history)
+            chemistry.replaceVisits(history.chemistry)
             return history.report
         }
         val events = mutableListOf<CalendarEvent>()

@@ -114,7 +114,35 @@ podle obsahu a musí být vybraný samostatně). Formát:
                  "zaznam_v_kalendari": "BS Nováková A", "receptura": null }] }
 ```
 
-Budoucí návštěvy ze souboru se pak převezmou jako termíny stejně jako u importu z Googlu.
+Budoucí návštěvy ze souboru se pak převezmou jako termíny stejně jako u importu z Googlu. Návštěva může mít i pole `chemie`
+(viz níže).
+
+## Chemie
+
+Kód: `core/.../Chemistry.kt` (testy `ChemistryTest.kt`), tabulka `app/.../data/Chemistry.kt` (DB verze 3,
+`MIGRATION_2_3`), obrazovky `ui/ChemistryScreens.kt`.
+
+- Řádek chemie (`ChemRow`): kód barvy, gramy, minuty, druh (`ChemType`: barva / melír / trvalá),
+  oxidant v % a v gramech.
+- Návštěva se pozná podle klientky (`ChemKeys.clientKey` = sjednocený telefon, jinak jméno) a začátku.
+  Chemie tak zůstane po novém načtení kartotéky i po převzetí termínu do aplikace. Smazání kartotéky
+  chemii nemaže. Ruční záloha (`Backup`) chemii obsahuje.
+- Druh chemie podle úkonu: `barveni`, `dobarveni_odrostu` → barva; `melir_*`, `dobarveni_meliru`,
+  `balayage` → melír; `trvala` → trvalá.
+- `ChemistryPlanner.plan`: pro každý termín v období a každý druh chemie z jeho úkonů vezme chemii
+  toho druhu z poslední dřívější návštěvy klientky. Součty po kódu (bez mezer, čárka = tečka) a oxidant
+  po síle.
+- `RecipeParser`: návrh řádků z volného textu receptury (`6/00+6/71 40g + 60g 6%`). Společné množství
+  se dělí rovným dílem, oxidant poměrem. Jen pro přípravu importu, výsledek se ručně kontroluje.
+
+Ve souboru kartotéky je chemie u návštěvy:
+
+```json
+"chemie": [{ "barva": "6/00", "mnozstvi": 20, "cas_min": 35, "chemie": "barva",
+             "oxidant_pct": 6, "oxidant_g": 30 }]
+```
+
+Import nahradí chemii jen u návštěv, které ji v souboru mají.
 Naplno (odhad, podle receptury) se páruje jen od `HistoryBuilder.FULL_MATCHING_FROM` (1. 1. 2025).
 Starší návštěvy dostanou kontakt jen při jednoznačné shodě (telefon, jméno + příjmení, jediný kontakt
 s příjmením, rodina), jinak zůstanou pod jménem z kalendáře. Přehled pro novější je v `ImportReport.recentNames`.

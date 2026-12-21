@@ -24,7 +24,13 @@ class KartotekaFileTest {
              "ukony": ["barveni", "strih"], "popis": "Barvení, střih", "zaznam_v_kalendari": "BS Nováková A",
              "receptura": "barva 6/0"},
             {"klientka": 2, "zacatek": "2027-01-04T09:30", "delka_min": 60, "zkratka": "S",
-             "ukony": ["strih"], "popis": "Střih", "zaznam_v_kalendari": "S Svobodová", "receptura": null}
+             "ukony": ["strih"], "popis": "Střih", "zaznam_v_kalendari": "S Svobodová", "receptura": null},
+            {"klientka": 1, "zacatek": "2025-06-02T08:00", "delka_min": 90, "zkratka": "B",
+             "ukony": ["barveni"], "popis": "Barvení", "zaznam_v_kalendari": "B Nováková A", "receptura": null,
+             "chemie": [
+               {"barva": "6/00", "mnozstvi": 20, "chemie": "barva", "oxidant_pct": 6, "oxidant_g": 30},
+               {"barva": "6/71", "mnozstvi": "20", "cas_min": 35, "chemie": "barva", "oxidant_pct": "6", "oxidant_g": null}
+             ]}
           ]
         }
     """.trimIndent()
@@ -42,7 +48,7 @@ class KartotekaFileTest {
         assertEquals(listOf("Alena Nováková", "Jana Svobodová"), h.clients.map { it.name })
         val alena = h.clients[0]
         assertEquals(listOf(LocalDate.of(2025, 4, 7), LocalDate.of(2025, 5, 7)), alena.entries.single().dates)
-        assertEquals(2, h.visits.size)
+        assertEquals(3, h.visits.size)
         val v = h.visits[0]
         assertEquals(alena.key, v.clientKey)
         assertEquals(LocalDateTime.of(2025, 4, 7, 8, 0), v.start)
@@ -62,5 +68,25 @@ class KartotekaFileTest {
     @Test
     fun odmitneJinyFormat() {
         assertFailsWith<IllegalArgumentException> { KartotekaFile.parse("""{"format": "jiny", "verze": 1}""") }
+    }
+
+    @Test
+    fun nacteChemii() {
+        val h = KartotekaFile.parse(sample)
+        val v = h.chemistry.single()
+        assertEquals("+420777000111", v.clientKey)
+        assertEquals(LocalDateTime.of(2025, 6, 2, 8, 0), v.start)
+        assertEquals(listOf("6/00", "6/71"), v.rows.map { it.code })
+        assertEquals(listOf(20.0, 20.0), v.rows.map { it.amountG })
+        assertEquals(35, v.rows[1].minutes)
+        assertEquals(6.0, v.rows[1].oxidantPct)
+        assertNull(v.rows[1].oxidantG)
+    }
+
+    @Test
+    fun chemieBezMnozstviNeprojde() {
+        val bad = sample.replace("\"mnozstvi\": 20,", "")
+        val e = assertFailsWith<IllegalArgumentException> { KartotekaFile.parse(bad) }
+        assertTrue(e.message!!.contains("množství"))
     }
 }

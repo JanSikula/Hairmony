@@ -121,6 +121,8 @@ data class ImportedHistory(
     val clients: List<ImportedClient>,
     val visits: List<ImportedVisit>,
     val report: ImportReport,
+    /** Chemie u návštěv (jen ze souboru kartotéky). */
+    val chemistry: List<ChemVisit> = emptyList(),
 )
 
 /** Význam písmen ve zkratkách v kalendáři. */

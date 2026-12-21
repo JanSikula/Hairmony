@@ -106,11 +106,12 @@ interface AppointmentDao {
 }
 
 @Database(
-    entities = [Appointment::class, Client::class, HistoryVisit::class, ClientNote::class],
-    version = 2,
+    entities = [Appointment::class, Client::class, HistoryVisit::class, ClientNote::class, ChemistryRow::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appointments(): AppointmentDao
     abstract fun clients(): ClientDao
+    abstract fun chemistry(): ChemistryDao
 }

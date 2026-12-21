@@ -14,6 +14,7 @@ import cz.hairmony.data.ContactsWriter
 import cz.hairmony.data.FutureMigration
 import cz.hairmony.data.HistoryImporter
 import cz.hairmony.data.MIGRATION_1_2
+import cz.hairmony.data.MIGRATION_2_3
 import cz.hairmony.sms.ReminderService
 import cz.hairmony.sms.ReminderWorker
 import cz.hairmony.sms.SmsSender
@@ -35,15 +36,15 @@ class AppContainer(context: Context) {
         context.assets.open("sluzby.json").bufferedReader().use { it.readText() },
     )
     val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "hairmony.db")
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .build()
     val settings = AppSettings(context)
     val calendar = CalendarRepository(context)
     val sms = SmsSender(context)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings)
     val reminders = ReminderService(db.appointments(), settings, sms, catalog)
-    val backup = Backup(db.appointments(), settings)
-    val history = HistoryImporter(db.clients())
+    val backup = Backup(db.appointments(), db.chemistry(), settings)
+    val history = HistoryImporter(db.clients(), db.chemistry())
     val contacts = ContactsWriter(context)
     val migration = FutureMigration(db.clients(), db.appointments(), appointments, catalog)
 }

@@ -38,12 +38,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.hairmony.HairmonyApp
+import cz.hairmony.core.ChemKeys
+import cz.hairmony.core.ChemRow
 import cz.hairmony.core.HistoryBuilder
 import cz.hairmony.core.formatMinutes
 import cz.hairmony.data.Appointment
 import cz.hairmony.data.Client
 import cz.hairmony.data.ClientNote
 import cz.hairmony.data.HistoryVisit
+import cz.hairmony.data.decodeItems
 import cz.hairmony.data.keyToDateTime
 import cz.hairmony.data.toKey
 import kotlinx.coroutines.Dispatchers
@@ -143,12 +146,23 @@ private data class ClientDetail(
     val visits: List<HistoryVisit>,
     val notes: List<ClientNote>,
     val appointments: List<Appointment>,
-)
+    /** Chemie podle začátku návštěvy ([toKey]). */
+    val chemistry: Map<Long, List<ChemRow>>,
+) {
+    fun chemistryAt(start: LocalDateTime): List<ChemRow> = chemistry[start.toKey()].orEmpty()
+
+    fun target(a: Appointment) =
+        ChemTarget.of(a.phone, client.name, a.start, a.servicesLabel, decodeItems(a.items).map { it.serviceId }, null)
+
+    fun target(v: HistoryVisit) = ChemTarget.of(
+        client.phone, client.name, v.start, v.servicesLabel, v.serviceIds.split(',').filter { it.isNotBlank() }, v.recipe,
+    )
+}
 
 /** Karta klientky: návštěvy z kalendáře, receptury z kontaktu a termíny z aplikace. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ClientDetailScreen(clientId: Long, onBack: () -> Unit) {
+fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTarget) -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     var detail by remember { mutableStateOf<ClientDetail?>(null) }
@@ -161,6 +175,10 @@ fun ClientDetailScreen(clientId: Long, onBack: () -> Unit) {
                 visits = dao.visits(clientId),
                 notes = dao.notes(clientId),
                 appointments = if (c.phone.isBlank()) emptyList() else container.db.appointments().forPhone(c.phone),
+                chemistry = container.db.chemistry().all()
+                    .filter { it.clientKey == ChemKeys.clientKey(c.phone, c.name) }
+                    .groupBy { it.startKey }
+                    .mapValues { (_, rows) -> rows.map { it.toCore() } },
             )
         }
     }
@@ -216,17 +234,25 @@ fun ClientDetailScreen(clientId: Long, onBack: () -> Unit) {
             if (d.appointments.isNotEmpty() || future.isNotEmpty()) {
                 item { Section("Naplánováno") }
                 items(d.appointments.filter { it.start.toLocalDate() >= today }, key = { "a${it.id}" }) { a ->
-                    VisitCard(a.start, a.durationMin, a.servicesLabel, a.note.ifBlank { null }, null)
+                    VisitCard(a.start, a.durationMin, a.servicesLabel, a.note.ifBlank { null }, null, d.chemistryAt(a.start)) {
+                        onChemistry(d.target(a))
+                    }
                 }
-                items(future, key = { "f${it.id}" }) { v -> VisitCard(v.start, v.durationMin, v.servicesLabel, null, v.title) }
+                items(future, key = { "f${it.id}" }) { v ->
+                    VisitCard(v.start, v.durationMin, v.servicesLabel, null, v.title, d.chemistryAt(v.start)) { onChemistry(d.target(v)) }
+                }
             }
             val pastAppointments = d.appointments.filter { it.start.toLocalDate() < today }
             if (past.isNotEmpty() || pastAppointments.isNotEmpty()) {
                 item { Section("Historie návštěv") }
                 items(pastAppointments, key = { "p${it.id}" }) { a ->
-                    VisitCard(a.start, a.durationMin, a.servicesLabel, a.note.ifBlank { null }, null)
+                    VisitCard(a.start, a.durationMin, a.servicesLabel, a.note.ifBlank { null }, null, d.chemistryAt(a.start)) {
+                        onChemistry(d.target(a))
+                    }
                 }
-                items(past, key = { "v${it.id}" }) { v -> VisitCard(v.start, v.durationMin, v.servicesLabel, v.recipe, v.title) }
+                items(past, key = { "v${it.id}" }) { v ->
+                    VisitCard(v.start, v.durationMin, v.servicesLabel, v.recipe, v.title, d.chemistryAt(v.start)) { onChemistry(d.target(v)) }
+                }
             }
             if (otherNotes.isNotEmpty()) {
                 item { Section("Další poznámky z kontaktu") }
@@ -252,9 +278,18 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun VisitCard(start: LocalDateTime, durationMin: Int, label: String, recipe: String?, title: String?) {
+private fun VisitCard(
+    start: LocalDateTime,
+    durationMin: Int,
+    label: String,
+    recipe: String?,
+    title: String?,
+    chemistry: List<ChemRow>,
+    onClick: () -> Unit,
+) {
     Card(
-        Modifier.fillMaxWidth(),
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
         colors = if (recipe != null) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
     ) {
         Column(Modifier.padding(12.dp)) {
@@ -264,6 +299,10 @@ private fun VisitCard(start: LocalDateTime, durationMin: Int, label: String, rec
             )
             Text(label, fontWeight = FontWeight.SemiBold)
             recipe?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            if (chemistry.isNotEmpty()) {
+                Text("Chemie", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+                chemistry.forEach { Text("${it.type.label}: ${it.describe()}", style = MaterialTheme.typography.bodyMedium) }
+            }
             title?.let { Text("V kalendáři: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline) }
         }
     }

@@ -49,15 +49,23 @@ object KartotekaFile {
                 fromContact = true,
             )
         }
-        val keys = clients.map { it.key }.toSet()
+        val byKey = clients.associateBy { it.key }
+        val keys = byKey.keys
+        val chemistry = mutableListOf<ChemVisit>()
         val visits = root.arr("navstevy").map { el ->
             val o = el.jsonObject
             val key = "j:" + o.getValue("klientka").jsonPrimitive.content
             require(key in keys) { "Návštěva odkazuje na neznámou klientku ${key.drop(2)}" }
             val code = o.str("zkratka").orEmpty()
+            val start = LocalDateTime.parse(o.str("zacatek"))
+            val chem = o.arr("chemie").mapIndexed { i, r -> chemRow(r.jsonObject, i + 1, start) }
+            if (chem.isNotEmpty()) {
+                val c = byKey.getValue(key)
+                chemistry += ChemVisit(ChemKeys.clientKey(c.phone, c.name), start, chem)
+            }
             ImportedVisit(
                 clientKey = key,
-                start = LocalDateTime.parse(o.str("zacatek")),
+                start = start,
                 durationMin = o["delka_min"]?.jsonPrimitive?.int ?: 0,
                 code = code,
                 serviceIds = o.arr("ukony").map { it.jsonPrimitive.content },
@@ -78,8 +86,27 @@ object KartotekaFile {
             unmatchedNames = emptyMap(),
             ambiguousNames = emptyMap(),
         )
-        return ImportedHistory(clients, visits, report)
+        return ImportedHistory(clients, visits, report, chemistry)
     }
+
+    private fun chemRow(o: JsonObject, n: Int, start: LocalDateTime): ChemRow {
+        val where = "chemie ${start.toLocalDate()} řádek $n"
+        val code = o.str("barva")?.trim().orEmpty()
+        require(code.isNotEmpty()) { "Chybí barva ($where)" }
+        val amount = o.num("mnozstvi") ?: throw IllegalArgumentException("Chybí množství ($where)")
+        val type = o.str("chemie")?.let(ChemType::fromId) ?: throw IllegalArgumentException("Chemie musí být barva, melír nebo trvalá ($where)")
+        return ChemRow(
+            code = code,
+            amountG = amount,
+            type = type,
+            minutes = o.num("cas_min")?.toInt(),
+            oxidantPct = o.num("oxidant_pct"),
+            oxidantG = o.num("oxidant_g"),
+        )
+    }
+
+    private fun JsonObject.num(name: String): Double? =
+        str(name)?.replace(',', '.')?.trim()?.takeIf { it.isNotEmpty() }?.toDoubleOrNull()
 
     private fun JsonObject.str(name: String): String? =
         this[name]?.takeIf { it !is JsonNull }?.jsonPrimitive?.content

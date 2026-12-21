@@ -34,6 +34,14 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Načtení v *Nastavení → Historie klientek*.
   Místo dvou souborů z Googlu jde načíst i připravený soubor kartotéky (`.json`, formát `hairmony-kartoteka`)
   s už zkontrolovaným párováním klientek a návštěv.
+- **Chemie u návštěv:** klepnutím na návštěvu v kartě klientky, nebo na termín v přehledu → *Chemie*.
+  Každý řádek je jedna chemie: barva (kód, povinné), množství v g (povinné), čas v minutách, druh
+  (barva / melír / trvalá) a oxidant (síla v % a gramy). Tlačítkem *Řádek* se přidá další.
+  Jde převzít chemii z minulé návštěvy. Chemie se dá načíst i ze souboru kartotéky (`.json`).
+- **Chemie na období:** tlačítko *Chemie* na hlavní obrazovce. Pro objednané termíny (výchozí příští
+  týden, šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
+  (barvení → barva, melír, trvalá) a součty podle kódu barvy a oxidantu. Termíny bez zapsané chemie
+  jsou zvýrazněné.
 - **Kontrola kalendáře:** při otevření aplikace se budoucí termíny, které ve vybraném kalendáři chybí,
   dopíšou (po změně kalendáře se přesunou). Ručně: *Nastavení → Kalendář a testování → Zapsat chybějící
   termíny do kalendáře*, při chybě se ukáže důvod.

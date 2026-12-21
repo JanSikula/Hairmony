@@ -41,6 +41,7 @@ import cz.hairmony.HairmonyApp
 import cz.hairmony.core.formatMinutes
 import cz.hairmony.core.formatPrice
 import cz.hairmony.data.Appointment
+import cz.hairmony.data.decodeItems
 import cz.hairmony.data.CalendarEntry
 import cz.hairmony.data.ReminderStatus
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +51,14 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit, onEdit: (Appointment) -> Unit) {
+fun HomeScreen(
+    onNew: () -> Unit,
+    onSettings: () -> Unit,
+    onClients: () -> Unit,
+    onEdit: (Appointment) -> Unit,
+    onChemistry: (ChemTarget) -> Unit,
+    onChemPlan: () -> Unit,
+) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     val today = remember { LocalDate.now() }
@@ -85,6 +93,7 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit,
             TopAppBar(
                 title = { Text("Hairmony") },
                 actions = {
+                    TextButton(onClick = onChemPlan) { Text("Chemie") }
                     IconButton(onClick = onClients) { Icon(Icons.Default.Person, contentDescription = "Klientky") }
                     IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Nastavení") }
                 },
@@ -186,6 +195,12 @@ fun HomeScreen(onNew: () -> Unit, onSettings: () -> Unit, onClients: () -> Unit,
                             selected = null
                             onEdit(a)
                         }) { Text("Upravit") }
+                        TextButton(onClick = {
+                            selected = null
+                            onChemistry(
+                                ChemTarget.of(a.phone, a.clientName, a.start, a.servicesLabel, decodeItems(a.items).map { it.serviceId }, null),
+                            )
+                        }) { Text("Chemie") }
                         TextButton(onClick = {
                             smsFor = a
                             selected = null
