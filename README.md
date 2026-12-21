@@ -45,6 +45,7 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   složí samy, každý jednou. Dobarvení odrostů jde přepnout na barvení / přeliv, melír blond na
   dobarvení melíru, u barevného melíru (melír spolu s barvením) se nastaví počet alobalů (výchozí 6).
 - **Nízká náročnost:** zaškrtávátko u nového termínu, zkrátí čas úkonů podle ceníku, cena zůstane.
+- **Dobarvení odrostů** je bez doby působení, dobarvení melíru má 40 min působení (podle tabulky úkonů).
 - **Regenerace / maska / styling** je jeden úkon.
 - **Chemie na období:** tlačítko *Chemie* na hlavní obrazovce. Pro objednané termíny (výchozí příští
   týden, šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon

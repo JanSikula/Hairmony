@@ -33,6 +33,7 @@ Každý úkon = práce (kadeřnice obsazená) a případně působení (kadeřni
 Balíček „Barvení komplet, krátké“ dá fáze `práce 20 · působení 30 · práce 25`.
 Sousední fáze stejného druhu se slučují, nulové (maska, styling) se vynechají.
 U melíru barevného se cena i čas násobí počtem alobalů, působení se počítá jednou.
+Dobarvení odrostů nemá dobu působení (ceník verze 7, podle tabulky úkonů), dobarvení melíru má 40 min.
 U hodinových úkonů (společenský účes) se cena počítá ze zadaných minut.
 
 `SlotFinder` zkouší začátky po 15 minutách a navíc přesně v okamžiku, kdy jiné klientce začíná

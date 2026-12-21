@@ -1,5 +1,5 @@
 {
-  "verze": 6,
+  "verze": 7,
   "mena": "CZK",
   "zdroj": "kadernictvi ukony.xlsx (aktualizovaný 20. 12. 2026): nové časy mytí, střihu, foukané a barvení",
   "delky_vlasu": [
@@ -290,8 +290,8 @@
         "polodlouhe": 20,
         "dlouhe": 30
       },
-      "cekani_po_min": 30,
-      "poznamka": "Cena a čas barvení krátkých vlasů.",
+      "cekani_po_min": 0,
+      "poznamka": "Dobarvení odrostů bez doby působení (podle tabulky úkonů).",
       "prace_min_nizka_narocnost": {
         "kratke": 15,
         "polodlouhe": 20,
@@ -367,7 +367,7 @@
         "dlouhe": 45
       },
       "cekani_po_min": 40,
-      "poznamka": "Cena a čas melíru polodlouhých vlasů.",
+      "poznamka": "Dobarvení melíru s 40 min působení.",
       "prace_min_nizka_narocnost": {
         "kratke": 25,
         "polodlouhe": 30,
