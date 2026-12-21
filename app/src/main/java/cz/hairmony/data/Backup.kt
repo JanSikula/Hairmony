@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
@@ -36,6 +37,7 @@ class Backup(private val dao: AppointmentDao, private val chemistry: ChemistryDa
                         put("faze", a.phases)
                         put("delkaMin", a.durationMin)
                         put("delkaVlasu", a.hairLength)
+                        if (a.lowDemand) put("nizkaNarocnost", true)
                         put("ukony", a.items)
                         put("popis", a.servicesLabel)
                         put("cena", a.price)
@@ -81,6 +83,7 @@ class Backup(private val dao: AppointmentDao, private val chemistry: ChemistryDa
                 phases = s("faze")!!,
                 durationMin = o["delkaMin"]!!.jsonPrimitive.intOrNull!!,
                 hairLength = s("delkaVlasu")!!,
+                lowDemand = o["nizkaNarocnost"]?.jsonPrimitive?.booleanOrNull ?: false,
                 items = s("ukony") ?: "",
                 servicesLabel = s("popis") ?: "",
                 price = o["cena"]?.jsonPrimitive?.intOrNull ?: 0,

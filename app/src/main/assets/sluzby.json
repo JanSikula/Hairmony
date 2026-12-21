@@ -1,5 +1,5 @@
 {
-  "verze": 5,
+  "verze": 6,
   "mena": "CZK",
   "zdroj": "kadernictvi ukony.xlsx (aktualizovaný 20. 12. 2026): nové časy mytí, střihu, foukané a barvení",
   "delky_vlasu": [
@@ -138,13 +138,41 @@
     "barveni_s_melirem": {
       "popis": "Když jdou barvení a melír v termínu za sebou, práce úkonů s koeficientem se sečte a vynásobí koeficientem, úkony bez koeficientu se přičtou celé. Působení je pak jen jedno, to nejdelší z těchto úkonů.",
       "koeficient_prace": 0.7,
-      "ukony_s_koeficientem": ["barveni", "dobarveni_odrostu", "melir_blond", "dobarveni_meliru", "balayage"],
-      "ukony_bez_koeficientu": ["melir_barevny"]
+      "ukony_s_koeficientem": [
+        "barveni",
+        "dobarveni_odrostu",
+        "melir_blond",
+        "dobarveni_meliru",
+        "balayage"
+      ],
+      "ukony_bez_koeficientu": [
+        "melir_barevny"
+      ]
     },
     "poradi_ukonu": {
       "popis": "Pořadí úkonů u termínu, který neodpovídá žádnému balíčku (např. převzatý ze starého kalendáře).",
-      "ukony": ["barveni", "dobarveni_odrostu", "melir_barevny", "melir_blond", "dobarveni_meliru", "balayage", "trvala", "myti", "strih", "zastrih", "regenerace", "maska", "foukana", "vodova", "difuzer", "prsty", "styling", "spolecensky_uces", "zkouska_ucesu"]
-    }
+      "ukony": [
+        "barveni",
+        "dobarveni_odrostu",
+        "melir_barevny",
+        "melir_blond",
+        "dobarveni_meliru",
+        "balayage",
+        "trvala",
+        "myti",
+        "strih",
+        "zastrih",
+        "foukana",
+        "vodova",
+        "difuzer",
+        "prsty",
+        "regenerace_maska_styling",
+        "spolecensky_uces",
+        "zkouska_ucesu"
+      ]
+    },
+    "nizka_narocnost": "U objednávky jde zaškrtnout nízkou náročnost: úkon pak trvá prace_min_nizka_narocnost (cena se nemění). Kde čas pro nízkou náročnost chybí, platí běžný.",
+    "drive": "Pole „drive“ u úkonu: dřívější ID úkonů, které se na tento úkon převedou (starší termíny a zálohy)."
   },
   "ukony": [
     {
@@ -178,7 +206,12 @@
         "dlouhe": 40
       },
       "cekani_po_min": 0,
-      "poznamka": "Stříhání za sucha pouze na čistých vlasech."
+      "poznamka": "Stříhání za sucha pouze na čistých vlasech.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 15,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      }
     },
     {
       "id": "foukana",
@@ -194,7 +227,12 @@
         "polodlouhe": 25,
         "dlouhe": 40
       },
-      "cekani_po_min": 0
+      "cekani_po_min": 0,
+      "prace_min_nizka_narocnost": {
+        "kratke": 15,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      }
     },
     {
       "id": "vodova",
@@ -210,7 +248,12 @@
         "polodlouhe": 40,
         "dlouhe": 50
       },
-      "cekani_po_min": 0
+      "cekani_po_min": 0,
+      "prace_min_nizka_narocnost": {
+        "kratke": 20,
+        "polodlouhe": 30,
+        "dlouhe": 35
+      }
     },
     {
       "id": "barveni",
@@ -226,7 +269,12 @@
         "polodlouhe": 30,
         "dlouhe": 40
       },
-      "cekani_po_min": 30
+      "cekani_po_min": 30,
+      "prace_min_nizka_narocnost": {
+        "kratke": 15,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      }
     },
     {
       "id": "dobarveni_odrostu",
@@ -240,10 +288,15 @@
       "prace_min": {
         "kratke": 20,
         "polodlouhe": 20,
-        "dlouhe": 20
+        "dlouhe": 30
       },
       "cekani_po_min": 30,
-      "poznamka": "Cena a čas barvení krátkých vlasů."
+      "poznamka": "Cena a čas barvení krátkých vlasů.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 15,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      }
     },
     {
       "id": "difuzer",
@@ -292,24 +345,34 @@
         "dlouhe": 60
       },
       "cekani_po_min": 40,
-      "poznamka": "Krátké vlasy pouze přes čepici."
+      "poznamka": "Krátké vlasy pouze přes čepici.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 25,
+        "polodlouhe": 30,
+        "dlouhe": 40
+      }
     },
     {
       "id": "dobarveni_meliru",
       "nazev": "Dobarvení melíru",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 400,
+        "kratke": 350,
         "polodlouhe": 400,
         "dlouhe": 400
       },
       "prace_min": {
-        "kratke": 45,
+        "kratke": 30,
         "polodlouhe": 45,
         "dlouhe": 45
       },
       "cekani_po_min": 40,
-      "poznamka": "Cena a čas melíru polodlouhých vlasů."
+      "poznamka": "Cena a čas melíru polodlouhých vlasů.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 25,
+        "polodlouhe": 30,
+        "dlouhe": 40
+      }
     },
     {
       "id": "balayage",
@@ -325,16 +388,21 @@
         "polodlouhe": 60,
         "dlouhe": 75
       },
-      "cekani_po_min": 40
+      "cekani_po_min": 40,
+      "prace_min_nizka_narocnost": {
+        "kratke": null,
+        "polodlouhe": 40,
+        "dlouhe": 50
+      }
     },
     {
       "id": "melir_barevny",
       "nazev": "Melír barevný (za 1 alobal)",
       "typ_ceny": "za_kus",
       "cena_kc": {
-        "kratke": 30,
-        "polodlouhe": 40,
-        "dlouhe": 50
+        "kratke": 10,
+        "polodlouhe": 20,
+        "dlouhe": 30
       },
       "prace_min": {
         "kratke": 3,
@@ -360,7 +428,12 @@
         "dlouhe": 60
       },
       "cekani_po_min": 0,
-      "poznamka": "Působení je krátké a nedá se využít, proto se počítá v kuse."
+      "poznamka": "Působení je krátké a nedá se využít, proto se počítá v kuse.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 30,
+        "polodlouhe": 35,
+        "dlouhe": 40
+      }
     },
     {
       "id": "zastrih",
@@ -372,8 +445,8 @@
       "poznamka": "Jedna cena a čas bez ohledu na délku vlasů."
     },
     {
-      "id": "regenerace",
-      "nazev": "Regenerace",
+      "id": "regenerace_maska_styling",
+      "nazev": "Regenerace / maska / styling",
       "typ_ceny": "pevna",
       "cena_kc": {
         "kratke": 10,
@@ -385,39 +458,12 @@
         "polodlouhe": 0,
         "dlouhe": 0
       },
-      "cekani_po_min": 0
-    },
-    {
-      "id": "maska",
-      "nazev": "Maska",
-      "typ_ceny": "pevna",
-      "cena_kc": {
-        "kratke": 10,
-        "polodlouhe": 20,
-        "dlouhe": 30
-      },
-      "prace_min": {
-        "kratke": 0,
-        "polodlouhe": 0,
-        "dlouhe": 0
-      },
-      "cekani_po_min": 0
-    },
-    {
-      "id": "styling",
-      "nazev": "Styling",
-      "typ_ceny": "pevna",
-      "cena_kc": {
-        "kratke": 10,
-        "polodlouhe": 20,
-        "dlouhe": 30
-      },
-      "prace_min": {
-        "kratke": 0,
-        "polodlouhe": 0,
-        "dlouhe": 0
-      },
-      "cekani_po_min": 0
+      "cekani_po_min": 0,
+      "drive": [
+        "regenerace",
+        "maska",
+        "styling"
+      ]
     },
     {
       "id": "spolecensky_uces",
@@ -449,8 +495,7 @@
       "ukony": [
         "myti",
         "foukana",
-        "regenerace",
-        "styling"
+        "regenerace_maska_styling"
       ]
     },
     {
@@ -460,7 +505,7 @@
         "myti",
         "strih",
         "foukana",
-        "styling"
+        "regenerace_maska_styling"
       ]
     },
     {
@@ -469,9 +514,8 @@
       "ukony": [
         "barveni",
         "myti",
-        "maska",
         "foukana",
-        "styling"
+        "regenerace_maska_styling"
       ]
     },
     {
@@ -480,10 +524,9 @@
       "ukony": [
         "barveni",
         "myti",
-        "maska",
         "strih",
         "foukana",
-        "styling"
+        "regenerace_maska_styling"
       ]
     },
     {
@@ -492,10 +535,9 @@
       "ukony": [
         "trvala",
         "myti",
-        "maska",
         "strih",
         "foukana",
-        "styling"
+        "regenerace_maska_styling"
       ]
     },
     {
@@ -513,9 +555,8 @@
         "melir_blond",
         "myti",
         "strih",
-        "maska",
         "foukana",
-        "styling"
+        "regenerace_maska_styling"
       ]
     },
     {
@@ -525,11 +566,10 @@
         "melir_blond",
         "myti",
         "strih",
-        "maska",
         "foukana",
-        "styling"
+        "regenerace_maska_styling"
       ]
     }
   ],
-  "poznamka_balicky": "Pořadí úkonů = pořadí fází v termínu. Obvykle: po mytí maska, nakonec regenerace a/nebo styling."
+  "poznamka_balicky": "Balíčky slouží jen k pojmenování termínu a ke starým zkratkám z kalendáře. Nový termín se skládá tlačítky (barvení, melír, stříhání, foukaná, trvalá, komplet)."
 }

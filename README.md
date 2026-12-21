@@ -41,7 +41,11 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   Jde převzít chemii z minulé návštěvy. Chemie se dá načíst i ze souboru kartotéky (`.json`).
 - **Barvení s melírem:** když jdou barvení a melír v termínu za sebou, práce se sečte a vynásobí 0,7
   (melír barevný bez koeficientu) a působení je jen jedno, to nejdelší. Nastavení v `sluzby.json`.
-- **Balíčky:** navíc Střih pánský, Barvení s melírem a střihem a Melír se střihem.
+- **Výběr úkonů tlačítky:** Barvení, Melír, Stříhání, Foukaná, Trvalá a Komplet (výchozí). Úkony se
+  složí samy, každý jednou. Dobarvení odrostů jde přepnout na barvení / přeliv, melír blond na
+  dobarvení melíru, u barevného melíru (melír spolu s barvením) se nastaví počet alobalů (výchozí 6).
+- **Nízká náročnost:** zaškrtávátko u nového termínu, zkrátí čas úkonů podle ceníku, cena zůstane.
+- **Regenerace / maska / styling** je jeden úkon.
 - **Chemie na období:** tlačítko *Chemie* na hlavní obrazovce. Pro objednané termíny (výchozí příští
   týden, šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
   (barvení → barva, melír, trvalá) a součty podle kódu barvy a oxidantu. Termíny bez zapsané chemie

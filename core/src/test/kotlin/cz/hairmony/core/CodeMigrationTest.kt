@@ -22,15 +22,15 @@ class CodeMigrationTest {
     @Test
     fun skladaniBezBalicku() {
         // BMS a MS mají vlastní balíček (strih před maskou).
-        assertEquals(listOf("barveni", "melir_blond", "myti", "strih", "maska", "foukana", "styling"), ids("BMS"))
-        assertEquals(listOf("melir_blond", "myti", "strih", "maska", "foukana", "styling"), ids("MS"))
-        assertEquals(listOf("trvala", "myti", "maska", "strih", "vodova", "styling"), ids("TSV"))
-        assertEquals(listOf("barveni", "myti", "maska", "foukana", "styling"), ids("P"))
+        assertEquals(listOf("barveni", "melir_blond", "myti", "strih", "foukana", RMS), ids("BMS"))
+        assertEquals(listOf("melir_blond", "myti", "strih", "foukana", RMS), ids("MS"))
+        assertEquals(listOf("trvala", "myti", "strih", "vodova", RMS), ids("TSV"))
+        assertEquals(listOf("barveni", "myti", "foukana", RMS), ids("P"))
     }
 
     @Test
     fun viceLidi() {
-        assertEquals(listOf("myti", "strih", "foukana", "styling", "myti", "strih", "foukana"), ids("SS"))
+        assertEquals(listOf("myti", "strih", "foukana", RMS, "myti", "strih", "foukana"), ids("SS"))
         assertEquals(2, ids("BSS").count { it == "strih" })
     }
 

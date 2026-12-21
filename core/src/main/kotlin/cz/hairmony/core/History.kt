@@ -71,6 +71,8 @@ data class ImportedVisit(
     val plannedItems: List<VisitItem>? = null,
     /** Náročnost (délka vlasů) naplánovaného termínu. */
     val hairLength: HairLength? = null,
+    /** Nízká náročnost naplánovaného termínu. */
+    val lowDemand: Boolean = false,
 )
 
 data class ImportReport(
@@ -140,7 +142,7 @@ object VisitCodes {
         HistoryService('T', "trvala", "Trvalá"),
         HistoryService('U', "spolecensky_uces", "Účes"),
         HistoryService('P', "barveni", "Přeliv"),
-        HistoryService('Ž', "styling", "Žehlení"),
+        HistoryService('Ž', "regenerace_maska_styling", "Žehlení"),
     ).associateBy { it.letter }
 
     /** Zkratky, které písmeny vypadají jako návštěva, ale jsou to osobní poznámky. */

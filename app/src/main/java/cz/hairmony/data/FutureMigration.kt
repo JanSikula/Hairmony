@@ -56,7 +56,7 @@ class FutureMigration(
                 v.plannedItems?.let(::decodeItems)?.takeIf { it.isNotEmpty() }
                     ?: CodeMigration.services(v.code, catalog)?.items
                 )?.let { ItemsOrder.sort(it, catalog) }
-            val plan = items?.let { runCatching { calculator.calculate(it, length) } }
+            val plan = items?.let { runCatching { calculator.calculate(it, length, v.lowDemand) } }
             if (items == null || plan == null || plan.isFailure) {
                 failed += "${v.start.toLocalDate()} ${v.title}" + (plan?.exceptionOrNull()?.message?.let { " ($it)" } ?: "")
                 continue
@@ -72,6 +72,7 @@ class FutureMigration(
                     phases = Phase.encode(p.phases),
                     durationMin = p.totalMinutes,
                     hairLength = length.id,
+                    lowDemand = v.lowDemand,
                     items = encodeItems(items),
                     servicesLabel = label,
                     price = p.totalPrice,

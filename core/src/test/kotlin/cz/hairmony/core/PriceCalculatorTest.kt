@@ -18,21 +18,22 @@ class PriceCalculatorTest {
     @Test
     fun `balicky odpovidaji zadani`() {
         val expected = listOf(
-            Triple("foukana_komplet", SHORT, Triple(210, 25, 0)),
-            Triple("foukana_komplet", MEDIUM, Triple(320, 30, 0)),
-            Triple("foukana_komplet", LONG, Triple(460, 50, 0)),
+            // Ceník v6: regenerace / maska / styling je jeden úkon, v balíčku jednou.
+            Triple("foukana_komplet", SHORT, Triple(200, 25, 0)),
+            Triple("foukana_komplet", MEDIUM, Triple(300, 30, 0)),
+            Triple("foukana_komplet", LONG, Triple(430, 50, 0)),
             Triple("strih_komplet", SHORT, Triple(400, 45, 0)),
             Triple("strih_komplet", MEDIUM, Triple(550, 60, 0)),
             Triple("strih_komplet", LONG, Triple(750, 90, 0)),
-            Triple("barveni_komplet", SHORT, Triple(510, 45, 30)),
-            Triple("barveni_komplet", MEDIUM, Triple(660, 60, 30)),
-            Triple("barveni_komplet", LONG, Triple(960, 90, 30)),
-            Triple("barveni_strih_komplet", SHORT, Triple(710, 65, 30)),
-            Triple("barveni_strih_komplet", MEDIUM, Triple(910, 90, 30)),
-            Triple("barveni_strih_komplet", LONG, Triple(1280, 130, 30)),
-            Triple("trvala_strih_komplet", SHORT, Triple(730, 85, 0)),
-            Triple("trvala_strih_komplet", MEDIUM, Triple(970, 110, 0)),
-            Triple("trvala_strih_komplet", LONG, Triple(1280, 150, 0)),
+            Triple("barveni_komplet", SHORT, Triple(500, 45, 30)),
+            Triple("barveni_komplet", MEDIUM, Triple(640, 60, 30)),
+            Triple("barveni_komplet", LONG, Triple(930, 90, 30)),
+            Triple("barveni_strih_komplet", SHORT, Triple(700, 65, 30)),
+            Triple("barveni_strih_komplet", MEDIUM, Triple(890, 90, 30)),
+            Triple("barveni_strih_komplet", LONG, Triple(1250, 130, 30)),
+            Triple("trvala_strih_komplet", SHORT, Triple(720, 85, 0)),
+            Triple("trvala_strih_komplet", MEDIUM, Triple(950, 110, 0)),
+            Triple("trvala_strih_komplet", LONG, Triple(1250, 150, 0)),
         )
         for ((id, len, exp) in expected) {
             val plan = pkg(id, len)
@@ -44,14 +45,14 @@ class PriceCalculatorTest {
 
     @Test
     fun `barveni komplet ma pusobeni mezi praci`() {
-        // barvení 20, působení 30, mytí 5 + maska 0 + foukaná 20 + styling 0
+        // barvení 20, působení 30, mytí 5 + foukaná 20 + regenerace / maska / styling 0
         assertEquals(listOf(work(20), wait(30), work(25)), pkg("barveni_komplet", SHORT).phases)
     }
 
     @Test
     fun `melir barevny se nasobi poctem alobalu a pusobeni se pocita jednou`() {
         val plan = calc.calculate(listOf(VisitItem("melir_barevny", quantity = 10)), MEDIUM)
-        assertEquals(400, plan.totalPrice)
+        assertEquals(200, plan.totalPrice)
         assertEquals(30, plan.workMinutes)
         assertEquals(40, plan.waitMinutes)
 
@@ -59,7 +60,7 @@ class PriceCalculatorTest {
             listOf(VisitItem("melir_barevny", quantity = 4), VisitItem("melir_barevny", quantity = 2)),
             SHORT,
         )
-        assertEquals(180, twice.totalPrice)
+        assertEquals(60, twice.totalPrice)
         assertEquals(40, twice.waitMinutes)
     }
 
@@ -90,7 +91,8 @@ class PriceCalculatorTest {
             SHORT,
         )
         assertEquals(listOf(work(25)), plan.phases)
-        assertEquals(270, plan.totalPrice)
+        // maska a styling (dřívější úkony) se sloučí do jednoho: 50 + 10 + 200
+        assertEquals(260, plan.totalPrice)
     }
 
     @Test
@@ -145,7 +147,7 @@ class PriceCalculatorTest {
     fun `nove balicky`() {
         val c = TestData.catalog
         assertEquals(listOf("strih"), c.packageById("strih_pansky")!!.serviceIds)
-        assertEquals(listOf("barveni", "melir_blond", "myti", "strih", "maska", "foukana", "styling"), c.packageById("barveni_melir_strih_komplet")!!.serviceIds)
-        assertEquals(listOf("melir_blond", "myti", "strih", "maska", "foukana", "styling"), c.packageById("melir_strih_komplet")!!.serviceIds)
+        assertEquals(listOf("barveni", "melir_blond", "myti", "strih", "foukana", RMS), c.packageById("barveni_melir_strih_komplet")!!.serviceIds)
+        assertEquals(listOf("melir_blond", "myti", "strih", "foukana", RMS), c.packageById("melir_strih_komplet")!!.serviceIds)
     }
 }

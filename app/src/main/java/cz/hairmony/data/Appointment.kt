@@ -43,6 +43,8 @@ data class Appointment(
     val phases: String,
     val durationMin: Int,
     val hairLength: String,
+    /** Nízká náročnost: kratší práce u úkonů, které ji mají v ceníku. */
+    val lowDemand: Boolean = false,
     /** Úkony zakódované přes [encodeItems]. */
     val items: String,
     /** Čitelný popis úkonů, např. „Barvení komplet“. */
@@ -107,7 +109,7 @@ interface AppointmentDao {
 
 @Database(
     entities = [Appointment::class, Client::class, HistoryVisit::class, ClientNote::class, ChemistryRow::class],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

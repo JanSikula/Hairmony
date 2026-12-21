@@ -17,6 +17,7 @@ import cz.hairmony.data.MIGRATION_1_2
 import cz.hairmony.data.MIGRATION_2_3
 import cz.hairmony.data.MIGRATION_3_4
 import cz.hairmony.data.MIGRATION_4_5
+import cz.hairmony.data.MIGRATION_5_6
 import cz.hairmony.sms.ReminderService
 import cz.hairmony.sms.ReminderWorker
 import cz.hairmony.sms.SmsSender
@@ -38,7 +39,7 @@ class AppContainer(context: Context) {
         context.assets.open("sluzby.json").bufferedReader().use { it.readText() },
     )
     val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "hairmony.db")
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
         .build()
     val settings = AppSettings(context)
     val calendar = CalendarRepository(context)

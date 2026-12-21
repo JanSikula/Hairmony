@@ -21,9 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,6 +55,7 @@ import cz.hairmony.core.HairLength
 import cz.hairmony.core.PhoneType
 import cz.hairmony.core.PriceType
 import cz.hairmony.core.formatMinutes
+import cz.hairmony.core.Combo
 import cz.hairmony.core.formatPrice
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -105,23 +104,38 @@ fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () ->
                 }
             }
 
-            HorizontalDivider()
-
-            // --- Úkony ---
-            Text("Balíček", style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                vm.catalog.packages.forEach { p ->
-                    AssistChip(onClick = { vm.applyPackage(p.id) }, label = { Text(p.name) })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = vm.lowDemand, onCheckedChange = { vm.lowDemand = it })
+                Column {
+                    Text("Nízká náročnost")
+                    Text("Kratší čas u úkonů, cena se nemění", style = MaterialTheme.typography.bodySmall)
                 }
             }
 
-            Text("Úkony v pořadí, jak jdou za sebou", style = MaterialTheme.typography.titleMedium)
-            if (vm.items.isEmpty()) {
-                Text("Vyberte balíček nebo přidejte úkony.", style = MaterialTheme.typography.bodyMedium)
+            HorizontalDivider()
+
+            // --- Úkony ---
+            Text("Co se bude dělat", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Combo.BARVENI, Combo.MELIR, Combo.STRIH, Combo.FOUKANA, Combo.TRVALA).forEach { c ->
+                    FilterChip(selected = c in vm.choice.combos, onClick = { vm.toggle(c) }, label = { Text(c.label) })
+                }
             }
-            vm.items.forEachIndexed { index, item ->
+            FilterChip(
+                selected = Combo.KOMPLET in vm.choice.combos,
+                onClick = { vm.toggle(Combo.KOMPLET) },
+                label = { Text(Combo.KOMPLET.label + " (mytí, foukaná, regenerace / maska / styling)") },
+            )
+
+            Text("Úkony v pořadí, jak jdou za sebou", style = MaterialTheme.typography.titleMedium)
+            val items = vm.items
+            if (items.isEmpty()) {
+                Text("Vyberte, co se bude dělat, nebo přidejte úkon.", style = MaterialTheme.typography.bodyMedium)
+            }
+            items.forEach { item ->
                 val s = vm.catalog.service(item.serviceId)
                 val available = s.isAvailableFor(vm.length)
+                val fromCombo = vm.isFromCombo(item.serviceId)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text(s.name, fontWeight = FontWeight.Medium)
@@ -130,7 +144,7 @@ fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () ->
                             else -> if (!available) "pro tuto délku vlasů se nedělá" else buildString {
                                 append(formatPrice(s.priceByLength[vm.length]!!))
                                 if (s.priceType == PriceType.PER_UNIT) append(" / ${s.unit ?: "ks"}")
-                                append(" · ${s.workMinByLength[vm.length]} min")
+                                append(" · ${s.workMin(vm.length, vm.lowDemand)} min")
                                 if (s.waitAfterMin > 0) append(" + ${s.waitAfterMin} min působení")
                             }
                         }
@@ -139,41 +153,44 @@ fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () ->
                             style = MaterialTheme.typography.bodySmall,
                             color = if (available) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                         )
+                        vm.variantOf(item.serviceId)?.let { other ->
+                            TextButton(onClick = { vm.switchVariant(item.serviceId) }) {
+                                Text("Změnit na: ${vm.catalog.service(other).name}")
+                            }
+                        }
                     }
                     when (s.priceType) {
                         PriceType.PER_UNIT -> {
-                            TextButton(onClick = { vm.setQuantity(index, item.quantity - 1) }) { Text("−") }
+                            TextButton(onClick = { vm.setQuantity(item.serviceId, item.quantity - 1) }) { Text("−") }
                             Text("${item.quantity}")
-                            TextButton(onClick = { vm.setQuantity(index, item.quantity + 1) }) { Text("+") }
+                            TextButton(onClick = { vm.setQuantity(item.serviceId, item.quantity + 1) }) { Text("+") }
                         }
                         PriceType.HOURLY -> {
                             OutlinedTextField(
                                 value = item.minutes?.toString() ?: "",
-                                onValueChange = { t -> vm.setMinutes(index, t.filter { it.isDigit() }.take(3).toIntOrNull()) },
+                                onValueChange = { t -> vm.setMinutes(item.serviceId, t.filter { it.isDigit() }.take(3).toIntOrNull()) },
                                 label = { Text("min") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.width(80.dp),
+                                enabled = !fromCombo,
                             )
                         }
                         PriceType.FIXED -> {}
                     }
-                    if (index > 0) {
-                        IconButton(onClick = { vm.moveUp(index) }) {
-                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Posunout výš")
+                    if (!fromCombo) {
+                        IconButton(onClick = { vm.removeExtra(item.serviceId) }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Odebrat")
                         }
-                    }
-                    IconButton(onClick = { vm.removeAt(index) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Odebrat")
                     }
                 }
             }
 
             var menuOpen by remember { mutableStateOf(false) }
             Box {
-                OutlinedButton(onClick = { menuOpen = true }) { Text("+ Přidat úkon") }
+                OutlinedButton(onClick = { menuOpen = true }) { Text("+ Přidat další úkon") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    vm.catalog.services.filter { it.isAvailableFor(vm.length) }.forEach { s ->
+                    vm.catalog.services.filter { it.isAvailableFor(vm.length) && items.none { i -> i.serviceId == it.id } }.forEach { s ->
                         DropdownMenuItem(
                             text = { Text(s.name) },
                             onClick = {

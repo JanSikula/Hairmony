@@ -25,7 +25,7 @@ class KartotekaFileTest {
              "receptura": "barva 6/0"},
             {"klientka": 2, "zacatek": "2027-01-04T09:30", "delka_min": 60, "zkratka": "S",
              "ukony": ["strih"], "popis": "Střih", "zaznam_v_kalendari": "S Svobodová", "receptura": null,
-             "narocnost": "krátké", "polozky": [{"id": "myti", "pocet": 1}, {"id": "strih", "pocet": 2}, {"id": "spolecensky_uces", "pocet": 1, "min": 60}]},
+             "narocnost": "krátké", "nizka_narocnost": true, "polozky": [{"id": "myti", "pocet": 1}, {"id": "strih", "pocet": 2}, {"id": "spolecensky_uces", "pocet": 1, "min": 60}]},
             {"klientka": 1, "zacatek": "2025-06-02T08:00", "delka_min": 90, "zkratka": "B",
              "ukony": ["barveni"], "popis": "Barvení", "zaznam_v_kalendari": "B Nováková A", "receptura": null,
              "chemie": [
@@ -62,6 +62,8 @@ class KartotekaFileTest {
         assertNull(v.hairLength)
         val jana = h.visits[1]
         assertEquals(HairLength.SHORT, jana.hairLength)
+        assertTrue(jana.lowDemand)
+        assertFalse(v.lowDemand)
         assertEquals(listOf(VisitItem("myti"), VisitItem("strih", 2), VisitItem("spolecensky_uces", 1, 60)), jana.plannedItems)
     }
 

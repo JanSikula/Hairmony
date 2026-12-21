@@ -46,6 +46,8 @@ data class HistoryVisit(
     val plannedItems: String? = null,
     /** Náročnost (délka vlasů) naplánovaného termínu, [cz.hairmony.core.HairLength.id]. */
     val hairLength: String? = null,
+    /** Nízká náročnost naplánovaného termínu. */
+    val lowDemand: Boolean = false,
 ) {
     val start get() = keyToDateTime(startKey)
 }
@@ -182,6 +184,7 @@ abstract class ClientDao {
                     recipe = v.recipe,
                     plannedItems = v.plannedItems?.let(::encodeItems),
                     hairLength = v.hairLength?.id,
+                    lowDemand = v.lowDemand,
                 )
             },
         )
@@ -217,5 +220,13 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `history_visits` ADD COLUMN `plannedItems` TEXT")
         db.execSQL("ALTER TABLE `history_visits` ADD COLUMN `hairLength` TEXT")
+    }
+}
+
+/** Verze 5 → 6: nízká náročnost u termínů a naplánovaných návštěv. */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `appointments` ADD COLUMN `lowDemand` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `history_visits` ADD COLUMN `lowDemand` INTEGER NOT NULL DEFAULT 0")
     }
 }

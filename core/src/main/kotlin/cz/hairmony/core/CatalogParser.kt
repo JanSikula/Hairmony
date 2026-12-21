@@ -111,6 +111,8 @@ object CatalogParser {
             hourlyRate = hourlyRate,
             unit = o["jednotka"]?.jsonPrimitive?.contentOrNull,
             note = o["poznamka"]?.jsonPrimitive?.contentOrNull,
+            workMinLowByLength = o["prace_min_nizka_narocnost"]?.let(::byLength)?.filterValues { it != null }.orEmpty(),
+            formerIds = (o["drive"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty(),
         )
     }
 

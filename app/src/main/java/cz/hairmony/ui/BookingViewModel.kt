@@ -8,8 +8,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cz.hairmony.HairmonyApp
+import cz.hairmony.core.Combo
+import cz.hairmony.core.ComboBuilder
+import cz.hairmony.core.ComboChoice
 import cz.hairmony.core.GridRow
 import cz.hairmony.core.HairLength
+import cz.hairmony.core.ItemsLabel
+import cz.hairmony.core.ItemsOrder
 import cz.hairmony.core.PhoneType
 import cz.hairmony.core.Phase
 import cz.hairmony.core.Phones
@@ -47,9 +52,25 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     var lookupKey by mutableStateOf<String?>(null)
     var noSms by mutableStateOf(false)
     var length by mutableStateOf(HairLength.MEDIUM)
-    var packageName by mutableStateOf<String?>(null)
+    var lowDemand by mutableStateOf(false)
     var note by mutableStateOf("")
-    val items = mutableStateListOf<VisitItem>()
+
+    /** Tlačítka (barvení, melír, stříhání…) a varianty úkonů. */
+    var choice by mutableStateOf(ComboChoice())
+
+    /** Úkony přidané ručně navíc (a úkony upravovaného termínu). */
+    val extras = mutableStateListOf<VisitItem>()
+
+    /** Úkony z tlačítek */
+    val comboItems: List<VisitItem> get() = ComboBuilder.items(choice, catalog)
+
+    /** Všechny úkony termínu: z tlačítek a navíc, každý úkon jednou, v pořadí podle ceníku. */
+    val items: List<VisitItem>
+        get() {
+            val combo = comboItems
+            val ids = combo.map { it.serviceId }.toSet()
+            return ItemsOrder.sort(combo + extras.filter { it.serviceId !in ids }, catalog)
+        }
 
     /** Upravovaný termín, nebo null u nového. */
     var editing by mutableStateOf<Appointment?>(null)
@@ -69,17 +90,9 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     val phoneType: PhoneType get() = Phones.classify(phone).type
 
     /** Cena a délka, nebo chyba (např. úkon se pro délku vlasů nedělá). */
-    val plan: Result<VisitPlan> get() = runCatching { calculator.calculate(items.toList(), length) }
+    val plan: Result<VisitPlan> get() = runCatching { calculator.calculate(items, length, lowDemand) }
 
-    val servicesLabel: String
-        get() = packageName ?: items.joinToString(", ") { item ->
-            val s = catalog.service(item.serviceId)
-            when (s.priceType) {
-                PriceType.PER_UNIT -> "${s.name} ×${item.quantity}"
-                PriceType.HOURLY -> "${s.name} (${item.minutes ?: 0} min)"
-                PriceType.FIXED -> s.name
-            }
-        }
+    val servicesLabel: String get() = ItemsLabel.of(items, catalog)
 
     fun reset() {
         editing = null
@@ -90,9 +103,10 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         lookupKey = null
         noSms = false
         length = HairLength.MEDIUM
-        packageName = null
+        lowDemand = false
         note = ""
-        items.clear()
+        choice = ComboChoice()
+        extras.clear()
         hiddenParts = emptySet()
         hiddenDays = emptySet()
         fromDate = LocalDate.now()
@@ -108,9 +122,11 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         lookupKey = a.contactLookupKey
         noSms = a.reminderStatus == ReminderStatus.DISABLED
         length = a.length
+        lowDemand = a.lowDemand
         note = a.note
-        items.addAll(cz.hairmony.data.decodeItems(a.items))
-        packageName = a.servicesLabel.takeIf { label -> catalog.packages.any { it.name == label } }
+        // Úkony termínu jako ruční výběr, tlačítka jde přidat.
+        choice = ComboChoice(combos = emptySet())
+        extras.addAll(catalog.normalize(cz.hairmony.data.decodeItems(a.items)))
         fromDate = maxOf(LocalDate.now(), a.start.toLocalDate().minusDays(3))
     }
 
@@ -127,40 +143,63 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         lookupKey = c.lookupKey
     }
 
-    fun applyPackage(id: String) {
-        items.clear()
-        items.addAll(calculator.itemsForPackage(id))
-        packageName = catalog.packageById(id)?.name
+    fun toggle(combo: Combo) {
+        choice = choice.copy(combos = if (combo in choice.combos) choice.combos - combo else choice.combos + combo)
+    }
+
+    /** Je úkon z tlačítek (ne přidaný ručně)? */
+    fun isFromCombo(serviceId: String): Boolean = comboItems.any { it.serviceId == serviceId }
+
+    /** Druhá varianta úkonu: dobarvení odrostů ↔ barvení / přeliv, melír blond ↔ dobarvení melíru. */
+    fun variantOf(serviceId: String): String? = when (serviceId) {
+        ComboChoice.COLOR_DEFAULT -> ComboChoice.COLOR_FULL
+        ComboChoice.COLOR_FULL -> ComboChoice.COLOR_DEFAULT
+        ComboChoice.MELIR_DEFAULT -> ComboChoice.MELIR_TOUCHUP
+        ComboChoice.MELIR_TOUCHUP -> ComboChoice.MELIR_DEFAULT
+        else -> null
+    }
+
+    fun switchVariant(serviceId: String) {
+        val other = variantOf(serviceId) ?: return
+        if (isFromCombo(serviceId)) {
+            choice = when (serviceId) {
+                ComboChoice.COLOR_DEFAULT, ComboChoice.COLOR_FULL -> choice.copy(colorVariant = other)
+                else -> choice.copy(melirVariant = other)
+            }
+        } else {
+            val i = extras.indexOfFirst { it.serviceId == serviceId }
+            if (i >= 0) extras[i] = extras[i].copy(serviceId = other)
+        }
     }
 
     fun addService(id: String) {
+        if (items.any { it.serviceId == id }) return
         val s = catalog.service(id)
-        items += when (s.priceType) {
+        extras += when (s.priceType) {
             PriceType.HOURLY -> VisitItem(id, minutes = 60)
-            PriceType.PER_UNIT -> VisitItem(id, quantity = 10)
+            PriceType.PER_UNIT -> VisitItem(id, quantity = ComboChoice.DEFAULT_FOILS)
             PriceType.FIXED -> VisitItem(id)
         }
-        packageName = null
     }
 
-    fun removeAt(index: Int) {
-        items.removeAt(index)
-        packageName = null
+    /** Odebere ručně přidaný úkon (úkony z tlačítek se odeberou vypnutím tlačítka). */
+    fun removeExtra(serviceId: String) {
+        extras.removeAll { it.serviceId == serviceId }
     }
 
-    fun moveUp(index: Int) {
-        if (index <= 0) return
-        val x = items.removeAt(index)
-        items.add(index - 1, x)
-        packageName = null
+    fun setQuantity(serviceId: String, q: Int) {
+        val v = q.coerceIn(1, 99)
+        if (isFromCombo(serviceId)) {
+            choice = choice.copy(foils = v)
+        } else {
+            val i = extras.indexOfFirst { it.serviceId == serviceId }
+            if (i >= 0) extras[i] = extras[i].copy(quantity = v)
+        }
     }
 
-    fun setQuantity(index: Int, q: Int) {
-        items[index] = items[index].copy(quantity = q.coerceIn(1, 99))
-    }
-
-    fun setMinutes(index: Int, m: Int?) {
-        items[index] = items[index].copy(minutes = m)
+    fun setMinutes(serviceId: String, m: Int?) {
+        val i = extras.indexOfFirst { it.serviceId == serviceId }
+        if (i >= 0) extras[i] = extras[i].copy(minutes = m)
     }
 
     fun loadGrid() {
@@ -211,7 +250,8 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
             phases = Phase.encode(p.phases),
             durationMin = p.totalMinutes,
             hairLength = length.id,
-            items = encodeItems(items.toList()),
+            items = encodeItems(items),
+            lowDemand = lowDemand,
             servicesLabel = servicesLabel,
             price = p.totalPrice,
             note = note.trim(),

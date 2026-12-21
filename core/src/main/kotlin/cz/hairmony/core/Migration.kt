@@ -16,7 +16,8 @@ data class MigratedServices(val packageId: String?, val items: List<VisitItem>)
  */
 /** Pořadí úkonů: jako v balíčku, když úkony přesně odpovídají, jinak podle `poradi_ukonu` v ceníku. */
 object ItemsOrder {
-    fun sort(items: List<VisitItem>, catalog: Catalog): List<VisitItem> {
+    fun sort(rawItems: List<VisitItem>, catalog: Catalog): List<VisitItem> {
+        val items = catalog.normalize(rawItems)
         if (items.all { it.quantity == 1 && it.minutes == null }) {
             val ids = items.map { it.serviceId }.sorted()
             catalog.packages.firstOrNull { it.serviceIds.sorted() == ids }?.let { p -> return p.serviceIds.map { VisitItem(it) } }
@@ -28,7 +29,8 @@ object ItemsOrder {
 
 /** Čitelný popis úkonů termínu: název balíčku, pokud úkony přesně odpovídají, jinak výčet. */
 object ItemsLabel {
-    fun of(items: List<VisitItem>, catalog: Catalog): String {
+    fun of(rawItems: List<VisitItem>, catalog: Catalog): String {
+        val items = catalog.normalize(rawItems)
         if (items.all { it.quantity == 1 && it.minutes == null }) {
             val ids = items.map { it.serviceId }.sorted()
             catalog.packages.firstOrNull { it.serviceIds.sorted() == ids }?.let { return it.name }
@@ -43,6 +45,9 @@ object ItemsLabel {
         }
     }
 }
+
+/** Sloučený úkon regenerace / maska / styling. */
+const val RMS = "regenerace_maska_styling"
 
 object CodeMigration {
     private val packages = mapOf(
@@ -74,14 +79,13 @@ object CodeMigration {
         if (has('T')) ids += "trvala"
         val needsWash = colored || has('T') || has('S') || has('F') || has('V')
         if (needsWash) ids += "myti"
-        if (colored || has('T')) ids += "maska"
         if (has('S')) ids += "strih"
         when {
             has('V') -> ids += "vodova"
             has('F') -> ids += "foukana"
             has('S') || colored || has('T') -> ids += "foukana"
         }
-        if (has('Ž') || needsWash) ids += "styling"
+        if (has('Ž') || needsWash) ids += RMS
         val items = ids.map { VisitItem(it) }.toMutableList()
         if (has('U')) items += VisitItem("spolecensky_uces", minutes = 60)
 

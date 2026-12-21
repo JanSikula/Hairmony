@@ -231,3 +231,20 @@ přes které nepůjde další aktualizace.
   (zkratky BMS a MS ze starého kalendáře se na ně převádějí).
 - Přehled si pamatuje odscrollování (`HomeState` drží hlavní obrazovka). Výběr termínu má pevné sloupce
   podle části dne (dopoledne / odpoledne / večer).
+
+## Výběr úkonů tlačítky a nízká náročnost (ceník v6)
+
+- Nový termín se skládá tlačítky (`core/.../Combos.kt`, testy `ComboTest.kt`): Barvení, Melír, Stříhání,
+  Foukaná, Trvalá a Komplet (výchozí zapnutý). Každé tlačítko přidá své úkony, každý úkon jen jednou,
+  pořadí podle `pravidla.poradi_ukonu`:
+  - Barvení: dobarvení odrostů (přepnout na barvení / přeliv), mytí, foukaná
+  - Melír: s barvením melír barevný (6 alobalů), jinak melír blond (přepnout na dobarvení melíru);
+    mytí, regenerace / maska / styling, foukaná
+  - Stříhání: střih · Foukaná: foukaná, RMS · Trvalá: mytí, trvalá, RMS · Komplet: mytí, foukaná, RMS
+  Další úkony jdou přidat ručně. Upravovaný termín má své úkony jako ruční výběr.
+- Regenerace, maska a styling jsou jeden úkon `regenerace_maska_styling`. Starší ID převádí `Catalog.normalize`
+  (pole `drive` v ceníku), víc starých úkonů se sloučí do jednoho.
+- Nízká náročnost (`Appointment.lowDemand`, DB verze 6, `MIGRATION_5_6`): práce podle
+  `prace_min_nizka_narocnost`, kde chybí, platí běžný čas. Cena se nemění. V souboru kartotéky
+  `"nizka_narocnost": true`.
+- Balíčky v ceníku zůstávají jen pro pojmenování termínu a převod starých zkratek.

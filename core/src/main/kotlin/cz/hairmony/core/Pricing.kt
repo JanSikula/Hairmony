@@ -67,8 +67,10 @@ class PriceCalculator(private val catalog: Catalog) {
         return p.serviceIds.map { VisitItem(it) }
     }
 
-    fun calculate(items: List<VisitItem>, length: HairLength): VisitPlan {
+    /** [lowDemand] = nízká náročnost: kratší práce u úkonů, které ji mají v ceníku (cena stejná). */
+    fun calculate(items: List<VisitItem>, length: HairLength, lowDemand: Boolean = false): VisitPlan {
         if (items.isEmpty()) throw PricingException("Není vybraný žádný úkon")
+        val items = catalog.normalize(items)
         val lines = mutableListOf<PriceLine>()
         val raw = mutableListOf<Pair<PhaseKind, Int>>()
         // Doba působení u úkonů „za kus“ se počítá jednou za návštěvu.
@@ -79,7 +81,7 @@ class PriceCalculator(private val catalog: Catalog) {
             val line = when (s.priceType) {
                 PriceType.FIXED -> {
                     val price = s.priceByLength[length]
-                    val work = s.workMinByLength[length]
+                    val work = s.workMin(length, lowDemand)
                     if (price == null || work == null) {
                         throw PricingException("${s.name} se pro ${length.label.lowercase()} vlasy nedělá")
                     }
@@ -88,7 +90,7 @@ class PriceCalculator(private val catalog: Catalog) {
                 PriceType.PER_UNIT -> {
                     if (item.quantity < 1) throw PricingException("${s.name}: počet musí být alespoň 1")
                     val price = s.priceByLength[length]
-                    val work = s.workMinByLength[length]
+                    val work = s.workMin(length, lowDemand)
                     if (price == null || work == null) {
                         throw PricingException("${s.name} se pro ${length.label.lowercase()} vlasy nedělá")
                     }

@@ -41,7 +41,15 @@ data class Service(
     val hourlyRate: Int? = null,
     val unit: String? = null,
     val note: String? = null,
+    /** Čas práce při nízké náročnosti; null = platí [workMinByLength]. */
+    val workMinLowByLength: Map<HairLength, Int?> = emptyMap(),
+    /** Dřívější ID úkonů, které se na tento úkon převádějí (např. regenerace, maska, styling). */
+    val formerIds: List<String> = emptyList(),
 ) {
+    /** Čas práce pro délku vlasů, při nízké náročnosti zkrácený (kde je uvedený). */
+    fun workMin(length: HairLength, lowDemand: Boolean): Int? =
+        (if (lowDemand) workMinLowByLength[length] else null) ?: workMinByLength[length]
+
     fun isAvailableFor(length: HairLength): Boolean = when (priceType) {
         PriceType.HOURLY -> true
         else -> priceByLength[length] != null && workMinByLength[length] != null
@@ -105,8 +113,30 @@ data class Catalog(
     val rules: Rules,
 ) {
     private val byId = services.associateBy { it.id }
+    private val formerToId = services.flatMap { s -> s.formerIds.map { it to s.id } }.toMap()
 
-    fun service(id: String): Service = byId[id] ?: throw IllegalArgumentException("Neznámý úkon: $id")
-    fun findService(id: String): Service? = byId[id]
+    /** Současné ID úkonu (dřívější ID se převede). */
+    fun canonicalId(id: String): String = if (id in byId) id else formerToId[id] ?: id
+
+    fun service(id: String): Service = byId[canonicalId(id)] ?: throw IllegalArgumentException("Neznámý úkon: $id")
+    fun findService(id: String): Service? = byId[canonicalId(id)]
+
+    /**
+     * Převede dřívější ID úkonů na současná. Když se víc dřívějších úkonů sloučilo do jednoho
+     * (maska + styling → regenerace / maska / styling), zůstane jen jednou.
+     */
+    fun normalize(items: List<VisitItem>): List<VisitItem> {
+        val out = mutableListOf<VisitItem>()
+        val present = items.filter { it.serviceId in byId }.map { it.serviceId }.toMutableSet()
+        for (item in items) {
+            val target = formerToId[item.serviceId]
+            if (target == null || item.serviceId in byId) {
+                out += item
+            } else if (present.add(target)) {
+                out += item.copy(serviceId = target)
+            }
+        }
+        return out
+    }
     fun packageById(id: String): ServicePackage? = packages.firstOrNull { it.id == id }
 }

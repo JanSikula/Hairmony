@@ -80,6 +80,7 @@ object KartotekaFile {
                     }
                 },
                 hairLength = o.str("narocnost")?.let { hairLength(it, start) },
+                lowDemand = o.str("nizka_narocnost")?.toBooleanStrictOrNull() ?: false,
             )
         }
         val report = ImportReport(
