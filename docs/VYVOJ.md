@@ -97,7 +97,24 @@ Iva). Když křestní jméno v kalendáři odporuje kontaktu (`Zemanová Jana` �
 Jen příjmení a jediný kontakt → přiřadí se. Rodina (`Grofovi`) → jediný kontakt s tím příjmením.
 Jinak rozhodne záznam v poznámce kontaktu do 3 dnů od návštěvy, a když ani to ne, návštěva zůstane pod
 jménem z kalendáře („jen z kalendáře“). Duplicitní kontakty se slučují podle telefonu (platí delší poznámka).
-Přehled párování je v `ImportReport.names` (stav `MatchStatus`).
+Přehled párování je v `ImportReport.names` (stav `MatchStatus`). Když se celý text z kalendáře i se závorkou
+(`Moučková (babička od Terezky)`) shoduje s názvem jediného kontaktu, přiřadí se rovnou. Iniciála může být
+i na konci (`Štěpánková A`) a víc shodných slov (dvě příjmení, celé jméno) má přednost.
+
+**Soubor kartotéky (`.json`).** `core/.../KartotekaFile.kt` (testy `KartotekaFileTest.kt`). Připravený soubor
+s už spárovanými klientkami a návštěvami. Aplikace nic nepáruje, jen převezme data (`HistoryImporter` ho pozná
+podle obsahu a musí být vybraný samostatně). Formát:
+
+```json
+{ "format": "hairmony-kartoteka", "verze": 1,
+  "klientky": [{ "id": 1, "jmeno": "…", "telefon": "+420…", "poznamka": "celá poznámka kontaktu",
+                 "zaznamy": [{ "datum": "2025-04-07", "dalsi_data": [], "text": "receptura" }] }],
+  "navstevy": [{ "klientka": 1, "zacatek": "2025-04-07T08:00", "delka_min": 120, "zkratka": "BS",
+                 "ukony": ["barveni", "strih"], "popis": "Barvení, střih",
+                 "zaznam_v_kalendari": "BS Nováková A", "receptura": null }] }
+```
+
+Budoucí návštěvy ze souboru se pak převezmou jako termíny stejně jako u importu z Googlu.
 Naplno (odhad, podle receptury) se páruje jen od `HistoryBuilder.FULL_MATCHING_FROM` (1. 1. 2025).
 Starší návštěvy dostanou kontakt jen při jednoznačné shodě (telefon, jméno + příjmení, jediný kontakt
 s příjmením, rodina), jinak zůstanou pod jménem z kalendáře. Přehled pro novější je v `ImportReport.recentNames`.

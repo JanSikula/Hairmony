@@ -32,6 +32,8 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - **Kartotéka klientek (zkušebně):** historie návštěv načtená z Google Kalendáře a receptury z poznámek
   v Google Kontaktech. Ikona osoby na hlavní obrazovce → seznam klientek s hledáním → karta klientky
   (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Načtení v *Nastavení → Historie klientek*.
+  Místo dvou souborů z Googlu jde načíst i připravený soubor kartotéky (`.json`, formát `hairmony-kartoteka`)
+  s už zkontrolovaným párováním klientek a návštěv.
 - **Kontrola kalendáře:** při otevření aplikace se budoucí termíny, které ve vybraném kalendáři chybí,
   dopíšou (po změně kalendáře se přesunou). Ručně: *Nastavení → Kalendář a testování → Zapsat chybějící
   termíny do kalendáře*, při chybě se ukáže důvod.

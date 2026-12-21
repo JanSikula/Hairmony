@@ -29,7 +29,14 @@ data class ContactRecord(val nameParts: List<String>, val phones: List<String>, 
 data class HistoryService(val letter: Char, val serviceId: String, val label: String)
 
 /** Část názvu události pro jednu klientku: „9:00 BS Nováková“. */
-data class TitleSegment(val time: LocalTime?, val code: String, val name: String, val phone: String? = null)
+data class TitleSegment(
+    val time: LocalTime?,
+    val code: String,
+    val name: String,
+    val phone: String? = null,
+    /** Jméno přesně jak je v kalendáři (včetně závorek), pro přesnou shodu s názvem kontaktu. */
+    val rawName: String = name,
+)
 
 /** Datovaný záznam z poznámky kontaktu. Prázdné [dates] = poznámka bez data. */
 data class NoteEntry(val dates: List<LocalDate>, val text: String) {
@@ -326,7 +333,7 @@ object TitleParser {
         }
         return fixed.map { s ->
             val phone = phoneRe.find(s.name)?.value
-            s.copy(name = cleanName(s.name), phone = phone?.let { Phones.classify(it).normalized })
+            s.copy(name = cleanName(s.name), phone = phone?.let { Phones.classify(it).normalized }, rawName = s.name.trim())
         }
     }
 
@@ -440,12 +447,14 @@ object HistoryBuilder {
                 key = "k:$key",
                 record = rec,
                 phone = rec.phones.firstOrNull()?.let { Phones.classify(it).normalized.ifEmpty { it } } ?: "",
-                tokens = tokens(rec.nameParts.joinToString(" ")),
+                tokens = tokens(rec.nameParts.joinToString(" ")) + listOfNotNull(trailingInitial(rec.displayName)),
             )
         }
         val byToken = HashMap<String, MutableList<C>>()
         indexed.forEach { c -> c.tokens.forEach { byToken.getOrPut(it) { mutableListOf() } += c } }
         val byPhone = indexed.filter { it.phone.isNotEmpty() }.associateBy { it.phone }
+        /** Kontakty podle celého názvu („Moučková (babička od Terezky F.)“) pro přesnou shodu s kalendářem. */
+        val byFullName = indexed.groupBy { norm(it.record.displayName) }
 
         /** Datované záznamy v poznámkách, aby šlo rozhodnout mezi kontakty se stejným příjmením. */
         val noteDates = indexed.associate { c -> c.key to NotesParser.parse(c.record.notes).flatMap { it.dates }.map { it.toEpochDay() } }
@@ -462,8 +471,12 @@ object HistoryBuilder {
             else -> null
         }
 
-        fun findContact(name: String, phone: String?, day: LocalDate): Match<C> {
+        fun findContact(name: String, phone: String?, day: LocalDate, rawName: String = name): Match<C> {
             phone?.let { p -> byPhone[p]?.let { return Match(it, MatchStatus.PHONE, listOf(it)) } }
+            // Celý text z kalendáře se shoduje s názvem jediného kontaktu (i s poznámkou v závorce).
+            if (rawName.length > name.length) {
+                byFullName[norm(rawName)]?.singleOrNull()?.let { return Match(it, MatchStatus.SURE, listOf(it)) }
+            }
             val t = nameTokens(name)
             if (t.isEmpty()) return Match(null, MatchStatus.NOT_FOUND, emptyList())
             // Příjmení = slovo, které má některý kontakt a není běžné křestní jméno.
@@ -491,13 +504,29 @@ object HistoryBuilder {
             val candidates = surnames.flatMap { byToken[it].orEmpty() }.distinct()
             // Body za křestní jméno: kladné = shoda, záporné = rozpor, 0 = nic neříká.
             val scored = candidates.map { c ->
-                val given = t.filter { it !in surnames }
-                val others = c.tokens.filter { it !in surnames }
-                val score = if (given.isEmpty()) 0 else given.sumOf { g -> givenNameScore(g, others) }
+                val surnameHits = t.filter { it in surnames && it in c.tokens }.toSet()
+                val others = c.tokens.filter { it !in surnameHits }
+                // Každé další shodné slovo (křestní jméno, druhé příjmení) 3 body, první příjmení je základ.
+                val score = 3 * (surnameHits.size - 1) + t.filter { it !in surnameHits }.sumOf { g ->
+                    when {
+                        g in c.tokens -> 3
+                        g in surnames -> 0
+                        else -> givenNameScore(g, others)
+                    }
+                }
                 c to score
             }
             val best = scored.maxOf { it.second }
-            val top = scored.filter { it.second == best }.map { it.first }
+            var top = scored.filter { it.second == best }.map { it.first }
+            // Shoda celého jména: kontakt nemá žádné slovo navíc oproti kalendáři.
+            if (top.size > 1) {
+                val cover = top.maxOf { c -> t.count { it in c.tokens } }
+                top = top.filter { c -> t.count { it in c.tokens } == cover }
+            }
+            if (top.size > 1) {
+                val exact = top.filter { c -> t.toSet().containsAll(c.tokens) }
+                if (exact.isNotEmpty()) top = exact
+            }
             fun pick(list: List<C>): C? = when {
                 list.size == 1 -> list.first()
                 // Tentýž člověk uložený vícekrát (jednou bez čísla): vezme se záznam s číslem a delší poznámkou.
@@ -552,7 +581,7 @@ object HistoryBuilder {
                     nextStart != null -> java.time.Duration.between(start, nextStart).toMinutes().toInt()
                     else -> java.time.Duration.between(start, e.end).toMinutes().toInt()
                 }.coerceIn(0, maxOf(totalMin, 0))
-                val found = findContact(s.name, s.phone, start.toLocalDate())
+                val found = findContact(s.name, s.phone, start.toLocalDate(), s.rawName)
                 // Starší návštěvy: jen jednoznačná shoda, jinak zůstanou pod jménem z kalendáře.
                 val match = if (start.toLocalDate() < fullMatchingFrom && found.status !in uniqueStatuses) {
                     Match(null, MatchStatus.OLD_NOT_MATCHED, found.candidates)
@@ -714,10 +743,18 @@ object HistoryBuilder {
     }
 
     /** Slova jména z kalendáře včetně iniciál („Smoláková B“). */
-    private fun nameTokens(s: String): List<String> = norm(s)
-        .split(Regex("[^a-z]+"))
-        .filter { it.isNotEmpty() && it !in ignoredTokens }
-        .distinct()
+    private fun trailingInitial(s: String): String? {
+        val last = s.trim().split(Regex("\\s+")).lastOrNull().orEmpty().trimEnd('.')
+        return if (last.length == 1 && last[0].isUpperCase()) norm(last) else null
+    }
+
+    private fun nameTokens(s: String): List<String> {
+        val base = norm(s).split(Regex("[^a-z]+")).filter { it.isNotEmpty() && it !in ignoredTokens }
+        // Iniciála na konci („Štěpánková A“) se bere, i když je to jinak spojka „a“.
+        val last = s.trim().split(Regex("\\s+")).lastOrNull().orEmpty().trimEnd('.')
+        val initial = if (last.length == 1 && last[0].isUpperCase()) norm(last) else null
+        return (base + listOfNotNull(initial)).distinct()
+    }
 
     /** Malá písmena bez diakritiky. */
     fun norm(s: String): String =

@@ -191,4 +191,17 @@ class HistoryTest {
         assertEquals("Nováková", byKey.getValue(h.visits[0].clientKey).name)
         assertEquals("Bohdana Smoláková", byKey.getValue(h.visits[1].clientKey).name)
     }
+
+    @Test
+    fun presnaShodaCelehoNazvuKontaktu() {
+        val contacts = listOf(
+            ContactRecord(listOf("Dvořáková (babička od Evy)", "", ""), emptyList(), ""),
+            ContactRecord(listOf("Dvořáková", "", "11/11"), listOf("777000555"), ""),
+            ContactRecord(listOf("Lucie", "", "Dvořáková"), listOf("777000666"), ""),
+        )
+        val events = listOf(CalendarEvent(at(2027, 1, 8, 8), at(2027, 1, 8, 9), "S Dvořáková (babička od Evy)"))
+        val h = HistoryBuilder.build(events, contacts)
+        val client = h.clients.single { it.key == h.visits.single().clientKey }
+        assertEquals("Dvořáková (babička od Evy)", client.name)
+    }
 }

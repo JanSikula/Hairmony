@@ -6,8 +6,12 @@ import cz.hairmony.core.ContactsCsvParser
 import cz.hairmony.core.HistoryBuilder
 import cz.hairmony.core.IcsParser
 import cz.hairmony.core.ImportReport
+import cz.hairmony.core.KartotekaFile
 
-/** Načte historii z exportu Google Kalendáře (.ics) a Google Kontaktů (.csv) do kartotéky. */
+/**
+ * Načte historii do kartotéky: buď z exportu Google Kalendáře (.ics) a Google Kontaktů (.csv),
+ * nebo z připraveného souboru kartotéky (.json, už spárované klientky a návštěvy).
+ */
 class HistoryImporter(val dao: ClientDao) {
 
     /**
@@ -15,6 +19,12 @@ class HistoryImporter(val dao: ClientDao) {
      * Celá dosavadní kartotéka se nahradí. Termíny z aplikace zůstávají beze změny.
      */
     suspend fun import(files: List<String>): ImportReport {
+        files.firstOrNull { KartotekaFile.matches(it) }?.let { json ->
+            require(files.size == 1) { "Soubor kartotéky (.json) vyberte samostatně, bez kalendáře a kontaktů" }
+            val history = KartotekaFile.parse(json)
+            dao.replaceAll(history)
+            return history.report
+        }
         val events = mutableListOf<CalendarEvent>()
         val contacts = mutableListOf<ContactRecord>()
         files.forEach { text ->
@@ -22,7 +32,7 @@ class HistoryImporter(val dao: ClientDao) {
             when {
                 head.startsWith("BEGIN:VCALENDAR") -> events += IcsParser.parse(text)
                 head.contains("First Name") || head.contains("Notes") -> contacts += ContactsCsvParser.parse(text)
-                else -> error("Soubor není export kalendáře (.ics) ani kontaktů (.csv)")
+                else -> error("Soubor není export kalendáře (.ics), kontaktů (.csv) ani kartotéka (.json)")
             }
         }
         require(events.isNotEmpty()) { "Chybí kalendář (.ics) nebo v něm nejsou události" }

@@ -257,9 +257,10 @@ fun SettingsScreen(onBack: () -> Unit) {
             // --- Historie klientek ---
             Text("Historie klientek", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Načte minulé návštěvy z Google Kalendáře a receptury z poznámek v Google Kontaktech. " +
-                    "Vyberte najednou dva soubory: kalendář (.ics, calendar.google.com → Nastavení → " +
-                    "Import a export → Exportovat) a kontakty (.csv, contacts.google.com → Exportovat → Google CSV). " +
+                "Načte klientky, návštěvy a receptury. Vyberte buď připravený soubor kartotéky (.json, " +
+                    "už spárované klientky a návštěvy), nebo najednou dva soubory: kalendář (.ics, " +
+                    "calendar.google.com → Nastavení → Import a export → Exportovat) a kontakty (.csv, " +
+                    "contacts.google.com → Exportovat → Google CSV). " +
                     "Kartotéka se při každém načtení nahradí, termíny z aplikace zůstanou.",
                 style = MaterialTheme.typography.bodySmall,
             )
