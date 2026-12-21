@@ -39,6 +39,9 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   Každý řádek je jedna chemie: barva (kód, povinné), množství v g (povinné), čas v minutách, druh
   (barva / melír / trvalá), oxidant (síla v % a gramy) a poznámka. Tlačítkem *Řádek* se přidá další.
   Jde převzít chemii z minulé návštěvy. Chemie se dá načíst i ze souboru kartotéky (`.json`).
+- **Barvení s melírem:** když jdou barvení a melír v termínu za sebou, práce se sečte a vynásobí 0,7
+  (melír barevný bez koeficientu) a působení je jen jedno, to nejdelší. Nastavení v `sluzby.json`.
+- **Balíčky:** navíc Střih pánský, Barvení s melírem a střihem a Melír se střihem.
 - **Chemie na období:** tlačítko *Chemie* na hlavní obrazovce. Pro objednané termíny (výchozí příští
   týden, šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
   (barvení → barva, melír, trvalá) a součty podle kódu barvy a oxidantu. Termíny bez zapsané chemie

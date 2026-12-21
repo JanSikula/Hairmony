@@ -14,7 +14,7 @@ class CatalogParserTest {
     @Test
     fun `nacte vsechny ukony a balicky`() {
         assertEquals(19, c.services.size)
-        assertEquals(5, c.packages.size)
+        assertEquals(8, c.packages.size)
     }
 
     @Test

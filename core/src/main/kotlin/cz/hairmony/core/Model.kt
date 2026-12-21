@@ -79,6 +79,21 @@ data class Rules(
     val slotStepMin: Int,
     val reminderTime: LocalTime,
     val onlyMobileNumbers: Boolean,
+    /** Barvení a melír za sebou: zkrácená práce a jedno působení. */
+    val colorMelir: ColorMelirRule? = null,
+    /** Pořadí úkonů u termínu, který neodpovídá balíčku. */
+    val serviceOrder: List<String> = emptyList(),
+)
+
+/**
+ * Když jdou úkony z [withFactor] a [withoutFactor] v termínu za sebou (aspoň dva), práce úkonů z [withFactor]
+ * se sečte a vynásobí [factor] (jen když jsou aspoň dva), práce z [withoutFactor] se přičte celá
+ * a působení je jedno, nejdelší z nich.
+ */
+data class ColorMelirRule(
+    val factor: Double,
+    val withFactor: Set<String>,
+    val withoutFactor: Set<String>,
 )
 
 /** Celý ceník načtený ze `sluzby.json`. */

@@ -75,9 +75,20 @@ object CatalogParser {
                 slotStepMin = rulesJson["krok_nabidky_min"]?.jsonPrimitive?.intOrNull ?: 15,
                 reminderTime = reminderTime,
                 onlyMobileNumbers = sms?.get("jen_mobilni_cisla")?.jsonPrimitive?.booleanOrNull ?: true,
+                colorMelir = rulesJson["barveni_s_melirem"]?.jsonObject?.let { o ->
+                    ColorMelirRule(
+                        factor = o["koeficient_prace"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull() ?: 1.0,
+                        withFactor = o.ids("ukony_s_koeficientem"),
+                        withoutFactor = o.ids("ukony_bez_koeficientu"),
+                    )
+                },
+                serviceOrder = rulesJson["poradi_ukonu"]?.jsonObject?.ids("ukony")?.toList().orEmpty(),
             ),
         )
     }
+
+    private fun JsonObject.ids(name: String): Set<String> =
+        (this[name] as? JsonArray)?.map { it.jsonPrimitive.content }?.toCollection(LinkedHashSet()) ?: emptySet()
 
     private fun parseService(o: JsonObject): Service {
         val type = when (val t = o.str("typ_ceny")) {

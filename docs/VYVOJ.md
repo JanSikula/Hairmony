@@ -215,3 +215,19 @@ přes které nepůjde další aktualizace.
 - Etapa 2: úpravy kartotéky v aplikaci, receptura k novému termínu, výpočet ceny ze skutečných úkonů,
   QR platba, statistiky.
 - Etapa 3: sklad s fotkou regálu.
+
+## Barvení s melírem a pořadí úkonů
+
+- Pravidlo `pravidla.barveni_s_melirem` v `sluzby.json` (`ColorMelirRule`): když jdou úkony z
+  `ukony_s_koeficientem` (barvení, dobarvení odrostů, melír blond, dobarvení melíru, balayage) a
+  `ukony_bez_koeficientu` (melír barevný) v termínu za sebou, `PriceCalculator` je sloučí do jedné práce
+  a jednoho působení. Práce úkonů s koeficientem se sečte a vynásobí 0,7 (jen když jsou aspoň dva,
+  zaokrouhluje se nahoru na minuty), práce barevného melíru se přičte celá. Působení je jedno, nejdelší
+  z nich. Příklad (krátké): barvení 20 + 30, melír blond 30 + 40 → práce 35, působení 40.
+  Cena se nemění.
+- `ItemsOrder.sort`: úkony převzatého termínu se seřadí jako v balíčku, když mu přesně odpovídají,
+  jinak podle `pravidla.poradi_ukonu`. Používá ho převzetí termínů (`FutureMigration`).
+- Balíčky navíc: Střih pánský (jen střih), Barvení s melírem a střihem, Melír se střihem
+  (zkratky BMS a MS ze starého kalendáře se na ně převádějí).
+- Přehled si pamatuje odscrollování (`HomeState` drží hlavní obrazovka). Výběr termínu má pevné sloupce
+  podle části dne (dopoledne / odpoledne / večer).

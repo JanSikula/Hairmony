@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -58,13 +62,15 @@ fun HomeScreen(
     onEdit: (Appointment) -> Unit,
     onChemistry: (ChemTarget) -> Unit,
     onChemPlan: () -> Unit,
+    /** Stav drží hlavní obrazovka aplikace, aby se po návratu (úprava, chemie) neztratilo odscrollování. */
+    home: HomeState,
 ) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     val today = remember { LocalDate.now() }
-    val list by remember { container.appointments.upcoming(today) }.collectAsState(initial = emptyList())
+    val list by home.appointments
     // Termíny zapsané v kalendáři mimo aplikaci (ručně nebo importem), jen pro čtení.
-    var calendarEntries by remember { mutableStateOf<List<CalendarEntry>>(emptyList()) }
+    var calendarEntries by home.calendarEntries
     var selectedEntry by remember { mutableStateOf<CalendarEntry?>(null) }
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Appointment?>(null) }
@@ -108,6 +114,7 @@ fun HomeScreen(
         },
     ) { padding ->
         LazyColumn(
+            state = home.listState,
             modifier = Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -299,4 +306,21 @@ fun smsStatusText(a: Appointment): String = when (a.reminderStatus) {
     ReminderStatus.NO_MOBILE -> "bez SMS (není mobilní číslo)"
     ReminderStatus.DISABLED -> "bez SMS (vypnuto)"
     else -> a.reminderStatus
+}
+
+/** Stav přehledu, který přežije odchod na jinou obrazovku (seznam termínů, události z kalendáře, scroll). */
+class HomeState(
+    val appointments: State<List<Appointment>>,
+    val calendarEntries: MutableState<List<CalendarEntry>>,
+    val listState: LazyListState,
+)
+
+@Composable
+fun rememberHomeState(): HomeState {
+    val container = (LocalContext.current.applicationContext as HairmonyApp).container
+    val today = remember { LocalDate.now() }
+    val appointments = remember { container.appointments.upcoming(today) }.collectAsState(initial = emptyList())
+    val entries = remember { mutableStateOf<List<CalendarEntry>>(emptyList()) }
+    val listState = rememberLazyListState()
+    return remember(appointments, listState) { HomeState(appointments, entries, listState) }
 }

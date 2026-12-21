@@ -27,7 +27,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -240,11 +239,21 @@ fun ChemistryEditScreen(target: ChemTarget, onBack: () -> Unit) {
                 }
             }
             previous?.let { (day, list) ->
-                if (rows.all { it.isBlank }) item {
-                    OutlinedButton(onClick = {
-                        rows.clear()
-                        rows += list.map(RowState::of)
-                    }) { Text("Vyplnit podle návštěvy ${day.fullDate()}") }
+                item {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Minule ${day.fullDate()}", style = MaterialTheme.typography.labelMedium)
+                                list.forEach { r ->
+                                    Text("${r.type.label}: ${r.describe()}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            TextButton(onClick = {
+                                rows.clear()
+                                rows += list.map(RowState::of)
+                            }) { Text("Převzít") }
+                        }
+                    }
                 }
             }
             itemsIndexed(rows, key = { _, r -> System.identityHashCode(r) }) { i, r ->
@@ -256,67 +265,62 @@ fun ChemistryEditScreen(target: ChemTarget, onBack: () -> Unit) {
 
 @Composable
 private fun ChemRowCard(n: Int, r: RowState, onDelete: () -> Unit) {
-    val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    val small = MaterialTheme.typography.bodyMedium
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$n.", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 8.dp))
+                Text("$n.", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 6.dp))
                 ChemType.entries.forEach { t ->
                     FilterChip(
                         selected = r.type == t,
                         onClick = { r.type = t },
-                        label = { Text(t.label) },
+                        label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
                         modifier = Modifier.padding(end = 4.dp),
                     )
                 }
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Smazat řádek") }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = r.code, onValueChange = { r.code = it },
-                    label = { Text("Barva (kód)*") }, singleLine = true,
-                    isError = r.showErrors && r.codeError,
-                    modifier = Modifier.weight(1.3f),
+            // Pět polí vedle sebe: barva, množství, čas, oxidant %, oxidant g.
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                SmallField(r.code, { r.code = it }, "Barva*", r.showErrors && r.codeError, null, small, Modifier.weight(1.4f))
+                SmallField(r.amount, { r.amount = it }, "g*", r.showErrors && r.amountError, decimal, small, Modifier.weight(1f))
+                SmallField(
+                    r.minutes, { r.minutes = it }, "min", r.showErrors && r.minutesError,
+                    KeyboardOptions(keyboardType = KeyboardType.Number), small, Modifier.weight(1f),
                 )
-                OutlinedTextField(
-                    value = r.amount, onValueChange = { r.amount = it },
-                    label = { Text("Množství g*") }, singleLine = true, keyboardOptions = number,
-                    isError = r.showErrors && r.amountError,
-                    modifier = Modifier.weight(1f),
-                )
+                SmallField(r.oxPct, { r.oxPct = it }, "ox %", r.showErrors && r.oxPctError, decimal, small, Modifier.weight(1f))
+                SmallField(r.oxG, { r.oxG = it }, "ox g", r.showErrors && r.oxGError, decimal, small, Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = r.minutes, onValueChange = { r.minutes = it },
-                    label = { Text("Čas min") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = r.showErrors && r.minutesError,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = r.oxPct, onValueChange = { r.oxPct = it },
-                    label = { Text("Oxidant %") }, singleLine = true, keyboardOptions = number,
-                    isError = r.showErrors && r.oxPctError,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = r.oxG, onValueChange = { r.oxG = it },
-                    label = { Text("Oxidant g") }, singleLine = true, keyboardOptions = number,
-                    isError = r.showErrors && r.oxGError,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            OutlinedTextField(
-                value = r.note, onValueChange = { r.note = it },
-                label = { Text("Poznámka") },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            SmallField(r.note, { r.note = it }, "Poznámka", false, null, small, Modifier.fillMaxWidth())
             if (r.showErrors && r.hasError) {
                 Text("Vyplňte barvu a množství (číslo).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
+}
+
+@Composable
+private fun SmallField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    isError: Boolean,
+    keyboard: KeyboardOptions?,
+    style: androidx.compose.ui.text.TextStyle,
+    modifier: Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+        singleLine = true,
+        isError = isError,
+        textStyle = style,
+        keyboardOptions = keyboard ?: KeyboardOptions.Default,
+        modifier = modifier,
+    )
 }
 
 /** Přehled chemie na objednané termíny v období (výchozí příští týden). */

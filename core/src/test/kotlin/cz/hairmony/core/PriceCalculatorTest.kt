@@ -108,4 +108,44 @@ class PriceCalculatorTest {
         assertEquals("1 280 Kč", formatPrice(1280))
         assertEquals("80 Kč", formatPrice(80))
     }
+
+    @Test
+    fun `barveni a melir za sebou maji zkracenou praci a jedno pusobeni`() {
+        // Příklad 1 (krátké): barvení 20 + 30 působení, melír blond 30 + 40 → (20 + 30) × 0,7 = 35, působení 40.
+        val plan = calc.calculate(listOf(VisitItem("barveni"), VisitItem("melir_blond")), SHORT)
+        assertEquals(listOf(work(35), wait(40)), plan.phases)
+    }
+
+    @Test
+    fun `barevny melir ve sledu bez koeficientu`() {
+        // Příklad 2 (krátké): + melír barevný 5 alobalů × 3 min → 35 + 15 = 50, působení jednou 40.
+        val plan = calc.calculate(
+            listOf(VisitItem("barveni"), VisitItem("melir_barevny", quantity = 5), VisitItem("melir_blond")),
+            SHORT,
+        )
+        assertEquals(listOf(work(50), wait(40)), plan.phases)
+    }
+
+    @Test
+    fun `barveni s barevnym melirem bez koeficientu jen jedno pusobeni`() {
+        val plan = calc.calculate(listOf(VisitItem("barveni"), VisitItem("melir_barevny", quantity = 2)), SHORT)
+        assertEquals(listOf(work(26), wait(40)), plan.phases)
+    }
+
+    @Test
+    fun `poradi ukonu jako v balicku`() {
+        val c = TestData.catalog
+        val excel = listOf("myti", "strih", "foukana", "barveni", "maska", "styling").map { VisitItem(it) }
+        assertEquals(c.packageById("barveni_strih_komplet")!!.serviceIds, ItemsOrder.sort(excel, c).map { it.serviceId })
+        val other = listOf(VisitItem("strih"), VisitItem("myti"), VisitItem("melir_barevny", 3), VisitItem("barveni"))
+        assertEquals(listOf("barveni", "melir_barevny", "myti", "strih"), ItemsOrder.sort(other, c).map { it.serviceId })
+    }
+
+    @Test
+    fun `nove balicky`() {
+        val c = TestData.catalog
+        assertEquals(listOf("strih"), c.packageById("strih_pansky")!!.serviceIds)
+        assertEquals(listOf("barveni", "melir_blond", "myti", "strih", "maska", "foukana", "styling"), c.packageById("barveni_melir_strih_komplet")!!.serviceIds)
+        assertEquals(listOf("melir_blond", "myti", "strih", "maska", "foukana", "styling"), c.packageById("melir_strih_komplet")!!.serviceIds)
+    }
 }

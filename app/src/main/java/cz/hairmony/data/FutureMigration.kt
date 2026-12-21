@@ -4,6 +4,7 @@ import cz.hairmony.core.Catalog
 import cz.hairmony.core.CodeMigration
 import cz.hairmony.core.HairLength
 import cz.hairmony.core.ItemsLabel
+import cz.hairmony.core.ItemsOrder
 import cz.hairmony.core.Phase
 import cz.hairmony.core.PhoneType
 import cz.hairmony.core.Phones
@@ -51,8 +52,10 @@ class FutureMigration(
             }
             // Úkony a náročnost ze souboru kartotéky, jinak odvozené ze zkratky (polodlouhé vlasy).
             val length = v.hairLength?.let { runCatching { HairLength.fromId(it) }.getOrNull() } ?: HairLength.MEDIUM
-            val items = v.plannedItems?.let(::decodeItems)?.takeIf { it.isNotEmpty() }
-                ?: CodeMigration.services(v.code, catalog)?.items
+            val items = (
+                v.plannedItems?.let(::decodeItems)?.takeIf { it.isNotEmpty() }
+                    ?: CodeMigration.services(v.code, catalog)?.items
+                )?.let { ItemsOrder.sort(it, catalog) }
             val plan = items?.let { runCatching { calculator.calculate(it, length) } }
             if (items == null || plan == null || plan.isFailure) {
                 failed += "${v.start.toLocalDate()} ${v.title}" + (plan?.exceptionOrNull()?.message?.let { " ($it)" } ?: "")

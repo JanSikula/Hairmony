@@ -2,6 +2,7 @@ package cz.hairmony.core
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import kotlin.math.ceil
 
 /** Fáze termínu: kadeřnice pracuje, nebo klientka čeká (působení) a kadeřnice je volná. */
 enum class PhaseKind(val code: Char) {
@@ -104,8 +105,26 @@ class PriceCalculator(private val catalog: Catalog) {
                 }
             }
             lines += line
-            raw += PhaseKind.WORK to line.workMinutes
-            raw += PhaseKind.WAIT to line.waitMinutes
+        }
+        // Úkony jdoucí za sebou: barvení + melír se slučují (zkrácená práce, jedno působení).
+        val rule = catalog.rules.colorMelir
+        var i = 0
+        while (i < lines.size) {
+            val run = if (rule == null) 1 else lines.drop(i).takeWhile { it.service.id in rule.withFactor || it.service.id in rule.withoutFactor }.size
+            if (rule == null || run < 2) {
+                raw += PhaseKind.WORK to lines[i].workMinutes
+                raw += PhaseKind.WAIT to lines[i].waitMinutes
+                i++
+                continue
+            }
+            val group = lines.subList(i, i + run)
+            val factored = group.filter { it.service.id in rule.withFactor }
+            val factoredWork = factored.sumOf { it.workMinutes }
+            val work = (if (factored.size >= 2) ceil(factoredWork * rule.factor).toInt() else factoredWork) +
+                group.filter { it.service.id !in rule.withFactor }.sumOf { it.workMinutes }
+            raw += PhaseKind.WORK to work
+            raw += PhaseKind.WAIT to group.maxOf { it.service.waitAfterMin }
+            i += run
         }
         return VisitPlan(lines, mergePhases(raw))
     }

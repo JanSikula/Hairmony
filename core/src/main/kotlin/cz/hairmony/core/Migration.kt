@@ -14,6 +14,18 @@ data class MigratedServices(val packageId: String?, val items: List<VisitItem>)
  * - Opakované písmeno je další člověk: každý další střih je mytí + střih + foukaná, jiné písmeno se zopakuje.
  * - Účes (U) je hodinový, počítá se 60 minut.
  */
+/** Pořadí úkonů: jako v balíčku, když úkony přesně odpovídají, jinak podle `poradi_ukonu` v ceníku. */
+object ItemsOrder {
+    fun sort(items: List<VisitItem>, catalog: Catalog): List<VisitItem> {
+        if (items.all { it.quantity == 1 && it.minutes == null }) {
+            val ids = items.map { it.serviceId }.sorted()
+            catalog.packages.firstOrNull { it.serviceIds.sorted() == ids }?.let { p -> return p.serviceIds.map { VisitItem(it) } }
+        }
+        val order = catalog.rules.serviceOrder
+        return items.sortedBy { order.indexOf(it.serviceId).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+    }
+}
+
 /** Čitelný popis úkonů termínu: název balíčku, pokud úkony přesně odpovídají, jinak výčet. */
 object ItemsLabel {
     fun of(items: List<VisitItem>, catalog: Catalog): String {
@@ -38,6 +50,8 @@ object CodeMigration {
         "BS" to "barveni_strih_komplet",
         "B" to "barveni_komplet",
         "TS" to "trvala_strih_komplet",
+        "BMS" to "barveni_melir_strih_komplet",
+        "MS" to "melir_strih_komplet",
         "F" to "foukana_komplet",
     )
 

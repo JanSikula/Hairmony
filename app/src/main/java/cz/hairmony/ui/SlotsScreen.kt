@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -174,11 +175,26 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
                                 modifier = Modifier.padding(top = 12.dp),
                             )
                         }
+                        // Pevné sloupce podle části dne (dopoledne / odpoledne / večer), den bez té části má sloupec prázdný.
+                        val columns = partNames.filter { it !in vm.hiddenParts }
+                        item(key = "hlavicka") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Spacer(Modifier.width(72.dp))
+                                columns.forEach { name ->
+                                    Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
                         items(rows, key = { it.date.toString() }) { row ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(row.date.dayLabel(), modifier = Modifier.width(72.dp), fontWeight = FontWeight.Medium)
-                                row.cells.forEach { cell ->
-                                    SlotCell(cell, Modifier.weight(1f)) { openCell = row.date to cell }
+                                columns.forEach { name ->
+                                    val cell = row.cells.firstOrNull { it.part.name == name }
+                                    if (cell != null) {
+                                        SlotCell(cell, Modifier.weight(1f)) { openCell = row.date to cell }
+                                    } else {
+                                        Spacer(Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }

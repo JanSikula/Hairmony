@@ -1,5 +1,5 @@
 {
-  "verze": 4,
+  "verze": 5,
   "mena": "CZK",
   "zdroj": "kadernictvi ukony.xlsx (aktualizovaný 20. 12. 2026): nové časy mytí, střihu, foukané a barvení",
   "delky_vlasu": [
@@ -134,7 +134,17 @@
         }
       ]
     },
-    "poznamka_casti_dne": "Termín patří do části dne podle času začátku."
+    "poznamka_casti_dne": "Termín patří do části dne podle času začátku.",
+    "barveni_s_melirem": {
+      "popis": "Když jdou barvení a melír v termínu za sebou, práce úkonů s koeficientem se sečte a vynásobí koeficientem, úkony bez koeficientu se přičtou celé. Působení je pak jen jedno, to nejdelší z těchto úkonů.",
+      "koeficient_prace": 0.7,
+      "ukony_s_koeficientem": ["barveni", "dobarveni_odrostu", "melir_blond", "dobarveni_meliru", "balayage"],
+      "ukony_bez_koeficientu": ["melir_barevny"]
+    },
+    "poradi_ukonu": {
+      "popis": "Pořadí úkonů u termínu, který neodpovídá žádnému balíčku (např. převzatý ze starého kalendáře).",
+      "ukony": ["barveni", "dobarveni_odrostu", "melir_barevny", "melir_blond", "dobarveni_meliru", "balayage", "trvala", "myti", "strih", "zastrih", "regenerace", "maska", "foukana", "vodova", "difuzer", "prsty", "styling", "spolecensky_uces", "zkouska_ucesu"]
+    }
   },
   "ukony": [
     {
@@ -484,6 +494,38 @@
         "myti",
         "maska",
         "strih",
+        "foukana",
+        "styling"
+      ]
+    },
+    {
+      "id": "strih_pansky",
+      "nazev": "Střih pánský",
+      "ukony": [
+        "strih"
+      ]
+    },
+    {
+      "id": "barveni_melir_strih_komplet",
+      "nazev": "Barvení s melírem a střihem",
+      "ukony": [
+        "barveni",
+        "melir_blond",
+        "myti",
+        "strih",
+        "maska",
+        "foukana",
+        "styling"
+      ]
+    },
+    {
+      "id": "melir_strih_komplet",
+      "nazev": "Melír se střihem",
+      "ukony": [
+        "melir_blond",
+        "myti",
+        "strih",
+        "maska",
         "foukana",
         "styling"
       ]

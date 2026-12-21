@@ -33,6 +33,7 @@ fun HairmonyRoot() {
     val booking: BookingViewModel = viewModel()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var clientId by rememberSaveable { mutableLongStateOf(0L) }
+    val home = rememberHomeState()
     var chemTarget by rememberSaveable(stateSaver = ChemTarget.Saver) { mutableStateOf<ChemTarget?>(null) }
     // Kam se vrátit ze zápisu chemie.
     var chemReturn by rememberSaveable { mutableStateOf(Screen.HOME) }
@@ -66,6 +67,7 @@ fun HairmonyRoot() {
             },
             onChemistry = ::openChemistry,
             onChemPlan = { screen = Screen.CHEM_PLAN },
+            home = home,
         )
         Screen.NEW -> NewBookingScreen(
             vm = booking,
