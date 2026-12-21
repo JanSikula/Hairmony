@@ -39,6 +39,8 @@ data class ChemRow(
     val minutes: Int? = null,
     val oxidantPct: Double? = null,
     val oxidantG: Double? = null,
+    /** Volná poznámka k řádku („na 2x“, „my color“). */
+    val note: String = "",
 )
 
 /** Chemie použitá u jedné návštěvy klientky. [clientKey] je telefon, jinak jméno. */

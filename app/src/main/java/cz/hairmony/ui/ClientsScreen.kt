@@ -239,7 +239,7 @@ fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTar
                     }
                 }
                 items(future, key = { "f${it.id}" }) { v ->
-                    VisitCard(v.start, v.durationMin, v.servicesLabel, null, v.title, d.chemistryAt(v.start)) { onChemistry(d.target(v)) }
+                    VisitCard(v.start, v.durationMin, v.servicesLabel, null, v.title.ifBlank { null }, d.chemistryAt(v.start)) { onChemistry(d.target(v)) }
                 }
             }
             val pastAppointments = d.appointments.filter { it.start.toLocalDate() < today }
@@ -251,7 +251,7 @@ fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTar
                     }
                 }
                 items(past, key = { "v${it.id}" }) { v ->
-                    VisitCard(v.start, v.durationMin, v.servicesLabel, v.recipe, v.title, d.chemistryAt(v.start)) { onChemistry(d.target(v)) }
+                    VisitCard(v.start, v.durationMin, v.servicesLabel, v.recipe, v.title.ifBlank { null }, d.chemistryAt(v.start)) { onChemistry(d.target(v)) }
                 }
             }
             if (otherNotes.isNotEmpty()) {
@@ -294,7 +294,12 @@ private fun VisitCard(
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(
-                "${start.toLocalDate().dayOfWeek.shortCz} ${start.toLocalDate().fullDate()} ${start.time()} · ${formatMinutes(durationMin)}",
+                // Návštěva jen z poznámky kontaktu nemá čas ani délku.
+                if (durationMin == 0 && start.toLocalTime() == java.time.LocalTime.MIDNIGHT) {
+                    "${start.toLocalDate().dayOfWeek.shortCz} ${start.toLocalDate().fullDate()}"
+                } else {
+                    "${start.toLocalDate().dayOfWeek.shortCz} ${start.toLocalDate().fullDate()} ${start.time()} · ${formatMinutes(durationMin)}"
+                },
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(label, fontWeight = FontWeight.SemiBold)

@@ -32,13 +32,15 @@ data class ChemistryRow(
     val type: String,
     val oxidantPct: Double?,
     val oxidantG: Double?,
+    val note: String = "",
 ) {
-    fun toCore() = ChemRow(code, amountG, ChemType.fromId(type) ?: ChemType.BARVA, minutes, oxidantPct, oxidantG)
+    fun toCore() = ChemRow(code, amountG, ChemType.fromId(type) ?: ChemType.BARVA, minutes, oxidantPct, oxidantG, note)
 
     companion object {
         fun of(clientKey: String, startKey: Long, position: Int, r: ChemRow) = ChemistryRow(
             clientKey = clientKey, startKey = startKey, position = position, code = r.code.trim(),
             amountG = r.amountG, minutes = r.minutes, type = r.type.id, oxidantPct = r.oxidantPct, oxidantG = r.oxidantG,
+            note = r.note.trim(),
         )
     }
 }
@@ -92,5 +94,12 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
                 "`oxidantPct` REAL, `oxidantG` REAL)",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_chemistry_clientKey_startKey` ON `chemistry` (`clientKey`, `startKey`)")
+    }
+}
+
+/** Verze 3 → 4: poznámka u řádku chemie. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `chemistry` ADD COLUMN `note` TEXT NOT NULL DEFAULT ''")
     }
 }

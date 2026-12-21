@@ -139,10 +139,13 @@ Ve souboru kartotéky je chemie u návštěvy:
 
 ```json
 "chemie": [{ "barva": "6/00", "mnozstvi": 20, "cas_min": 35, "chemie": "barva",
-             "oxidant_pct": 6, "oxidant_g": 30 }]
+             "oxidant_pct": 6, "oxidant_g": 30, "poznamka": "na 2x" }]
 ```
 
-Import nahradí chemii jen u návštěv, které ji v souboru mají.
+Import nahradí chemii jen u návštěv, které ji v souboru mají. Řádek chemie má i volnou poznámku
+(DB verze 4, `MIGRATION_3_4`). Množství může být 0 (např. trvalá, kde se gramy nepíšou).
+Návštěva „jen z poznámky“ (chemie z poznámky kontaktu, v kalendáři nic) má v souboru délku 0 a čas 0:00;
+karta klientky u ní čas neukazuje.
 Naplno (odhad, podle receptury) se páruje jen od `HistoryBuilder.FULL_MATCHING_FROM` (1. 1. 2025).
 Starší návštěvy dostanou kontakt jen při jednoznačné shodě (telefon, jméno + příjmení, jediný kontakt
 s příjmením, rodina), jinak zůstanou pod jménem z kalendáře. Přehled pro novější je v `ImportReport.recentNames`.

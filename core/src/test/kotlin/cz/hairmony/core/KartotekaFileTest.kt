@@ -29,7 +29,7 @@ class KartotekaFileTest {
              "ukony": ["barveni"], "popis": "Barvení", "zaznam_v_kalendari": "B Nováková A", "receptura": null,
              "chemie": [
                {"barva": "6/00", "mnozstvi": 20, "chemie": "barva", "oxidant_pct": 6, "oxidant_g": 30},
-               {"barva": "6/71", "mnozstvi": "20", "cas_min": 35, "chemie": "barva", "oxidant_pct": "6", "oxidant_g": null}
+               {"barva": "6/71", "mnozstvi": "20", "cas_min": 35, "chemie": "barva", "oxidant_pct": "6", "oxidant_g": null, "poznamka": "na 2x"}
              ]}
           ]
         }
@@ -81,6 +81,8 @@ class KartotekaFileTest {
         assertEquals(35, v.rows[1].minutes)
         assertEquals(6.0, v.rows[1].oxidantPct)
         assertNull(v.rows[1].oxidantG)
+        assertEquals("na 2x", v.rows[1].note)
+        assertEquals("", v.rows[0].note)
     }
 
     @Test

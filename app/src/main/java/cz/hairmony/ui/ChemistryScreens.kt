@@ -108,6 +108,7 @@ private class RowState(
     type: ChemType,
     oxPct: String = "",
     oxG: String = "",
+    note: String = "",
 ) {
     var code by mutableStateOf(code)
     var amount by mutableStateOf(amount)
@@ -115,11 +116,12 @@ private class RowState(
     var type by mutableStateOf(type)
     var oxPct by mutableStateOf(oxPct)
     var oxG by mutableStateOf(oxG)
+    var note by mutableStateOf(note)
     var showErrors by mutableStateOf(false)
 
-    val isBlank get() = listOf(code, amount, minutes, oxPct, oxG).all { it.isBlank() }
+    val isBlank get() = listOf(code, amount, minutes, oxPct, oxG, note).all { it.isBlank() }
     val codeError get() = code.isBlank()
-    val amountError get() = parseNum(amount)?.let { it <= 0 } ?: true
+    val amountError get() = parseNum(amount)?.let { it < 0 } ?: true
     val minutesError get() = minutes.isNotBlank() && parseNum(minutes) == null
     val oxPctError get() = oxPct.isNotBlank() && parseNum(oxPct) == null
     val oxGError get() = oxG.isNotBlank() && parseNum(oxG) == null
@@ -132,12 +134,13 @@ private class RowState(
         minutes = parseNum(minutes)?.toInt(),
         oxidantPct = parseNum(oxPct),
         oxidantG = parseNum(oxG),
+        note = note.trim(),
     )
 
     companion object {
         fun of(r: ChemRow) = RowState(
             r.code, fmt(r.amountG), r.minutes?.toString().orEmpty(), r.type,
-            r.oxidantPct?.let(::fmt).orEmpty(), r.oxidantG?.let(::fmt).orEmpty(),
+            r.oxidantPct?.let(::fmt).orEmpty(), r.oxidantG?.let(::fmt).orEmpty(), r.note,
         )
     }
 }
@@ -150,13 +153,14 @@ fun fmt(d: Double): String = if (d == Math.floor(d)) d.toLong().toString() else 
 /** „6/00 20 g · ox. 6 % 30 g · 35 min“ */
 fun ChemRow.describe(): String = buildString {
     append(code)
-    append(" ${fmt(amountG)} g")
+    if (amountG > 0) append(" ${fmt(amountG)} g")
     if (oxidantPct != null || oxidantG != null) {
         append(" · ox.")
         oxidantPct?.let { append(" ${fmt(it)} %") }
         oxidantG?.let { append(" ${fmt(it)} g") }
     }
     minutes?.let { append(" · $it min") }
+    if (note.isNotBlank()) append(" · $note")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -303,6 +307,11 @@ private fun ChemRowCard(n: Int, r: RowState, onDelete: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
             }
+            OutlinedTextField(
+                value = r.note, onValueChange = { r.note = it },
+                label = { Text("Poznámka") },
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (r.showErrors && r.hasError) {
                 Text("Vyplňte barvu a množství (číslo).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }

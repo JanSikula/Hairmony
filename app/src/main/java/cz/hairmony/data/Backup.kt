@@ -58,6 +58,7 @@ class Backup(private val dao: AppointmentDao, private val chemistry: ChemistryDa
                         put("chemie", r.type)
                         r.oxidantPct?.let { put("oxidantPct", it) }
                         r.oxidantG?.let { put("oxidantG", it) }
+                        if (r.note.isNotEmpty()) put("poznamka", r.note)
                     })
                 }
             })
@@ -105,6 +106,7 @@ class Backup(private val dao: AppointmentDao, private val chemistry: ChemistryDa
                 type = o["chemie"]!!.jsonPrimitive.content,
                 oxidantPct = o["oxidantPct"]?.jsonPrimitive?.doubleOrNull,
                 oxidantG = o["oxidantG"]?.jsonPrimitive?.doubleOrNull,
+                note = o["poznamka"]?.jsonPrimitive?.contentOrNull ?: "",
             )
         }
         dao.deleteAll()

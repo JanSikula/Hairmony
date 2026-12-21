@@ -102,6 +102,7 @@ object KartotekaFile {
             minutes = o.num("cas_min")?.toInt(),
             oxidantPct = o.num("oxidant_pct"),
             oxidantG = o.num("oxidant_g"),
+            note = o.str("poznamka")?.trim().orEmpty(),
         )
     }
 

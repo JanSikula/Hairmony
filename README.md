@@ -36,7 +36,7 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   s už zkontrolovaným párováním klientek a návštěv.
 - **Chemie u návštěv:** klepnutím na návštěvu v kartě klientky, nebo na termín v přehledu → *Chemie*.
   Každý řádek je jedna chemie: barva (kód, povinné), množství v g (povinné), čas v minutách, druh
-  (barva / melír / trvalá) a oxidant (síla v % a gramy). Tlačítkem *Řádek* se přidá další.
+  (barva / melír / trvalá), oxidant (síla v % a gramy) a poznámka. Tlačítkem *Řádek* se přidá další.
   Jde převzít chemii z minulé návštěvy. Chemie se dá načíst i ze souboru kartotéky (`.json`).
 - **Chemie na období:** tlačítko *Chemie* na hlavní obrazovce. Pro objednané termíny (výchozí příští
   týden, šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
