@@ -11,8 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cz.hairmony.data.Appointment
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,6 +39,16 @@ fun HairmonyRoot() {
     var chemTarget by rememberSaveable(stateSaver = ChemTarget.Saver) { mutableStateOf<ChemTarget?>(null) }
     // Kam se vrátit ze zápisu chemie.
     var chemReturn by rememberSaveable { mutableStateOf(Screen.HOME) }
+    // Kam se vrátit z nového termínu nebo úpravy (přehled, nebo karta klientky).
+    var bookingReturn by rememberSaveable { mutableStateOf(Screen.HOME) }
+    fun openEdit(a: Appointment) {
+        booking.startEdit(a)
+        bookingReturn = screen
+        screen = Screen.NEW
+    }
+    // Hledání a listování hovory v seznamu klientek přežije otevření karty, návratem na přehled se zahodí.
+    val saved = rememberSaveableStateHolder()
+    LaunchedEffect(screen) { if (screen == Screen.HOME) saved.removeState(Screen.CLIENTS) }
     fun openChemistry(t: ChemTarget) {
         chemTarget = t
         chemReturn = screen
@@ -45,6 +57,7 @@ fun HairmonyRoot() {
 
     BackHandler(enabled = screen != Screen.HOME) {
         screen = when (screen) {
+            Screen.NEW -> bookingReturn
             Screen.SLOTS -> Screen.NEW
             Screen.PICK_CLIENT -> Screen.SLOTS
             Screen.CLIENT -> Screen.CLIENTS
@@ -57,14 +70,12 @@ fun HairmonyRoot() {
         Screen.HOME -> HomeScreen(
             onNew = {
                 booking.reset()
+                bookingReturn = Screen.HOME
                 screen = Screen.NEW
             },
             onSettings = { screen = Screen.SETTINGS },
             onClients = { screen = Screen.CLIENTS },
-            onEdit = { a ->
-                booking.startEdit(a)
-                screen = Screen.NEW
-            },
+            onEdit = ::openEdit,
             onChemistry = ::openChemistry,
             onChemPlan = { screen = Screen.CHEM_PLAN },
             onWorkHours = { screen = Screen.WORK_HOURS },
@@ -72,7 +83,7 @@ fun HairmonyRoot() {
         )
         Screen.NEW -> NewBookingScreen(
             vm = booking,
-            onBack = { screen = Screen.HOME },
+            onBack = { screen = bookingReturn },
             onFindSlot = {
                 booking.loadGrid()
                 screen = Screen.SLOTS
@@ -81,24 +92,31 @@ fun HairmonyRoot() {
         Screen.SLOTS -> SlotsScreen(
             vm = booking,
             onBack = { screen = Screen.NEW },
-            onBooked = { screen = Screen.HOME },
+            onBooked = { screen = bookingReturn },
             onPickClient = { screen = Screen.PICK_CLIENT },
         )
         Screen.PICK_CLIENT -> ClientPickScreen(
             vm = booking,
             onBack = { screen = Screen.SLOTS },
-            onBooked = { screen = Screen.HOME },
+            onBooked = { screen = bookingReturn },
         )
         Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })
-        Screen.CLIENTS -> ClientsScreen(
-            onBack = { screen = Screen.HOME },
-            onOpen = {
-                clientId = it
-                screen = Screen.CLIENT
-            },
-            onSettings = { screen = Screen.SETTINGS },
+        Screen.CLIENTS -> saved.SaveableStateProvider(Screen.CLIENTS) {
+            ClientsScreen(
+                onBack = { screen = Screen.HOME },
+                onOpen = {
+                    clientId = it
+                    screen = Screen.CLIENT
+                },
+                onSettings = { screen = Screen.SETTINGS },
+            )
+        }
+        Screen.CLIENT -> ClientDetailScreen(
+            clientId,
+            onBack = { screen = Screen.CLIENTS },
+            onChemistry = ::openChemistry,
+            onEdit = ::openEdit,
         )
-        Screen.CLIENT -> ClientDetailScreen(clientId, onBack = { screen = Screen.CLIENTS }, onChemistry = ::openChemistry)
         Screen.CHEM_EDIT -> {
             val t = chemTarget
             if (t != null) ChemistryEditScreen(t, onBack = { screen = chemReturn }) else LaunchedEffect(Unit) { screen = Screen.HOME }

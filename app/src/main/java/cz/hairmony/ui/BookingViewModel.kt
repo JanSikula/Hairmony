@@ -55,7 +55,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     val catalog = container.catalog
 
     /** Pracovní doba i s výjimkami pro konkrétní dny. */
-    val schedule: DaySchedule get() = DaySchedule(catalog.schedule, container.workHours.exceptions.value)
+    val schedule: DaySchedule get() = DaySchedule(catalog.schedule, container.workHours.exceptions.value, container.holidays.days.value)
     private val calculator = PriceCalculator(catalog)
 
     var clientName by mutableStateOf("")
@@ -307,6 +307,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         val p = plan.getOrNull() ?: run { grid = GridUi.Error("Nejdřív vyberte úkony"); return }
         val from = fromDate
         val exceptions = container.workHours.exceptions.value
+        val holidays = container.holidays.days.value
         grid = GridUi.Loading
         viewModelScope.launch {
             grid = try {
@@ -315,7 +316,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val rows = withContext(Dispatchers.Default) {
                     val last = from.withDayOfMonth(1).plusMonths(GRID_MONTHS.toLong())
-                    SlotFinder(catalog, exceptions).grid(from, GRID_MONTHS * 31, p.phases, bookings, blocked, notBefore = LocalDateTime.now())
+                    SlotFinder(catalog, exceptions, holidays).grid(from, GRID_MONTHS * 31, p.phases, bookings, blocked, notBefore = LocalDateTime.now())
                         .filter { it.date < last }
                 }
                 GridUi.Ready(rows)

@@ -3,6 +3,7 @@ package cz.hairmony
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
+import cz.hairmony.calls.CallLogReader
 import cz.hairmony.calls.CallMonitor
 import cz.hairmony.core.Catalog
 import cz.hairmony.core.CatalogParser
@@ -15,6 +16,7 @@ import cz.hairmony.data.CallerLookup
 import cz.hairmony.data.ContactsWriter
 import cz.hairmony.data.FutureMigration
 import cz.hairmony.data.HistoryImporter
+import cz.hairmony.data.HolidayStore
 import cz.hairmony.data.MIGRATION_1_2
 import cz.hairmony.data.MIGRATION_2_3
 import cz.hairmony.data.MIGRATION_3_4
@@ -47,6 +49,7 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context)
     val workHours = WorkHoursStore(context)
     val calendar = CalendarRepository(context)
+    val holidays = HolidayStore(calendar)
     val sms = SmsSender(context)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings)
     val reminders = ReminderService(db.appointments(), settings, sms, catalog)
@@ -54,6 +57,7 @@ class AppContainer(context: Context) {
     val history = HistoryImporter(db.clients(), db.chemistry())
     val contacts = ContactsWriter(context)
     val calls = CallMonitor(context)
+    val callLog = CallLogReader(context, calls)
     val callers = CallerLookup(db.clients(), db.appointments(), catalog)
     val migration = FutureMigration(db.clients(), db.appointments(), appointments, catalog)
 }

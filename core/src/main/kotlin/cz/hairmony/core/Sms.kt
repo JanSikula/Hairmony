@@ -46,11 +46,22 @@ object Phones {
 /** Vyplní šablonu SMS. Zástupné značky: {jmeno}, {datum}, {den}, {cas}, {telefon}, {sluzby}. */
 object SmsTemplates {
     const val DEFAULT_REMINDER =
-        "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví {den} {datum} v {cas}. " +
-            "Pokud nemůžete přijít, zavolejte prosím na {telefon}. Děkujeme."
+        "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví Sedmikráska {den} {datum} v {cas}. " +
+            "Pokud nemůžete přijít, zavolejte na {telefon}. Děkujeme."
 
     const val DEFAULT_CONFIRMATION =
-        "Dobrý den, potvrzujeme Váš termín v kadeřnictví {den} {datum} v {cas}. Těšíme se na Vás. {telefon}"
+        "Dobrý den, potvrzujeme Váš termín v kadeřnictví Sedmikráska {den} {datum} v {cas}. Těšíme se na Vás. {telefon}"
+
+    /** Výchozí texty starších verzí, ještě bez názvu kadeřnictví. */
+    private val PREVIOUS_DEFAULTS = setOf(
+        "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví {den} {datum} v {cas}. " +
+            "Pokud nemůžete přijít, zavolejte prosím na {telefon}. Děkujeme.",
+        "Dobrý den, potvrzujeme Váš termín v kadeřnictví {den} {datum} v {cas}. Těšíme se na Vás. {telefon}",
+    )
+
+    /** Uložený text, nebo [default], když žádný není nebo je to nezměněný výchozí text starší verze. */
+    fun savedOr(saved: String?, default: String): String =
+        if (saved == null || saved.trim() in PREVIOUS_DEFAULTS) default else saved
 
     private val dayNames = mapOf(
         DayOfWeek.MONDAY to "v pondělí",

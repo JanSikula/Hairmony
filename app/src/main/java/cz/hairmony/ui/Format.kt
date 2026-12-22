@@ -39,6 +39,17 @@ fun LocalDate.shortDate(): String = "$dayOfMonth. $monthValue."
 /** „Po 7. 12.“ */
 fun LocalDate.dayLabel(): String = "${dayOfWeek.shortCz} ${shortDate()}"
 
+/** Týden od pondělí: „21. – 27. 12. 2026“, přes přelom měsíce nebo roku s oběma. */
+fun weekLabel(monday: LocalDate): String {
+    val sunday = monday.plusDays(6)
+    val from = when {
+        monday.year != sunday.year -> "${monday.shortDate()} ${monday.year}"
+        monday.month != sunday.month -> monday.shortDate()
+        else -> "${monday.dayOfMonth}."
+    }
+    return "$from – ${sunday.shortDate()} ${sunday.year}"
+}
+
 /** „Dnes“, „Zítra“ nebo „Pondělí 7. 12.“ */
 fun LocalDate.headerLabel(today: LocalDate = LocalDate.now()): String = when (this) {
     today -> "Dnes, ${shortDate()}"

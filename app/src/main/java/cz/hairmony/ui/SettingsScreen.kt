@@ -68,6 +68,16 @@ fun SettingsScreen(onBack: () -> Unit) {
         runCatching { container.calendar.writableCalendars() }.getOrDefault(emptyList())
     }
 
+    val readable = remember(calendarPerm.granted) {
+        runCatching { container.calendar.readableCalendars() }.getOrDefault(emptyList())
+    }
+
+    var extraId by remember { mutableLongStateOf(settings.extraCalendarId) }
+    fun chooseExtra(id: Long) {
+        extraId = id
+        settings.extraCalendarId = id
+        settings.extraCalendarShown = true
+    }
     var calendarId by remember { mutableLongStateOf(settings.calendarId) }
     var salonPhone by remember { mutableStateOf(settings.salonPhone) }
     var reminders by remember { mutableStateOf(settings.remindersEnabled) }
@@ -127,20 +137,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Text("V telefonu není žádný kalendář, do kterého jde zapisovat.")
             }
             calendars.forEach { cal ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = calendarId == cal.id, onClick = {
-                            calendarId = cal.id
-                            settings.calendarId = cal.id
-                        }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = calendarId == cal.id, onClick = null)
-                    Column(Modifier.padding(start = 8.dp)) {
-                        Text(cal.name)
-                        Text(cal.account, style = MaterialTheme.typography.bodySmall)
-                    }
+                RadioRow(cal.name, cal.account, selected = calendarId == cal.id) {
+                    calendarId = cal.id
+                    settings.calendarId = cal.id
+                    // Pracovní kalendář nemůže být zároveň kalendářem navíc.
+                    if (extraId == cal.id) chooseExtra(-1)
                 }
             }
             Text(
@@ -148,6 +149,22 @@ fun SettingsScreen(onBack: () -> Unit) {
                     "aplikace bere jako obsazený čas, celodenní událost zablokuje celý den.",
                 style = MaterialTheme.typography.bodySmall,
             )
+
+            if (calendarPerm.granted) {
+                HorizontalDivider()
+
+                // --- Kalendář navíc ---
+                Text("Kalendář navíc (jen zobrazení)", style = MaterialTheme.typography.titleMedium)
+                RadioRow("Žádný", null, selected = extraId < 0) { chooseExtra(-1) }
+                readable.filter { it.id != calendarId }.forEach { cal ->
+                    RadioRow(cal.name, cal.account, selected = extraId == cal.id) { chooseExtra(cal.id) }
+                }
+                Text(
+                    "Události z něj se ukážou na hlavní obrazovce vedle termínů, ikonou kalendáře nahoře je skryjete a zase " +
+                        "zobrazíte. Aplikace do něj nikdy nezapisuje a při hledání volného termínu ho nebere jako obsazený čas.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
 
             HorizontalDivider()
 
@@ -242,7 +259,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text(
                 "Když během hovoru (nebo do 10 minut po něm) otevřete nový termín, nahoře se ukáže klientka " +
                     "podle telefonního čísla a půjdou převzít úkony z minulé návštěvy. " +
-                    "Číslo posledního hovoru zůstává jen v telefonu.",
+                    "V seznamu klientek jde listovat posledními hovory. Čísla zůstávají jen v telefonu.",
                 style = MaterialTheme.typography.bodySmall,
             )
             if (callPerm.granted) {
@@ -342,7 +359,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
             Text(
-                "Jinou dobu pro konkrétní den nastavíte na hlavní obrazovce ikonou kalendáře. " +
+                "Jinou dobu pro konkrétní den nastavíte na hlavní obrazovce ikonou hodin. O státních svátcích se nepracuje. " +
                     "Běžný týden a ceník zatím mění Honza úpravou souboru sluzby.json v repozitáři.",
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -511,6 +528,20 @@ private fun historyReportText(r: cz.hairmony.core.ImportReport): String = buildS
         append(r.skippedCodes.entries.take(15).joinToString(", ") { "${it.key} ${it.value}×" })
     }
 }.trim()
+
+@Composable
+private fun RadioRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectable(selected = selected, onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(title)
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
 
 @Composable
 private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {

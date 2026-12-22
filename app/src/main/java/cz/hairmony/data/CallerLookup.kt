@@ -16,6 +16,10 @@ data class CallerClient(
     val takeover: Takeover?,
     /** Nejbližší už objednaný termín. */
     val nextStart: LocalDateTime?,
+    /** Karta v kartotéce; null = klientka má jen termíny v aplikaci. */
+    val clientId: Long? = null,
+    /** Poslední minulá návštěva, i když z ní nejdou převzít úkony. */
+    val lastVisit: LocalDateTime? = null,
 )
 
 /** Číslo z hovoru a klientky, které ho mají (obvykle jedna, u rodiny i víc, u neznámého čísla žádná). */
@@ -34,7 +38,7 @@ class CallerLookup(
             inFile.map { c ->
                 // Víc klientek se stejným číslem: termíny se rozdělí podle jména.
                 val own = if (inFile.size == 1) booked else booked.filter { sameName(it.clientName, c.name) }
-                client(c.name, number, own.map { fromApp(it) } + clients.visits(c.id).map { fromHistory(it) }, now)
+                client(c.name, number, own.map { fromApp(it) } + clients.visits(c.id).map { fromHistory(it) }, now).copy(clientId = c.id)
             }
         } else {
             booked.groupBy { HistoryBuilder.norm(it.clientName) }.values
@@ -51,6 +55,7 @@ class CallerLookup(
             // Jméno u návštěvy jen tehdy, když se liší (např. dcera objednaná na číslo matky).
             takeover = t?.copy(clientName = t.clientName.takeUnless { sameName(it, name) }.orEmpty()),
             nextStart = visits.map { it.start }.filter { it >= now }.minOrNull(),
+            lastVisit = visits.map { it.start }.filter { it < now }.maxOrNull(),
         )
     }
 

@@ -98,3 +98,48 @@ object TakeoverBuilder {
         return ItemsOrder.sort(raw.filter { catalog.findService(it.serviceId) != null }, catalog)
     }
 }
+
+enum class CallDirection { INCOMING, OUTGOING, MISSED }
+
+/** Jeden hovor. [number] je sjednocené číslo. */
+data class RecentCall(
+    val number: String,
+    val at: LocalDateTime,
+    val direction: CallDirection?,
+    /** Jméno z kontaktů telefonu, když ho telefon u hovoru má. */
+    val contactName: String = "",
+    val ongoing: Boolean = false,
+)
+
+object RecentCalls {
+    /** Kolik různých čísel jde prolistovat. */
+    const val MAX = 50
+
+    /**
+     * Hovory k listování, nejnovější první, každé číslo jen jednou (jeho poslední hovor).
+     * [session] je hovor hlášený Androidem: probíhající, nebo právě skončený, který v seznamu hovorů ještě není.
+     * Skrytá a neplatná čísla se vynechají.
+     */
+    fun list(session: CallSession?, sessionAt: LocalDateTime, log: Sequence<RecentCall>, max: Int = MAX): List<RecentCall> {
+        val out = LinkedHashMap<String, RecentCall>()
+        val fromLog = log
+            .map { it.copy(number = Phones.classify(it.number).normalized) }
+            .filter { c -> c.number.count { it.isDigit() } >= MIN_DIGITS }
+            .distinctBy { it.number }
+            .take(max)
+            .toList()
+        session?.numbers?.forEach { n ->
+            val logged = fromLog.firstOrNull { it.number == n }
+            if (session.ongoing) {
+                out[n] = RecentCall(n, sessionAt, null, logged?.contactName.orEmpty(), ongoing = true)
+            } else if (logged == null) {
+                out[n] = RecentCall(n, sessionAt, null)
+            }
+        }
+        fromLog.forEach { out.putIfAbsent(it.number, it) }
+        return out.values.take(max)
+    }
+
+    /** Kratší čísla jsou operátor nebo tísňová linka. */
+    private const val MIN_DIGITS = 9
+}

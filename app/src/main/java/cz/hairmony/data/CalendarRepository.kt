@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
+import cz.hairmony.core.DayPiece
+import cz.hairmony.core.DayPieces
+import cz.hairmony.core.GoogleHolidays
 import cz.hairmony.core.Interval
 import java.time.Instant
 import java.time.LocalDate
@@ -25,6 +28,9 @@ data class CalendarEntry(
     val description: String,
 )
 
+/** Událost z kalendáře navíc (jen k zobrazení), rozdělená po dnech. */
+data class ExtraEntry(val title: String, val description: String, val piece: DayPiece)
+
 /**
  * Práce s kalendářem v telefonu. Google Kalendář se s ním synchronizuje sám,
  * takže aplikace nepotřebuje žádné přihlášení ke Googlu.
@@ -38,7 +44,12 @@ class CalendarRepository(private val context: Context) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
     /** Kalendáře, do kterých jde zapisovat. */
-    fun writableCalendars(): List<CalendarInfo> {
+    fun writableCalendars(): List<CalendarInfo> = calendars(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR)
+
+    /** Všechny kalendáře, ze kterých jde číst, i sdílené jen pro čtení. */
+    fun readableCalendars(): List<CalendarInfo> = calendars(CalendarContract.Calendars.CAL_ACCESS_READ)
+
+    private fun calendars(minAccess: Int): List<CalendarInfo> {
         if (!hasPermission()) return emptyList()
         val out = mutableListOf<CalendarInfo>()
         val projection = arrayOf(
@@ -47,7 +58,7 @@ class CalendarRepository(private val context: Context) {
             CalendarContract.Calendars.ACCOUNT_NAME,
         )
         val selection = "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ?"
-        val args = arrayOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR.toString())
+        val args = arrayOf(minAccess.toString())
         context.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, projection, selection, args, null)?.use { c ->
             while (c.moveToNext()) {
                 out += CalendarInfo(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "")
@@ -182,6 +193,51 @@ class CalendarRepository(private val context: Context) {
             }
         }
         return out.sortedBy { it.start }
+    }
+
+    /** Události z kalendáře navíc mezi [from] a [to] včetně celodenních, po dnech. Jen čte. */
+    fun extraEntries(calendarId: Long, from: LocalDate, to: LocalDate): List<ExtraEntry> {
+        if (!hasPermission() || calendarId < 0) return emptyList()
+        val uriBuilder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        // Celodenní události jsou v UTC, proto se čte o den víc na obě strany a přebytek se odřízne.
+        ContentUris.appendId(uriBuilder, from.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+        ContentUris.appendId(uriBuilder, to.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+        val projection = arrayOf(
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.STATUS,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.DESCRIPTION,
+        )
+        val selection = "${CalendarContract.Instances.CALENDAR_ID} = ?"
+        val out = mutableListOf<ExtraEntry>()
+        context.contentResolver.query(uriBuilder.build(), projection, selection, arrayOf(calendarId.toString()), null)?.use { c ->
+            while (c.moveToNext()) {
+                if (!c.isNull(3) && c.getInt(3) == CalendarContract.Instances.STATUS_CANCELED) continue
+                val z = if (c.getInt(2) == 1) ZoneOffset.UTC else zone
+                val start = LocalDateTime.ofInstant(Instant.ofEpochMilli(c.getLong(0)), z)
+                val end = LocalDateTime.ofInstant(Instant.ofEpochMilli(c.getLong(1)), z)
+                val title = c.getString(4).orEmpty().ifBlank { "(bez názvu)" }
+                DayPieces.split(start, end).filter { it.date >= from && it.date < to }
+                    .forEach { out += ExtraEntry(title, c.getString(5).orEmpty(), it) }
+            }
+        }
+        return out.sortedBy { it.piece.start }
+    }
+
+    /** Státní svátky z českého Google kalendáře svátků, pokud ho telefon synchronizuje. */
+    fun googleHolidays(from: LocalDate, to: LocalDate): Map<LocalDate, String> {
+        if (!hasPermission()) return emptyMap()
+        val ids = mutableListOf<Long>()
+        context.contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.OWNER_ACCOUNT),
+            null, null, null,
+        )?.use { c -> while (c.moveToNext()) if (GoogleHolidays.isCzechCalendar(c.getString(1))) ids += c.getLong(0) }
+        return ids.flatMap { extraEntries(it, from, to) }
+            .filter { it.piece.allDay && GoogleHolidays.isDayOff(it.description) }
+            .associate { it.piece.date to it.title }
     }
 
     companion object {

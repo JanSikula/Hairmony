@@ -24,6 +24,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import cz.hairmony.core.Interval
+import cz.hairmony.core.Lanes
 import cz.hairmony.core.ShortLabel
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +33,7 @@ import cz.hairmony.core.Phase
 import cz.hairmony.core.PhaseKind
 import cz.hairmony.data.Appointment
 import cz.hairmony.data.CalendarEntry
+import cz.hairmony.data.ExtraEntry
 import java.time.Duration
 import java.time.LocalDateTime
 
@@ -43,6 +46,7 @@ private data class TimelineItem(
     val title: String,
     val subtitle: String,
     val fromCalendar: Boolean,
+    val extra: Boolean = false,
     val onClick: () -> Unit,
 ) {
     val end: LocalDateTime get() = start.plusMinutes(phases.sumOf { it.minutes }.toLong())
@@ -63,13 +67,16 @@ private data class TimelineItem(
 /**
  * Den jako časová osa: práce plným blokem, působení světlým blokem (mezera), klientka zapsaná
  * do působení jiné klientky je odsazená vpravo a označená „v působení“.
+ * Události z kalendáře navíc mají vlastní sloupec úplně vpravo, aby termíny nepřekryly.
  */
 @Composable
 fun DayTimeline(
     appointments: List<Appointment>,
     entries: List<CalendarEntry>,
+    extras: List<ExtraEntry>,
     onAppointment: (Appointment) -> Unit,
     onEntry: (CalendarEntry) -> Unit,
+    onExtra: (ExtraEntry) -> Unit,
 ) {
     val items = (
         appointments.map { a ->
@@ -85,7 +92,11 @@ fun DayTimeline(
             TimelineItem(e.start, listOf(Phase(PhaseKind.WORK, min)), e.title, "z kalendáře · bez SMS", true) { onEntry(e) }
         }
         ).sortedBy { it.start }
-    if (items.isEmpty()) return
+    val extraItems = extras.sortedBy { it.piece.start }.map { e ->
+        val min = Duration.between(e.piece.start, e.piece.end).toMinutes().toInt().coerceAtLeast(20)
+        TimelineItem(e.piece.start, listOf(Phase(PhaseKind.WORK, min)), e.title, "", false, extra = true) { onExtra(e) }
+    }
+    if (items.isEmpty() && extraItems.isEmpty()) return
 
     // Druhá dráha pro klientku, která se překrývá s jinou (je v jejím působení).
     val lane = IntArray(items.size)
@@ -94,8 +105,8 @@ fun DayTimeline(
         lane[i] = if (overlaps) 1 else 0
     }
     val hasSecondLane = lane.any { it == 1 }
-    val dayStart = items.minOf { it.start }.withMinute(0)
-    val dayEnd = items.maxOf { it.end }
+    val dayStart = (items + extraItems).minOf { it.start }.withMinute(0)
+    val dayEnd = (items + extraItems).maxOf { it.end }
     val totalMin = Duration.between(dayStart, dayEnd).toMinutes().toInt() + 10
 
     Row(Modifier.fillMaxWidth()) {
@@ -114,7 +125,12 @@ fun DayTimeline(
             }
         }
         BoxWithConstraints(Modifier.weight(1f).height(MINUTE * totalMin)) {
-            val full = maxWidth
+            val full = when {
+                extraItems.isEmpty() -> maxWidth
+                items.isEmpty() -> 0.dp
+                else -> maxWidth * 0.66f
+            }
+            val extraWidth = maxWidth - full
             var h = dayStart
             while (h <= dayEnd) {
                 val y = Duration.between(dayStart, h).toMinutes().toInt()
@@ -130,6 +146,16 @@ fun DayTimeline(
                 }
                 TimelineBlock(item, inGap, Modifier.offset(x = x, y = MINUTE * y).width(width))
             }
+            val extraLanes = Lanes.assign(extraItems.map { Interval(it.start, it.end) })
+            val laneWidth = extraWidth / ((extraLanes.maxOrNull() ?: 0) + 1)
+            extraItems.forEachIndexed { i, item ->
+                val y = Duration.between(dayStart, item.start).toMinutes().toInt()
+                TimelineBlock(
+                    item,
+                    false,
+                    Modifier.offset(x = full + laneWidth * extraLanes[i], y = MINUTE * y).width(laneWidth).padding(start = 4.dp),
+                )
+            }
         }
     }
 }
@@ -137,7 +163,8 @@ fun DayTimeline(
 @Composable
 private fun TimelineBlock(item: TimelineItem, inGap: Boolean, modifier: Modifier) {
     val shape = RoundedCornerShape(6.dp)
-    val workColor = if (item.fromCalendar) MaterialTheme.colorScheme.surfaceVariant
+    val workColor = if (item.extra) MaterialTheme.colorScheme.secondaryContainer
+    else if (item.fromCalendar) MaterialTheme.colorScheme.surfaceVariant
     else if (inGap) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
     Column(
         modifier
@@ -156,7 +183,9 @@ private fun TimelineBlock(item: TimelineItem, inGap: Boolean, modifier: Modifier
                         Text(
                             buildAnnotatedString {
                                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                    append((if (inGap) "◐ " else "") + "${item.start.time()}–${item.end.time()} ${item.title}")
+                                    // Úzký sloupec kalendáře navíc: stačí začátek, celý čas je v okně po klepnutí.
+                                    val time = if (item.extra) item.start.time() else "${item.start.time()}–${item.end.time()}"
+                                    append((if (inGap) "◐ " else "") + "$time ${item.title}")
                                 }
                                 if (item.subtitle.isNotBlank()) {
                                     withStyle(SpanStyle(fontSize = small.fontSize, fontWeight = FontWeight.Normal)) {
@@ -165,7 +194,7 @@ private fun TimelineBlock(item: TimelineItem, inGap: Boolean, modifier: Modifier
                                 }
                             },
                             style = MaterialTheme.typography.labelMedium,
-                            maxLines = if (p.minutes >= 25) 2 else 1,
+                            maxLines = if (item.extra) (p.minutes / 11).coerceIn(1, 6) else if (p.minutes >= 25) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

@@ -30,10 +30,26 @@ class SmsTest {
     fun `sablona pripominky`() {
         val text = SmsTemplates.render(SmsTemplates.DEFAULT_REMINDER, at(MONDAY.plusDays(3), 9, 15), salonPhone = "777 000 111")
         assertEquals(
-            "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví ve čtvrtek 10. 12. v 9:15. " +
-                "Pokud nemůžete přijít, zavolejte prosím na 777 000 111. Děkujeme.",
+            "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví Sedmikráska ve čtvrtek 10. 12. v 9:15. " +
+                "Pokud nemůžete přijít, zavolejte na 777 000 111. Děkujeme.",
             text,
         )
+    }
+
+    @Test
+    fun `vychozi texty se bez diakritiky vejdou do jedne SMS`() {
+        listOf(SmsTemplates.DEFAULT_REMINDER, SmsTemplates.DEFAULT_CONFIRMATION).forEach {
+            val text = SmsTemplates.render(it, at(MONDAY.plusDays(3), 10, 15), salonPhone = "+420 777 000 111", withoutDiacritics = true)
+            assertTrue(text.length <= 160, "${text.length} znaků: $text")
+        }
+    }
+
+    @Test
+    fun `ulozeny stary vychozi text se nahradi novym, vlastni zustane`() {
+        val old = "Dobrý den, potvrzujeme Váš termín v kadeřnictví {den} {datum} v {cas}. Těšíme se na Vás. {telefon}"
+        assertEquals("nový", SmsTemplates.savedOr(null, "nový"))
+        assertEquals("nový", SmsTemplates.savedOr(old, "nový"))
+        assertEquals("vlastní", SmsTemplates.savedOr("vlastní", "nový"))
     }
 
     @Test

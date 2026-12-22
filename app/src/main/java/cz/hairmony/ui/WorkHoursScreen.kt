@@ -76,7 +76,8 @@ private const val WORK_HOURS_MONTHS = 24
 fun WorkHoursScreen(onBack: () -> Unit) {
     val container = (LocalContext.current.applicationContext as HairmonyApp).container
     val exceptions by container.workHours.exceptions.collectAsState()
-    val schedule = remember(exceptions) { DaySchedule(container.catalog.schedule, exceptions) }
+    val holidays by container.holidays.days.collectAsState()
+    val schedule = remember(exceptions, holidays) { DaySchedule(container.catalog.schedule, exceptions, holidays) }
     val today = remember { LocalDate.now() }
     val firstMonth = remember { YearMonth.from(today) }
     val pager = rememberPagerState(pageCount = { WORK_HOURS_MONTHS })
@@ -164,6 +165,15 @@ private fun MonthPage(month: YearMonth, schedule: DaySchedule, today: LocalDate,
             }
         }
 
+        val holidays = days.filter { schedule.holiday(it) != null }
+        if (holidays.isNotEmpty()) {
+            Text(
+                "Svátky (nepracuje se, klepnutím na den jde otevřít): " +
+                    holidays.joinToString(", ") { "${it.dayLabel()} ${schedule.holiday(it)}" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         val changed = days.filter { schedule.isChanged(it) }
         Text("Změněné dny", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
         if (changed.isEmpty()) {
@@ -192,6 +202,7 @@ private fun MonthPage(month: YearMonth, schedule: DaySchedule, today: LocalDate,
 private fun DayCell(date: LocalDate, schedule: DaySchedule, today: LocalDate, modifier: Modifier, onClick: () -> Unit) {
     val changed = schedule.isChanged(date)
     val hours = schedule.hoursFor(date)
+    val holiday = schedule.holiday(date) != null
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -206,6 +217,7 @@ private fun DayCell(date: LocalDate, schedule: DaySchedule, today: LocalDate, mo
         },
         contentColor = when {
             date < today -> colors.outline
+            holiday && !changed -> colors.error
             changed -> colors.onPrimaryContainer
             else -> colors.onSurfaceVariant
         },
@@ -221,6 +233,7 @@ private fun DayCell(date: LocalDate, schedule: DaySchedule, today: LocalDate, mo
                 hours.size > 2 -> listOf(hours.first().from.short() + "–" + hours.last().to.short(), "${hours.size} úseky")
                 hours.isNotEmpty() -> hours.map { "${it.from.short()}–${it.to.short()}" }
                 changed -> listOf("zavřeno")
+                holiday -> listOf("svátek")
                 else -> emptyList()
             }
             lines.forEach { Text(it, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 1, softWrap = false) }
@@ -268,7 +281,10 @@ private fun DayHoursDialog(
         title = { Text("${date.dayOfWeek.longCz} ${date.shortDate()} ${date.year}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Obvykle: ${usual.hoursLabel()}", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    schedule.holiday(date)?.let { "Svátek: $it, nepracuje se" } ?: "Obvykle: ${usual.hoursLabel()}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Pracuje se", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
                     Switch(
@@ -276,7 +292,9 @@ private fun DayHoursDialog(
                         onCheckedChange = { open ->
                             ranges.clear()
                             if (open) {
-                                if (usual.isEmpty()) addRange() else ranges.addAll(usual.map { it.from to it.to })
+                                // O svátku se nabídne běžná doba toho dne v týdnu.
+                                val week = schedule.week.hoursFor(date.dayOfWeek)
+                                if (week.isEmpty()) addRange() else ranges.addAll(week.map { it.from to it.to })
                             }
                         },
                     )

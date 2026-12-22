@@ -1,35 +1,32 @@
 package cz.hairmony.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.State
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -41,20 +38,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import cz.hairmony.HairmonyApp
 import cz.hairmony.R
-import cz.hairmony.core.formatMinutes
-import cz.hairmony.core.formatPrice
+import cz.hairmony.core.DaySchedule
+import cz.hairmony.core.TitleParser
+import cz.hairmony.core.Weeks
 import cz.hairmony.data.Appointment
-import cz.hairmony.data.decodeItems
 import cz.hairmony.data.CalendarEntry
-import cz.hairmony.data.ReminderStatus
+import cz.hairmony.data.ExtraEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,19 +68,23 @@ fun HomeScreen(
     onChemistry: (ChemTarget) -> Unit,
     onChemPlan: () -> Unit,
     onWorkHours: () -> Unit,
-    /** Stav drží hlavní obrazovka aplikace, aby se po návratu (úprava, chemie) neztratilo odscrollování. */
+    /** Stav drží hlavní obrazovka aplikace, aby se po návratu (úprava, chemie) neztratil týden ani odscrollování. */
     home: HomeState,
 ) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
-    val today = remember { LocalDate.now() }
-    val list by home.appointments
-    // Termíny zapsané v kalendáři mimo aplikaci (ručně nebo importem), jen pro čtení.
-    var calendarEntries by home.calendarEntries
-    var selectedEntry by remember { mutableStateOf<CalendarEntry?>(null) }
-    val scope = rememberCoroutineScope()
+    val settings = container.settings
+    val today = home.today
+    val list = home.appointments
+    val exceptions by container.workHours.exceptions.collectAsState()
+    val holidays by container.holidays.days.collectAsState()
+    val schedule = remember(exceptions, holidays) { DaySchedule(container.catalog.schedule, exceptions, holidays) }
     var selected by remember { mutableStateOf<Appointment?>(null) }
-    var smsFor by remember { mutableStateOf<Appointment?>(null) }
+    var selectedEntry by remember { mutableStateOf<CalendarEntry?>(null) }
+    var selectedExtra by remember { mutableStateOf<ExtraEntry?>(null) }
+    // Kalendář navíc se vybírá v Nastavení, tady se jen zobrazuje nebo skrývá.
+    val extraId = remember { settings.extraCalendarId }
+    var extraShown by remember { mutableStateOf(settings.extraCalendarShown) }
     // Každé oprávnění zvlášť: odmítnutí SMS nesmí blokovat kalendář a naopak.
     val calendarPerm = rememberPermissionRequest(CALENDAR_PERMISSIONS, CALENDAR_SETTINGS_HINT)
     val smsPerm = rememberPermissionRequest(SMS_PERMISSIONS, SMS_SETTINGS_HINT)
@@ -91,24 +93,54 @@ fun HomeScreen(
     LaunchedEffect(smsPerm.granted) { withContext(Dispatchers.IO) { container.reminders.sendDue() } }
     // Budoucí termíny, které ve vybraném kalendáři chybí (např. kalendář vybraný až později), se dopíšou.
     LaunchedEffect(calendarPerm.granted) {
-        if (calendarPerm.granted) withContext(Dispatchers.IO) { runCatching { container.appointments.syncCalendar(today) } }
+        if (calendarPerm.granted) withContext(Dispatchers.IO) { runCatching { container.appointments.syncCalendar(LocalDate.now()) } }
     }
-    LaunchedEffect(calendarPerm.granted, list) {
-        calendarEntries = withContext(Dispatchers.IO) {
-            runCatching {
-                container.calendar.otherEvents(container.settings.calendarId, today, today.plusDays(90))
-                    .filter { cz.hairmony.core.TitleParser.parse(it.title) != null }
+    LaunchedEffect(calendarPerm.granted, home.resumes) {
+        if (calendarPerm.granted) withContext(Dispatchers.IO) { container.holidays.refresh() }
+    }
+    // Události z kalendářů pro zobrazený týden a jeho sousedy, aby byly při listování hned vidět.
+    val page = home.pager.currentPage
+    LaunchedEffect(calendarPerm.granted, list, page, home.resumes) {
+        val pages = (page - 1..page + 1).filter { it in 0 until Weeks.COUNT }
+        val from = Weeks.mondayOf(pages.first())
+        val to = Weeks.mondayOf(pages.last() + 1)
+        val (entries, extras) = withContext(Dispatchers.IO) {
+            // Termíny zapsané v kalendáři mimo aplikaci (ručně nebo importem), jen pro čtení.
+            val work = runCatching {
+                container.calendar.otherEvents(settings.calendarId, from, to).filter { TitleParser.parse(it.title) != null }
             }.getOrDefault(emptyList())
+            work to runCatching { container.calendar.extraEntries(extraId, from, to) }.getOrDefault(emptyList())
+        }
+        val entriesByWeek = entries.groupBy { Weeks.pageOf(it.start.toLocalDate()) }
+        val extrasByWeek = extras.groupBy { Weeks.pageOf(it.piece.date) }
+        pages.forEach {
+            home.entries[it] = entriesByWeek[it].orEmpty()
+            home.extras[it] = extrasByWeek[it].orEmpty()
         }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Hairmony") },
+                title = { Text("Hairmony", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = {
+                    IconButton(onClick = {
+                        if (extraId < 0) {
+                            onSettings()
+                        } else {
+                            extraShown = !extraShown
+                            settings.extraCalendarShown = extraShown
+                        }
+                    }) {
+                        val on = extraId >= 0 && extraShown
+                        Icon(
+                            Icons.Default.DateRange,
+                            contentDescription = if (on) "Skrýt kalendář navíc" else "Zobrazit kalendář navíc",
+                            tint = if (on) LocalContentColor.current else LocalContentColor.current.copy(alpha = 0.3f),
+                        )
+                    }
                     IconButton(onClick = onChemPlan) { Icon(painterResource(R.drawable.ic_brush), contentDescription = "Chemie") }
-                    IconButton(onClick = onWorkHours) { Icon(Icons.Default.DateRange, contentDescription = "Pracovní doba") }
+                    IconButton(onClick = onWorkHours) { Icon(painterResource(R.drawable.ic_clock), contentDescription = "Pracovní doba") }
                     IconButton(onClick = onClients) { Icon(Icons.Default.Person, contentDescription = "Klientky") }
                     IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Nastavení") }
                 },
@@ -122,245 +154,204 @@ fun HomeScreen(
             )
         },
     ) { padding ->
-        LazyColumn(
-            state = home.listState,
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (!calendarPerm.granted) {
-                item {
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!calendarPerm.granted) {
                     WarningCard(
                         "Aplikace potřebuje přístup ke kalendáři, aby do něj zapisovala termíny.",
                         "Povolit kalendář",
                         calendarPerm.request,
                     )
                 }
-            }
-            if (!smsPerm.granted) {
-                item {
+                if (!smsPerm.granted) {
                     WarningCard(
                         "Bez povolení SMS se klientkám neodešlou připomínky ani potvrzení.",
                         "Povolit SMS",
                         smsPerm.request,
                     )
                 }
-            }
-            if (calendarPerm.granted && container.settings.calendarId < 0) {
-                item {
+                if (calendarPerm.granted && settings.calendarId < 0) {
                     WarningCard("Vyberte kalendář, do kterého se mají termíny zapisovat.", "Otevřít nastavení", onSettings)
                 }
             }
-            if (list.isEmpty() && calendarEntries.isEmpty()) {
-                item {
-                    Text(
-                        "Zatím žádné naplánované termíny. Nový přidáte tlačítkem dole.",
-                        modifier = Modifier.padding(top = 24.dp),
-                    )
-                }
-            }
-            // Událost se stejným začátkem jako termín z aplikace je jeho kopie (např. dřívější import .ics).
-            val otherEntries = calendarEntries.filter { e -> list.none { it.start == e.start } }
-            val days = (list.map { it.start.toLocalDate() } + otherEntries.map { it.start.toLocalDate() }).distinct().sorted()
-            days.forEach { date ->
-                item(key = "d$date") {
-                    Text(
-                        date.headerLabel(today),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-                val appts = list.filter { it.start.toLocalDate() == date }
-                val entries = otherEntries.filter { it.start.toLocalDate() == date }
-                item(key = "t$date") {
-                    DayTimeline(appts, entries, onAppointment = { selected = it }, onEntry = { selectedEntry = it })
-                }
+            WeekHeader(home)
+            HorizontalPager(state = home.pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { p ->
+                WeekPage(
+                    home = home,
+                    page = p,
+                    schedule = schedule,
+                    today = today,
+                    showExtra = extraId >= 0 && extraShown,
+                    onAppointment = { selected = it },
+                    onEntry = { selectedEntry = it },
+                    onExtra = { selectedExtra = it },
+                )
             }
         }
     }
 
     selected?.let { a ->
-        var confirmCancel by remember(a.id) { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(a.clientName) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${a.start.toLocalDate().dayLabel()} ${a.start.time()}–${a.end.time()}")
-                    Text(a.servicesLabel)
-                    Text("${formatPrice(a.price)} · ${formatMinutes(a.durationMin)} · ${a.length.label.lowercase()} vlasy")
-                    if (a.phone.isNotBlank()) Text("Tel.: ${a.phone}")
-                    if (a.note.isNotBlank()) Text(a.note)
-                    Text(smsStatusText(a), style = MaterialTheme.typography.bodySmall)
-                    if (confirmCancel) {
-                        Text("Opravdu zrušit? Termín se smaže i z kalendáře.", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            },
-            // Širší okno, aby se všech pět tlačítek vešlo na telefonu do jedné řady.
-            modifier = Modifier.padding(horizontal = 8.dp),
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            confirmButton = {
-                if (confirmCancel) {
-                    // Na celou šířku, aby okno po klepnutí na „Zrušit termín“ nezměnilo velikost.
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { selected = null }) { Text("Zavřít") }
-                        TextButton(onClick = {
-                            scope.launch {
-                                withContext(Dispatchers.IO) { container.appointments.cancel(a) }
-                                selected = null
-                            }
-                        }) { Text("Ano, zrušit") }
-                    }
-                } else {
-                    AppointmentActions(
-                        onChemistry = {
-                            selected = null
-                            onChemistry(
-                                ChemTarget.of(a.phone, a.clientName, a.start, a.servicesLabel, decodeItems(a.items).map { it.serviceId }, null),
-                            )
-                        },
-                        onSms = {
-                            smsFor = a
-                            selected = null
-                        },
-                        onEdit = {
-                            selected = null
-                            onEdit(a)
-                        },
-                        onCancel = { confirmCancel = true },
-                        onClose = { selected = null },
-                    )
-                }
-            },
-        )
+        AppointmentDialog(a, onChemistry = onChemistry, onEdit = onEdit, onDismiss = { selected = null })
     }
 
     selectedEntry?.let { e ->
-        AlertDialog(
-            onDismissRequest = { selectedEntry = null },
-            title = { Text(e.title) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${e.start.toLocalDate().dayLabel()} ${e.start.time()}–${e.end.time()}")
-                    if (e.description.isNotBlank()) Text(e.description)
-                    Text(
-                        "Termín je zapsaný jen v kalendáři. SMS připomínka se k němu neposílá, " +
-                            "upravit nebo zrušit ho můžete v Google Kalendáři.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            },
-            confirmButton = { TextButton(onClick = { selectedEntry = null }) { Text("Zavřít") } },
+        ReadOnlyEventDialog(
+            title = e.title,
+            time = "${e.start.toLocalDate().dayLabel()} ${e.start.time()}–${e.end.time()}",
+            description = e.description,
+            note = "Termín je zapsaný jen v kalendáři. SMS připomínka se k němu neposílá, " +
+                "upravit nebo zrušit ho můžete v Google Kalendáři.",
+            onDismiss = { selectedEntry = null },
         )
     }
 
-    smsFor?.let { a ->
-        SmsDialog(
-            title = "SMS pro ${a.clientName}",
-            initialText = container.reminders.confirmationText(a),
-            onSend = { text -> runCatching { container.reminders.sendManual(a.phone, text) }.exceptionOrNull()?.message },
-            onDismiss = { smsFor = null },
+    selectedExtra?.let { e ->
+        ReadOnlyEventDialog(
+            title = e.title,
+            time = e.piece.date.dayLabel() + if (e.piece.allDay) " · celý den" else " ${e.piece.start.time()}–${e.piece.end.time()}",
+            description = e.description,
+            note = "Událost z kalendáře navíc. Aplikace ho jen zobrazuje, upravit ji můžete v Google Kalendáři. " +
+                "Při hledání volného termínu se nebere jako obsazený čas.",
+            onDismiss = { selectedExtra = null },
         )
     }
 }
 
-/** Tlačítka v detailu termínu, zleva doprava. Při velkém písmu se zalomí na další řádek ve stejném pořadí. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Zobrazený týden, šipky na sousední týdny a návrat na dnešek. */
 @Composable
-internal fun AppointmentActions(
-    onChemistry: () -> Unit,
-    onSms: () -> Unit,
-    onEdit: () -> Unit,
-    onCancel: () -> Unit,
-    onClose: () -> Unit,
+private fun WeekHeader(home: HomeState) {
+    val scope = rememberCoroutineScope()
+    val pager = home.pager
+    val page = pager.currentPage
+    val current = Weeks.pageOf(home.today)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        IconButton(onClick = { scope.launch { pager.animateScrollToPage(page - 1) } }, enabled = page > 0) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Předchozí týden")
+        }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(weekLabel(Weeks.mondayOf(page)), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            val relative = when (page - current) {
+                0 -> "tento týden"
+                1 -> "příští týden"
+                -1 -> "minulý týden"
+                else -> null
+            }
+            relative?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (page != current) TextButton(onClick = home::showToday) { Text("Dnes") }
+        IconButton(onClick = { scope.launch { pager.animateScrollToPage(page + 1) } }, enabled = page < Weeks.COUNT - 1) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Další týden")
+        }
+    }
+}
+
+@Composable
+private fun WeekPage(
+    home: HomeState,
+    page: Int,
+    schedule: DaySchedule,
+    today: LocalDate,
+    showExtra: Boolean,
+    onAppointment: (Appointment) -> Unit,
+    onEntry: (CalendarEntry) -> Unit,
+    onExtra: (ExtraEntry) -> Unit,
 ) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        ActionButton("Chemie", onChemistry)
-        ActionButton("SMS", onSms)
-        ActionButton("Upravit", onEdit)
-        ActionButton("Zrušit termín", onCancel)
-        ActionButton("Zavřít", onClose)
+    val byDate = home.byDate
+    // Událost se stejným začátkem jako termín z aplikace je jeho kopie (např. dřívější import .ics).
+    val entries = home.entries[page].orEmpty()
+        .filter { e -> byDate[e.start.toLocalDate()].orEmpty().none { it.start == e.start } }
+        .groupBy { it.start.toLocalDate() }
+    val extras = if (showExtra) home.extras[page].orEmpty().groupBy { it.piece.date } else emptyMap()
+    // Obvykle zavřené dny (víkend) jen tehdy, když v nich něco je nebo se výjimečně pracuje.
+    val days = Weeks.days(page).filter { d ->
+        d == today || schedule.week.isWorkingDay(d.dayOfWeek) || schedule.isWorkingDay(d) ||
+            d in byDate || d in entries || d in extras
     }
-}
+    val listState = home.listState(page)
 
-@Composable
-private fun ActionButton(text: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.widthIn(min = 44.dp),
-        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 8.dp),
-    ) { Text(text, maxLines = 1) }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AppointmentCard(a: Appointment, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${a.start.time()}–${a.end.time()}", fontWeight = FontWeight.Bold)
-                Text(a.clientName, fontWeight = FontWeight.Bold)
-            }
-            Text(a.servicesLabel, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "${formatPrice(a.price)} · ${smsStatusText(a)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (a.reminderStatus == ReminderStatus.FAILED) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    // V aktuálním týdnu začít dneškem, jakmile jsou načtené termíny i kalendář.
+    val loaded = home.appointments != null && page in home.entries
+    LaunchedEffect(loaded, home.resets) {
+        if (loaded && page == Weeks.pageOf(today) && home.positioned != home.resets) {
+            home.positioned = home.resets
+            listState.scrollToItem(days.indexOf(today).coerceAtLeast(0))
         }
     }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CalendarEntryCard(e: CalendarEntry, onClick: () -> Unit) {
-    val segments = remember(e.title) { cz.hairmony.core.TitleParser.parse(e.title).orEmpty() }
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${e.start.time()}–${e.end.time()}", fontWeight = FontWeight.Bold)
-                Text(segments.joinToString(", ") { it.name }.ifBlank { e.title }, fontWeight = FontWeight.Bold)
+        items(days, key = { it.toString() }) { date ->
+            val dayAppointments = byDate[date].orEmpty()
+            val dayEntries = entries[date].orEmpty()
+            val (allDay, timed) = extras[date].orEmpty().partition { it.piece.allDay }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                DayHeader(date, today, schedule)
+                allDay.forEach { ExtraAllDay(it) { onExtra(it) } }
+                if (dayAppointments.isEmpty() && dayEntries.isEmpty() && timed.isEmpty()) {
+                    if (schedule.isWorkingDay(date) && loaded) {
+                        Text(
+                            "Žádný termín",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    DayTimeline(dayAppointments, dayEntries, timed, onAppointment, onEntry, onExtra)
+                }
             }
-            segments.forEach { s ->
-                Text(
-                    (s.time?.let { "$it " } ?: "") + cz.hairmony.core.VisitCodes.label(s.code) +
-                        if (segments.size > 1) " – ${s.name}" else "",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Text("z kalendáře · bez SMS", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-fun smsStatusText(a: Appointment): String = when (a.reminderStatus) {
-    ReminderStatus.PENDING -> "SMS připomínka den předem"
-    ReminderStatus.SENT -> "SMS připomínka odeslána"
-    ReminderStatus.FAILED -> "SMS se nepodařilo odeslat: ${a.reminderError ?: ""}"
-    ReminderStatus.NO_MOBILE -> "bez SMS (není mobilní číslo)"
-    ReminderStatus.DISABLED -> "bez SMS (vypnuto)"
-    else -> a.reminderStatus
+/** Den a u zavřeného dne důvod: „Štědrý den · nepracuje se“. */
+@Composable
+private fun DayHeader(date: LocalDate, today: LocalDate, schedule: DaySchedule) {
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(date.headerLabel(today), style = MaterialTheme.typography.titleMedium)
+        val closed = if (schedule.isWorkingDay(date)) null else "nepracuje se"
+        val text = listOfNotNull(schedule.holiday(date), closed).joinToString(" · ")
+        if (text.isNotEmpty()) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        }
+    }
 }
 
-/** Stav přehledu, který přežije odchod na jinou obrazovku (seznam termínů, události z kalendáře, scroll). */
-class HomeState(
-    val appointments: State<List<Appointment>>,
-    val calendarEntries: MutableState<List<CalendarEntry>>,
-    val listState: LazyListState,
-)
+/** Celodenní událost z kalendáře navíc. */
+@Composable
+private fun ExtraAllDay(e: ExtraEntry, onClick: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+    ) {
+        Text(
+            "celý den · ${e.title}",
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        )
+    }
+}
 
 @Composable
-fun rememberHomeState(): HomeState {
-    val container = (LocalContext.current.applicationContext as HairmonyApp).container
-    val today = remember { LocalDate.now() }
-    val appointments = remember { container.appointments.upcoming(today) }.collectAsState(initial = emptyList())
-    val entries = remember { mutableStateOf<List<CalendarEntry>>(emptyList()) }
-    val listState = rememberLazyListState()
-    return remember(appointments, listState) { HomeState(appointments, entries, listState) }
+private fun ReadOnlyEventDialog(title: String, time: String, description: String, note: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(time)
+                if (description.isNotBlank()) Text(description)
+                Text(note, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Zavřít") } },
+    )
 }

@@ -11,6 +11,16 @@ class AppSettings(context: Context) {
         get() = p.getLong(K_CALENDAR, -1L)
         set(v) = p.edit().putLong(K_CALENDAR, v).apply()
 
+    /** Kalendář navíc, který se na přehledu jen zobrazuje (nikdy se do něj nezapisuje). -1 = žádný. */
+    var extraCalendarId: Long
+        get() = p.getLong(K_EXTRA_CALENDAR, -1L)
+        set(v) = p.edit().putLong(K_EXTRA_CALENDAR, v).apply()
+
+    /** Je kalendář navíc na přehledu zrovna zobrazený? */
+    var extraCalendarShown: Boolean
+        get() = p.getBoolean(K_EXTRA_SHOWN, true)
+        set(v) = p.edit().putBoolean(K_EXTRA_SHOWN, v).apply()
+
     var salonPhone: String
         get() = p.getString(K_PHONE, "") ?: ""
         set(v) = p.edit().putString(K_PHONE, v).apply()
@@ -24,11 +34,11 @@ class AppSettings(context: Context) {
         set(v) = p.edit().putBoolean(K_NO_DIACRITICS, v).apply()
 
     var reminderTemplate: String
-        get() = p.getString(K_REMINDER_TPL, null) ?: SmsTemplates.DEFAULT_REMINDER
+        get() = SmsTemplates.savedOr(p.getString(K_REMINDER_TPL, null), SmsTemplates.DEFAULT_REMINDER)
         set(v) = p.edit().putString(K_REMINDER_TPL, v).apply()
 
     var confirmationTemplate: String
-        get() = p.getString(K_CONFIRM_TPL, null) ?: SmsTemplates.DEFAULT_CONFIRMATION
+        get() = SmsTemplates.savedOr(p.getString(K_CONFIRM_TPL, null), SmsTemplates.DEFAULT_CONFIRMATION)
         set(v) = p.edit().putString(K_CONFIRM_TPL, v).apply()
 
     /** Skrytá nabídka rozpoznání klientky podle hovoru (zapnout jde dál v Nastavení). */
@@ -54,6 +64,8 @@ class AppSettings(context: Context) {
 
     private companion object {
         const val K_CALENDAR = "calendarId"
+        const val K_EXTRA_CALENDAR = "extraCalendarId"
+        const val K_EXTRA_SHOWN = "extraCalendarShown"
         const val K_CALL_HINT = "callHintHidden"
         const val K_PHONE = "salonPhone"
         const val K_REMINDERS = "remindersEnabled"

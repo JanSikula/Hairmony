@@ -4,15 +4,20 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Pracovní doba podle data: běžný týden z ceníku a výjimky pro konkrétní dny.
- * Výjimka nahrazuje celý den, prázdný seznam znamená zavřeno.
+ * Pracovní doba podle data: běžný týden z ceníku, svátky (zavřeno) a výjimky pro konkrétní dny.
+ * Výjimka nahrazuje celý den, prázdný seznam znamená zavřeno. Výjimkou jde otevřít i svátek.
  */
 data class DaySchedule(
     val week: WeekSchedule,
     val exceptions: Map<LocalDate, List<TimeRange>> = emptyMap(),
+    /** Svátky podle data a jejich názvy. */
+    val holidays: Map<LocalDate, String> = emptyMap(),
 ) {
     fun isChanged(date: LocalDate): Boolean = date in exceptions
-    fun usualHours(date: LocalDate): List<TimeRange> = week.hoursFor(date.dayOfWeek)
+    fun holiday(date: LocalDate): String? = holidays[date]
+
+    /** Doba bez výjimky: o svátku zavřeno, jinak podle dne v týdnu. */
+    fun usualHours(date: LocalDate): List<TimeRange> = if (date in holidays) emptyList() else week.hoursFor(date.dayOfWeek)
     fun hoursFor(date: LocalDate): List<TimeRange> = exceptions[date] ?: usualHours(date)
     fun isWorkingDay(date: LocalDate): Boolean = hoursFor(date).isNotEmpty()
 

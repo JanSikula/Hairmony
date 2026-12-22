@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -94,6 +96,10 @@ fun ClientsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onSettings: () -> 
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            // Při psaní do hledání se karta s hovory schová, ať je místo na výsledky.
+            if (query.isBlank()) {
+                item(key = "hovory") { RecentCallsSection(onOpen) }
             }
             if (list != null && list.isEmpty()) {
                 item {
@@ -162,11 +168,15 @@ private data class ClientDetail(
 /** Karta klientky: návštěvy z kalendáře, receptury z kontaktu a termíny z aplikace. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTarget) -> Unit) {
+fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTarget) -> Unit, onEdit: (Appointment) -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     var detail by remember { mutableStateOf<ClientDetail?>(null) }
-    LaunchedEffect(clientId) {
+    var selected by remember { mutableStateOf<Appointment?>(null) }
+    var selectedVisit by remember { mutableStateOf<HistoryVisit?>(null) }
+    // Po zrušení termínu se karta načte znovu.
+    var reloads by remember { mutableIntStateOf(0) }
+    LaunchedEffect(clientId, reloads) {
         detail = withContext(Dispatchers.IO) {
             val dao = container.history.dao
             val c = dao.byId(clientId) ?: return@withContext null
@@ -235,11 +245,11 @@ fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTar
                 item { Section("Naplánováno") }
                 items(d.appointments.filter { it.start.toLocalDate() >= today }, key = { "a${it.id}" }) { a ->
                     VisitCard(a.start, a.durationMin, a.servicesLabel, a.note.ifBlank { null }, null, d.chemistryAt(a.start)) {
-                        onChemistry(d.target(a))
+                        selected = a
                     }
                 }
                 items(future, key = { "f${it.id}" }) { v ->
-                    VisitCard(v.start, v.durationMin, v.servicesLabel, null, v.title.ifBlank { null }, d.chemistryAt(v.start)) { onChemistry(d.target(v)) }
+                    VisitCard(v.start, v.durationMin, v.servicesLabel, null, v.title.ifBlank { null }, d.chemistryAt(v.start)) { selectedVisit = v }
                 }
             }
             val pastAppointments = d.appointments.filter { it.start.toLocalDate() < today }
@@ -266,6 +276,43 @@ fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTar
                 }
             }
         }
+    }
+
+    // Stejné okno jako po klepnutí na termín v přehledu.
+    selected?.let { a ->
+        AppointmentDialog(
+            a,
+            onChemistry = onChemistry,
+            onEdit = onEdit,
+            onDismiss = { selected = null },
+            onCancelled = { reloads++ },
+        )
+    }
+
+    // Naplánovaná návštěva z importu, která ještě není termínem aplikace: SMS, úprava ani zrušení u ní nejdou.
+    selectedVisit?.let { v ->
+        AlertDialog(
+            onDismissRequest = { selectedVisit = null },
+            title = { Text(detail?.client?.name ?: "") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${v.start.toLocalDate().dayLabel()} ${v.start.time()} · ${formatMinutes(v.durationMin)}")
+                    Text(v.servicesLabel)
+                    Text(
+                        "Termín je jen v načtené historii ze starého kalendáře. SMS, úprava a zrušení půjdou, " +
+                            "až ho převezmete v Nastavení → Historie klientek.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    selectedVisit = null
+                    detail?.let { onChemistry(it.target(v)) }
+                }) { Text("Chemie") }
+                TextButton(onClick = { selectedVisit = null }) { Text("Zavřít") }
+            },
+        )
     }
 }
 

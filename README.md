@@ -19,6 +19,15 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   Potřebuje povolení *Telefon* a *Seznamy hovorů* (nabídne se na obrazovce Nový termín a v Nastavení).
 - **Úprava termínu:** klepnutím na termín → *Upravit*: změna úkonů a nový čas (nebo ponechat původní).
   Událost v kalendáři se nahradí, při změně času se připomínka pošle znovu.
+- **Přehled po týdnech:** po otevření je vždy vidět aktuální týden od dnešního dne. Přetažením prstem doleva / doprava
+  (nebo šipkami) se listuje po týdnech, tlačítko *Dnes* vrátí zpět. Po víc než 10 minutách mimo aplikaci se přehled
+  vrátí na aktuální týden sám.
+- **Státní svátky:** aplikace o nich automaticky označí „nepracuje se“ a nenabízí v nich termíny. České svátky si počítá
+  sama a přidá k nim státní svátky z Google kalendáře *Svátky v Česku*, pokud je v telefonu. Svátek jde otevřít
+  v pracovní době stejně jako jiný den. Už objednané termíny zůstanou, jak jsou.
+- **Kalendář navíc:** v *Nastavení → Kalendář navíc* jde vybrat další Google kalendář, jehož události se ukážou vedle
+  termínů. Ikona kalendáře na hlavní obrazovce je skryje (zešedne) a zase zobrazí. Aplikace do něj nikdy nezapisuje
+  a neblokuje podle něj volné termíny.
 - **Přehled jako časová osa:** práce je plný blok, působení světlý blok (mezera). Klientka zapsaná do působení
   jiné klientky je odsazená vpravo se značkou ◐. Za jménem je menším písmem jen „barvení / melír / střih“
   (barvení = i dobarvení odrostů, melír = i dobarvení melíru a barevný melír).
@@ -31,7 +40,7 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - **Termín do působení s překryvem:** termín, který začíná v působení jiné klientky (nejdřív v okamžiku,
   kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
   (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
-- **Pracovní doba pro konkrétní dny:** ikona kalendáře na hlavní obrazovce → měsíční přehled, kde jsou
+- **Pracovní doba pro konkrétní dny:** ikona hodin na hlavní obrazovce → měsíční přehled, kde jsou
   změněné dny barevně označené a pod měsícem vypsané i s obvyklou dobou. Klepnutím na den jde nastavit
   jiné úseky (i víc za den), zavřít den nebo otevřít víkend, a jedním tlačítkem vrátit obvyklou dobu.
   Hledání volného termínu se změnou hned řídí (den má v mřížce popisek „jiná doba“). Už objednané
@@ -49,10 +58,12 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   může u termínu určit náročnost a přesné úkony, jinak se úkony odvodí ze zkratky (polodlouhé vlasy).
 - **Kartotéka klientek (zkušebně):** historie návštěv načtená z Google Kalendáře a receptury z poznámek
   v Google Kontaktech. Ikona osoby na hlavní obrazovce → seznam klientek s hledáním → karta klientky
-  (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Načtení v *Nastavení → Historie klientek*.
+  (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Klepnutí na naplánovaný termín otevře stejné
+  okno jako v přehledu (chemie, SMS, úprava, zrušení). Nahoře v seznamu je klientka podle posledního hovoru,
+  přetažením doleva se listuje na starší hovory (každé číslo jednou, nejvýš 50), i na čísla, která v kartotéce nejsou. Načtení v *Nastavení → Historie klientek*.
   Místo dvou souborů z Googlu jde načíst i připravený soubor kartotéky (`.json`, formát `hairmony-kartoteka`)
   s už zkontrolovaným párováním klientek a návštěv.
-- **Chemie u návštěv:** klepnutím na návštěvu v kartě klientky, nebo na termín v přehledu → *Chemie*.
+- **Chemie u návštěv:** klepnutím na návštěvu v kartě klientky, nebo na termín (v přehledu i na kartě) → *Chemie*.
   Každý řádek je jedna chemie: barva (kód, povinné), množství v g (povinné), čas v minutách, druh
   (barva / melír / trvalá), oxidant (síla v % a gramy) a poznámka. Tlačítkem *Řádek* se přidá další.
   Jde převzít chemii z minulé návštěvy. Chemie se dá načíst i ze souboru kartotéky (`.json`).

@@ -70,15 +70,22 @@ class SlotFinder(
     private val overlapPct: Int = 0,
     /** Dny s jinou pracovní dobou než v běžném týdnu (prázdný seznam = zavřeno). */
     exceptions: Map<LocalDate, List<TimeRange>> = emptyMap(),
+    /** Svátky, kdy se nepracuje, pokud pro den není výjimka. */
+    holidays: Map<LocalDate, String> = emptyMap(),
 ) {
-    private val schedule = DaySchedule(week, exceptions)
+    private val schedule = DaySchedule(week, exceptions, holidays)
 
-    constructor(catalog: Catalog, exceptions: Map<LocalDate, List<TimeRange>> = emptyMap()) : this(
+    constructor(
+        catalog: Catalog,
+        exceptions: Map<LocalDate, List<TimeRange>> = emptyMap(),
+        holidays: Map<LocalDate, String> = emptyMap(),
+    ) : this(
         catalog.schedule,
         catalog.rules.maxConcurrentClients,
         catalog.rules.slotStepMin,
         catalog.rules.waitOverlapPct,
         exceptions,
+        holidays,
     )
 
     /** Všechny možné začátky v daném dni, seřazené podle času. */

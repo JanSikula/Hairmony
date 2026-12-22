@@ -49,6 +49,21 @@ Kód: `core/.../Calls.kt` (testy `CallsTest.kt`), `app/.../calls/CallMonitor.kt`
 - `TakeoverBuilder`: poslední minulá návštěva z termínů aplikace i z kartotéky. Návštěva jen se zkratkou se převede
   přes `CodeMigration`; délka vlasů se vezme z naposledy zapsaného termínu klientky.
 
+Seznam klientek (`ui/RecentCallsCard.kt`) listuje posledními hovory. `CallLogReader` čte systémový seznam hovorů
+(stejné oprávnění `READ_CALL_LOG`), `RecentCalls.list` (core, testy `RecentCallsTest`) nechá každé číslo jednou
+a dopředu dá probíhající hovor, který v seznamu ještě není. Nic se neukládá.
+
+## Přehled po týdnech a kalendář navíc
+
+- `HomeScreen` je `HorizontalPager` po týdnech. Číslo stránky dává `Weeks` (core, testy `WeeksTest`) od pevného data.
+  Stav (`HomeState`) drží `HairmonyRoot`; po 10 minutách na pozadí nebo změně dne se vrátí na aktuální týden.
+- Události z kalendářů se čtou pro zobrazený týden a oba sousední, znovu při každém návratu do aplikace.
+- Kalendář navíc (`AppSettings.extraCalendarId`, `extraCalendarShown`): `CalendarRepository.extraEntries` jen čte,
+  události přes víc dní dělí `DayPieces`. `DayTimeline` je kreslí ve vlastním sloupci vpravo (`Lanes`). Zápis vždy používá
+  jen `calendarId`. Výběr není v ruční záloze, protože čísla kalendářů platí jen pro daný telefon.
+- Okno termínu je společné pro přehled i kartu klientky (`ui/AppointmentDialog.kt`). `bookingReturn` v `MainActivity`
+  určuje, kam se vrátit po úpravě.
+
 ## Jak se počítá termín
 
 Každý úkon = práce (kadeřnice obsazená) a případně působení (kadeřnice volná).
@@ -76,6 +91,9 @@ při vytvoření (`BookingViewModel.loadGrid`). Změněný den má obecné čás
 večer), aby se žádný začátek mimo obvyklou dobu neztratil z mřížky.
 Výjimky drží `WorkHoursStore` ve vlastním souboru předvoleb `work_hours` (`datum → 07:00-12:00,13:00-15:30`),
 ne v databázi, takže není potřeba migrace. Jsou v ruční záloze (`pracovniDoba`) i v záloze Google.
+Svátky (`DaySchedule.holidays`) znamenají zavřeno, výjimka má přednost. `CzechHolidays` je počítá podle zákona
+(testy `HolidaysTest`), `HolidayStore` k nim přidá státní svátky z Google kalendáře *Svátky v Česku*
+(jen události s popisem „Státní svátek“ / „Public holiday“, aby významný den omylem nezavřel den).
 Obrazovka: `ui/WorkHoursScreen.kt`. Uložení doby shodné s obvyklou výjimku zruší.
 
 ## SMS připomínky
@@ -86,6 +104,9 @@ Obrazovka: `ui/WorkHoursScreen.kt`. Uložení doby shodné s obvyklou výjimku z
 - Odeslaná připomínka se u termínu označí, takže nikdy neodejde dvakrát.
 - Česká čísla začínající 6 nebo 7 jsou mobilní, ostatní (2–5, 8, 9) se přeskočí.
   Zahraniční čísla se považují za mobilní.
+
+- Výchozí texty mají bez diakritiky nejvýš 160 znaků (jedna SMS), hlídá to `SmsTest`. Nezměněný výchozí text
+  starší verze se nahradí novým (`SmsTemplates.savedOr`), vlastní text zůstane.
 
 ## Oprávnění
 
@@ -215,7 +236,7 @@ navíc všechny události se značkou aplikace ve vybraném kalendáři. `Client
 ### Termíny zapsané v kalendáři mimo aplikaci
 
 `CalendarRepository.otherEvents` čte z vybraného kalendáře události bez značky aplikace. Přehled (`HomeScreen`)
-z nich ukáže ty, které `TitleParser` pozná jako návštěvu (90 dní dopředu), osobní události ne.
+z nich ukáže ty, které `TitleParser` pozná jako návštěvu, osobní události ne.
 Nemají SMS připomínku ani cenu, mění se jen v Google Kalendáři. Takto se do aplikace dostaly
 termíny naplánované ve starém kalendáři (import souboru .ics do nového kalendáře).
 
@@ -268,7 +289,8 @@ přes které nepůjde další aktualizace.
   podle části dne (dopoledne / odpoledne / večer).
 - Detail termínu má dole tlačítka v pevném pořadí Chemie, SMS, Upravit, Zrušit termín, Zavřít
   (`AppointmentActions`). Okno je širší než výchozí, aby se vešla do jedné řady; při velkém písmu se zalomí.
-- Ikona štětce (přehled *Chemie na období*) je vlastní `res/drawable/ic_brush.xml`, základní sada ikon ji nemá.
+- Ikony štětce a hodin jsou vlastní `res/drawable/ic_brush.xml` a `ic_clock.xml`, základní sada ikon je nemá.
+- Ikona aplikace (`ic_launcher_foreground.xml`) je logo Sedmikrásky překreslené podle fotky do křivek.
 
 ## Výběr úkonů tlačítky a nízká náročnost (ceník v6)
 
