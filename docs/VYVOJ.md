@@ -65,12 +65,25 @@ a přesune pod něj chemii jejích návštěv (klíč chemie je telefon, jinak j
 - Události z kalendářů se čtou pro zobrazený týden a oba sousední, znovu při každém návratu do aplikace.
 - Kalendář navíc (`AppSettings.extraCalendarId`, `extraCalendarShown`): `CalendarRepository.extraEntries` jen čte,
   události přes víc dní dělí `DayPieces`. `DayTimeline` je kreslí ve vlastním sloupci vpravo (`Lanes`). Zápis vždy používá
-  jen `calendarId`. Výběr není v ruční záloze, protože čísla kalendářů platí jen pro daný telefon.
+  jen `calendarId`. Číslo kalendáře platí jen pro daný telefon, zálohuje se jeho účet a název.
 - Okno termínu je společné pro přehled i kartu klientky (`ui/AppointmentDialog.kt`). `bookingReturn` v `MainActivity`
   určuje, kam se vrátit po úpravě.
 
-Přehled *Chemie na období* je také `HorizontalPager` podle `Weeks`. Týden, odscrollování a načtené plány drží
+Přehled *Chemie na období* je také `HorizontalPager`. Stránky určuje `ChemPaging` (core, testy `ChemPeriodsTest`): týdny podle
+`Weeks`, 1 až 3 měsíce od dne, který byl při přepnutí první zobrazený. Období, odscrollování a načtené plány drží
 `ChemPlanState` v `HairmonyRoot`, takže přežijí zápis chemie; nové otevření z přehledu začne příštím týdnem.
+
+## Nastavení, ceník a běžný týden
+
+- `ui/SettingsScreen.kt` je nabídka (`SettingsSection`) a společné prvky, části jsou v `SettingsSections.kt`, `DataSettings.kt`,
+  `PriceListSettings.kt`, `WeekHoursSettings.kt` a `SyncSettings.kt`. Upozornění na přehledu otevírají rovnou svou část.
+- **Ceník** drží `CatalogStore`: základ ze `sluzby.json` a přes něj úpravy z Nastavení (`CatalogEdits` v core, testy
+  `CatalogEditsTest`). Ukládají se jen upravené položky, klíč `ukon:<id>` (celý úkon jako JSON) a `doba:<1–7>` (den v týdnu).
+  Změna v `sluzby.json` se tak v telefonu projeví jen u položek, které v Nastavení nikdo nezměnil.
+- Ceník se za běhu mění, proto se nikde nesmí držet kopie: `container.catalog.current`, na obrazovkách `flow`.
+- Vlastní úkony mají ID `vlastni_…`. Nejdou smazat, jen skrýt (`Service.hidden`), protože na ně odkazují uložené termíny.
+  Do součtů chemie se nepočítají, druh chemie se určuje podle ID úkonů ze `sluzby.json`.
+- Upravený den v týdnu má obecné části dne (`DaySchedule.generalParts`), stejně jako výjimka pro konkrétní den.
 
 ## Jak se počítá termín
 
@@ -93,7 +106,7 @@ působení. Termín projde, když:
 
 ### Pracovní doba pro konkrétní dny
 
-`DaySchedule` (core, `WorkHours.kt`, testy `WorkHoursTest`) spojuje běžný týden z ceníku (`WeekSchedule`)
+`DaySchedule` (core, `WorkHours.kt`, testy `WorkHoursTest`) spojuje běžný týden (`WeekSchedule`, ceník s úpravami z Nastavení)
 s výjimkami podle data. Výjimka nahrazuje celý den, prázdný seznam = zavřeno. `SlotFinder` dostane výjimky
 při vytvoření (`BookingViewModel.loadGrid`). Změněný den má obecné části dne (dopoledne do 12, odpoledne do 17,
 večer), aby se žádný začátek mimo obvyklou dobu neztratil z mřížky.
@@ -259,6 +272,10 @@ Kód: `core/.../Sync.kt` (slučování, testy `SyncTest`), `app/.../sync/` (test
   nastavení. Změny se nehlásí z jednotlivých míst aplikace: `SyncEngine.detect` porovná data s otisky z minula (`sync_marks`),
   takže nová funkce, která zapisuje do databáze, se synchronizuje sama. **Nový sloupec nebo tabulku je ale potřeba přidat do
   `SyncData`.** U záznamu platí nejnovější změna, smazání se pamatuje. Odeslaná SMS zůstane odeslaná.
+- **Ceník, běžný týden a vybrané kalendáře** jsou druh záznamu `konfigurace` (`SyncData.CONFIG`). Starší verze aplikace ho přeskočí
+  a po aktualizaci převezme. Nové nastavení proto přidávejte sem, ne do `nastaveni`: tam by si ho starší verze zapamatovala
+  jako smazané. Kalendář se ukládá jako `účet|název` a použije se jen v telefonu, kde ještě žádný vybraný není
+  (`AppContainer.adoptCalendars`). Obnova kopie z doby před úpravou ceníku vrátí i tehdejší ceník.
 - **Spouštění:** `SyncWorker.soon` 3 s po změně, každých 15 minut na pozadí, každých 30 s v otevřené aplikaci a před odesláním připomínek.
 - **SMS:** připomínky posílá jen telefon `DeviceStore.smsDevice` (první připojený, jde přepnout).
 - **Kalendář:** událost zapisuje telefon, který termín uložil (`Appointment.calendarDevice`), ostatní si ji najdou podle značky
@@ -299,7 +316,7 @@ přes které nepůjde další aktualizace.
 
 ## Omezení MVP a další etapy
 
-- Ceník a pracovní dobu zatím nejde měnit v aplikaci, mění se v `sluzby.json` (nová verze aplikace).
+- V aplikaci nejde měnit pravidla (překryv v působení, koeficient barvení s melírem, čas připomínky, balíčky), jsou v `sluzby.json`.
 - Termín nejde přesunout, jen zrušit a zapsat znovu.
 - Kartotéka je zatím jen pro čtení a vzniká importem. Nové termíny z aplikace se v kartě ukážou podle telefonu.
 - Etapa 2: úpravy kartotéky v aplikaci, receptura k novému termínu, výpočet ceny ze skutečných úkonů,

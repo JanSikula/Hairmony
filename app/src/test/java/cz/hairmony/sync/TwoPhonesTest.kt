@@ -2,9 +2,10 @@ package cz.hairmony.sync
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import cz.hairmony.core.CatalogParser
+import cz.hairmony.core.CatalogEdits
 import cz.hairmony.core.ChemRow
 import cz.hairmony.core.ChemType
+import cz.hairmony.core.HairLength
 import cz.hairmony.core.ImportedClient
 import cz.hairmony.core.ImportedHistory
 import cz.hairmony.core.ImportReport
@@ -25,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.random.Random
@@ -302,6 +304,57 @@ class TwoPhonesTest {
         assertEquals(1, google.events.size)
     }
 
+    private fun setPrice(p: FakePhone, id: String, price: Int) {
+        val s = p.catalog.current.service(id)
+        p.catalog.set(CatalogEdits.serviceKey(id), CatalogEdits.encode(s.copy(priceByLength = s.priceByLength + (HairLength.SHORT to price))))
+    }
+
+    private fun price(p: FakePhone, id: String) = p.catalog.current.service(id).priceByLength[HairLength.SHORT]
+
+    @Test
+    fun `cenik a bezny tyden se prenesou a jdou vratit`() = runBlocking {
+        val original = a.catalog.base
+        connect()
+        setPrice(a, "strih", 290)
+        b.catalog.set(CatalogEdits.hoursKey(DayOfWeek.MONDAY), "09:00-12:00")
+        setPrice(b, "myti", 70)
+        settle()
+        assertEquals(290, price(b, "strih"))
+        assertEquals(70, price(a, "myti"))
+        assertEquals(listOf(TimeRange(LocalTime.of(9, 0), LocalTime.of(12, 0))), a.catalog.current.schedule.hoursFor(DayOfWeek.MONDAY))
+        assertSame()
+
+        // Původní hodnoty v jednom telefonu platí i v druhém.
+        b.catalog.set(CatalogEdits.serviceKey("strih"), null)
+        a.catalog.set(CatalogEdits.serviceKey("myti"), null)
+        a.catalog.set(CatalogEdits.hoursKey(DayOfWeek.MONDAY), null)
+        settle()
+        assertEquals(original, a.catalog.current)
+        assertEquals(original, b.catalog.current)
+    }
+
+    @Test
+    fun `novy telefon prevezme cenik a obnova vrati starsi`() = runBlocking {
+        a.appointments.create(appointment("Nováková"))
+        setPrice(a, "strih", 290)
+        a.settings.calendarRef = "salon@example.com|Kadeřnictví"
+        a.sync.enable(replaceLocal = false)
+        val file = a.sync.exportFile()
+        setPrice(b, "myti", 1)
+        b.sync.enable(replaceLocal = true)
+        assertEquals(290, price(b, "strih"))
+        assertEquals(b.catalog.base.service("myti"), b.catalog.current.service("myti"))
+        assertEquals("salon@example.com|Kadeřnictví", b.settings.calendarRef)
+
+        setPrice(a, "strih", 350)
+        settle()
+        assertEquals(350, price(b, "strih"))
+        a.sync.importFile(file)
+        settle()
+        assertEquals(290, price(a, "strih"))
+        assertEquals(290, price(b, "strih"))
+    }
+
     private val sms = mutableListOf<String>()
     private val sender = object : SmsSender(context) {
         override fun send(number: String, text: String) {
@@ -311,8 +364,7 @@ class TwoPhonesTest {
 
     /** Připomínky zítřejších termínů v 17:00. */
     private fun reminders(p: FakePhone): ReminderService {
-        val catalog = CatalogParser.parse(context.assets.open("sluzby.json").bufferedReader().readText())
-        return ReminderService(p.db.appointments(), p.settings, sender, catalog, p.device) { p.sync() }
+        return ReminderService(p.db.appointments(), p.settings, sender, p.catalog.base.rules.reminderTime, p.device) { p.sync() }
     }
 
     @Test

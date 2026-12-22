@@ -134,6 +134,12 @@ fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () ->
             if (items.isEmpty()) {
                 Text("Vyberte, co se bude dělat, nebo přidejte úkon.", style = MaterialTheme.typography.bodyMedium)
             }
+            if (vm.hasUnknownService) {
+                Text(
+                    "Termín má i úkon, který už v ceníku není. Do ceny a délky se nepočítá.",
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             items.forEach { item ->
                 val s = vm.catalog.service(item.serviceId)
                 val available = s.isAvailableFor(vm.length)
@@ -196,7 +202,7 @@ fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () ->
             Box {
                 OutlinedButton(onClick = { menuOpen = true }) { Text("+ Přidat další úkon") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    vm.catalog.services.filter { it.isAvailableFor(vm.length) && items.none { i -> i.serviceId == it.id } }.forEach { s ->
+                    vm.catalog.services.filter { !it.hidden && it.isAvailableFor(vm.length) && items.none { i -> i.serviceId == it.id } }.forEach { s ->
                         DropdownMenuItem(
                             text = { Text(s.name) },
                             onClick = {

@@ -8,6 +8,7 @@ import cz.hairmony.core.SyncRecord
 import cz.hairmony.data.AppDatabase
 import cz.hairmony.data.AppSettings
 import cz.hairmony.data.Appointment
+import cz.hairmony.data.CatalogStore
 import cz.hairmony.data.ChemistryRow
 import cz.hairmony.data.Client
 import cz.hairmony.data.ClientNote
@@ -38,6 +39,7 @@ class SyncData(
     private val db: AppDatabase,
     private val settings: AppSettings,
     private val workHours: WorkHoursStore,
+    private val catalog: CatalogStore,
     private val device: DeviceStore,
 ) {
     private val dao = db.sync()
@@ -65,6 +67,9 @@ class SyncData(
         }
         settings.toMap().forEach { (k, v) -> out[SyncKey(SETTING, k)] = buildJsonObject { put("hodnota", v) } }
         workHours.toMap().forEach { (k, v) -> out[SyncKey(WORK_HOURS, k)] = buildJsonObject { put("hodnota", v) } }
+        (catalog.toMap() + settings.calendarRefs()).forEach { (k, v) ->
+            out[SyncKey(CONFIG, k)] = buildJsonObject { put("hodnota", v) }
+        }
         if (device.smsDevice.isNotEmpty()) {
             out[SMS_DEVICE] = buildJsonObject {
                 put("telefon", device.smsDevice)
@@ -84,6 +89,7 @@ class SyncData(
         val failed = HashSet<SyncKey>()
         val hours = workHours.toMap().toMutableMap()
         var hoursChanged = false
+        val prices = HashMap<String, String?>()
         // Seřazené, aby klientky se stejným klíčem dostaly v každém telefonu stejné pořadí.
         records.toSortedMap().forEach { (key, r) ->
             val body = r.body
@@ -104,6 +110,14 @@ class SyncData(
                         if (body == null) hours.remove(key.uid) else hours[key.uid] = body.text("hodnota")
                         hoursChanged = true
                     }
+                    CONFIG -> {
+                        val value = body?.text("hodnota")
+                        when {
+                            // Úprava ceníku nebo běžného týdne (klíč s dvojtečkou), jinak vybraný kalendář.
+                            ':' !in key.uid -> settings.setCalendarRef(key.uid, value.orEmpty())
+                            else -> prices[key.uid] = value
+                        }
+                    }
                     SMS_DEVICE.kind -> body?.let {
                         device.smsDevice = it.text("telefon")
                         device.smsDeviceName = it.text("nazev")
@@ -117,6 +131,7 @@ class SyncData(
             }
         }
         if (hoursChanged) workHours.replaceAll(hours)
+        catalog.update(prices)
         return failed
     }
 
@@ -365,8 +380,14 @@ class SyncData(
         const val CHEMISTRY = "chemie"
         const val SETTING = "nastaveni"
         const val WORK_HOURS = "pracovniDoba"
+
+        /**
+         * Ceník, běžný týden a vybrané kalendáře. Vlastní druh, ne [SETTING]: starší verze aplikace neznámý druh
+         * přeskočí a po aktualizaci ho převezme, neznámé nastavení by si zapamatovala jako smazané.
+         */
+        const val CONFIG = "konfigurace"
         val SMS_DEVICE = SyncKey("telefon", "sms")
-        private val DATA_KINDS = setOf(APPOINTMENT, CLIENT, CHEMISTRY, WORK_HOURS)
+        private val DATA_KINDS = setOf(APPOINTMENT, CLIENT, CHEMISTRY, WORK_HOURS, CONFIG)
     }
 }
 

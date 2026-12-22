@@ -73,6 +73,9 @@ import java.time.YearMonth
 /** Kolik měsíců dopředu jde pracovní dobu měnit. */
 private const val WORK_HOURS_MONTHS = 24
 
+/** Kolik termínů mimo pracovní dobu se v upozornění vypíše. */
+private const val MAX_OUTSIDE = 8
+
 /** Pracovní doba po dnech: měsíční přehled s označenými změněnými dny, klepnutím se den upraví. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,7 +83,8 @@ fun WorkHoursScreen(onBack: () -> Unit) {
     val container = (LocalContext.current.applicationContext as HairmonyApp).container
     val exceptions by container.workHours.exceptions.collectAsState()
     val holidays by container.holidays.days.collectAsState()
-    val schedule = remember(exceptions, holidays) { DaySchedule(container.catalog.schedule, exceptions, holidays) }
+    val catalog by container.catalog.flow.collectAsState()
+    val schedule = remember(catalog, exceptions, holidays) { DaySchedule(catalog.schedule, exceptions, holidays) }
     val today = remember { LocalDate.now() }
     val firstMonth = remember { YearMonth.from(today) }
     val pager = rememberPagerState(pageCount = { WORK_HOURS_MONTHS })
@@ -282,24 +286,57 @@ private fun DayHoursDialog(
 ) {
     val container = (LocalContext.current.applicationContext as HairmonyApp).container
     val usual = schedule.usualHours(date)
-    val ranges = remember(date) {
-        mutableStateListOf<Pair<LocalTime, LocalTime>>().apply { addAll(schedule.hoursFor(date).map { it.from to it.to }) }
-    }
-    // Index úseku a true = mění se začátek, false = konec.
-    var picking by remember(date) { mutableStateOf<Pair<Int, Boolean>?>(null) }
     var appointments by remember(date) { mutableStateOf<List<Appointment>>(emptyList()) }
     LaunchedEffect(date) {
         appointments = withContext(Dispatchers.IO) {
             container.db.appointments().inRange(date.atStartOfDay().toKey(), date.plusDays(1).atStartOfDay().toKey())
         }
     }
+    HoursDialog(
+        title = "${date.dayOfWeek.longCz} ${date.shortDate()} ${date.year}",
+        subtitle = schedule.holiday(date)?.let { "Svátek: $it, nepracuje se" } ?: "Obvykle: ${usual.hoursLabel()}",
+        initial = schedule.hoursFor(date),
+        // O svátku se nabídne běžná doba toho dne v týdnu.
+        offered = schedule.week.hoursFor(date.dayOfWeek),
+        outside = { hours -> if (hours == usual) emptyList() else appointments.outside(hours) },
+        resetLabel = "Vrátit obvyklou dobu".takeIf { schedule.isChanged(date) },
+        onReset = { onSave(usual) },
+        onSave = onSave,
+        onDismiss = onDismiss,
+    )
+}
+
+/** Termíny, které se do pracovní doby [hours] nevejdou. */
+internal fun List<Appointment>.outside(hours: List<TimeRange>): List<Appointment> =
+    filter { !WorkHours.covers(hours, it.start.toLocalDate(), Interval(it.start, it.end)) }
+
+/** Úprava pracovních úseků jednoho dne, konkrétního nebo v běžném týdnu. */
+@Composable
+internal fun HoursDialog(
+    title: String,
+    subtitle: String,
+    initial: List<TimeRange>,
+    /** Doba nabídnutá po zapnutí zavřeného dne. */
+    offered: List<TimeRange>,
+    /** Objednané termíny, které by byly mimo zadanou dobu. */
+    outside: (List<TimeRange>) -> List<Appointment>,
+    resetLabel: String?,
+    onReset: () -> Unit,
+    onSave: (List<TimeRange>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val ranges = remember {
+        mutableStateListOf<Pair<LocalTime, LocalTime>>().apply { addAll(initial.map { it.from to it.to }) }
+    }
+    // Index úseku a true = mění se začátek, false = konec.
+    var picking by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
     val error = WorkHours.error(ranges)
     val hours = if (error == null) WorkHours.normalize(ranges.map { TimeRange(it.first, it.second) }) else null
 
     fun addRange() {
         val last = ranges.maxOfOrNull { it.second }
         ranges += when {
-            last == null -> usual.firstOrNull()?.let { it.from to it.to } ?: (LocalTime.of(8, 0) to LocalTime.of(12, 0))
+            last == null -> offered.firstOrNull()?.let { it.from to it.to } ?: (LocalTime.of(8, 0) to LocalTime.of(12, 0))
             last < LocalTime.of(21, 0) -> last.plusHours(1) to last.plusHours(2)
             else -> last to LocalTime.of(23, 59)
         }
@@ -307,13 +344,10 @@ private fun DayHoursDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${date.dayOfWeek.longCz} ${date.shortDate()} ${date.year}") },
+        title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    schedule.holiday(date)?.let { "Svátek: $it, nepracuje se" } ?: "Obvykle: ${usual.hoursLabel()}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Pracuje se", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
                     Switch(
@@ -321,9 +355,7 @@ private fun DayHoursDialog(
                         onCheckedChange = { open ->
                             ranges.clear()
                             if (open) {
-                                // O svátku se nabídne běžná doba toho dne v týdnu.
-                                val week = schedule.week.hoursFor(date.dayOfWeek)
-                                if (week.isEmpty()) addRange() else ranges.addAll(week.map { it.from to it.to })
+                                if (offered.isEmpty()) addRange() else ranges.addAll(offered.map { it.from to it.to })
                             }
                         },
                     )
@@ -348,22 +380,19 @@ private fun DayHoursDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
                 // Už objednané termíny se změnou nehýbou, jen se na ně upozorní.
-                val outside = if (hours == null || hours == usual) {
-                    emptyList()
-                } else {
-                    appointments.filter { !WorkHours.covers(hours, date, Interval(it.start, it.end)) }
-                }
-                if (outside.isNotEmpty()) {
+                val late = hours?.let(outside).orEmpty()
+                if (late.isNotEmpty()) {
+                    val several = late.map { it.start.toLocalDate() }.distinct().size > 1
                     Text(
                         "Mimo tuto dobu už jsou objednané termíny (zůstanou, jak jsou):\n" +
-                            outside.joinToString("\n") { "${it.start.time()}–${it.end.time()} ${it.clientName}" },
+                            late.take(MAX_OUTSIDE).joinToString("\n") {
+                                (if (several) "${it.start.toLocalDate().shortDate()} " else "") + "${it.start.time()}–${it.end.time()} ${it.clientName}"
+                            } + if (late.size > MAX_OUTSIDE) "\na další (${late.size - MAX_OUTSIDE})" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
-                if (schedule.isChanged(date)) {
-                    OutlinedButton(onClick = { onSave(usual) }) { Text("Vrátit obvyklou dobu") }
-                }
+                resetLabel?.let { OutlinedButton(onClick = onReset) { Text(it) } }
             }
         },
         confirmButton = {

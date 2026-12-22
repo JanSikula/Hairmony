@@ -7,6 +7,7 @@ import cz.hairmony.data.AppSettings
 import cz.hairmony.data.Appointment
 import cz.hairmony.data.AppointmentRepository
 import cz.hairmony.data.CalendarRepository
+import cz.hairmony.data.CatalogStore
 import cz.hairmony.data.WorkHoursStore
 import java.io.IOException
 import java.time.LocalDate
@@ -104,9 +105,10 @@ class FakePhone(context: Context, name: String, val cloud: FakeCloud, google: Fa
     val device = DeviceStore(context, "sync-$name")
     val settings = AppSettings(context, "settings-$name").apply { calendarId = 1 }
     val hours = WorkHoursStore(context, "hours-$name")
+    val catalog = CatalogStore(context, "cenik-$name")
     val calendar = FakeCalendar(context, google, offset)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings, db.sync(), device)
-    val data = SyncData(db, settings, hours, device)
+    val data = SyncData(db, settings, hours, catalog, device)
     val sync = SyncManager(db, data, device, cloud, { appointments.syncCalendar() }, clock).also { it.watchDatabase { } }
 
     /** Totéž co změna dat ohlášená databází, v testu hned. */

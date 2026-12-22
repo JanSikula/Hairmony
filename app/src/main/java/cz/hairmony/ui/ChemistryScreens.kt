@@ -1,5 +1,6 @@
 package cz.hairmony.ui
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -38,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -46,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import cz.hairmony.AppContainer
 import cz.hairmony.HairmonyApp
 import cz.hairmony.core.ChemKeys
+import cz.hairmony.core.ChemPaging
+import cz.hairmony.core.ChemPeriod
 import cz.hairmony.core.ChemPlan
 import cz.hairmony.core.ChemRow
 import cz.hairmony.core.ChemType
@@ -329,28 +335,46 @@ private fun SmallField(
     )
 }
 
-/** Plán jednoho týdne a k jeho termínům úkony s recepturou, aby šlo otevřít zápis chemie. */
-class ChemWeek(val plan: ChemPlan, val targets: Map<Pair<String, LocalDateTime>, ChemTarget>)
+/** Plán jednoho období a k jeho termínům úkony s recepturou, aby šlo otevřít zápis chemie. */
+class ChemPage(val plan: ChemPlan, val targets: Map<Pair<String, LocalDateTime>, ChemTarget>)
 
 /**
- * Stav přehledu chemie. Drží ho hlavní obrazovka aplikace, aby po návratu ze zápisu chemie zůstal
- * zobrazený týden i odscrollování. Stránka je číslo týdne z [Weeks].
+ * Stav přehledu chemie. Drží ho hlavní obrazovka aplikace, aby po návratu ze zápisu chemie zůstalo
+ * zobrazené období i odscrollování. Stránky období určuje [ChemPaging].
  */
-class ChemPlanState(val pager: PagerState) {
-    val weeks = mutableStateMapOf<Int, ChemWeek>()
+class ChemPlanState(pagingState: MutableState<ChemPaging>, val pager: PagerState) {
+    var paging by pagingState
+        private set
+    val pages = mutableStateMapOf<Int, ChemPage>()
     private val listStates = HashMap<Int, LazyListState>()
 
     fun listState(page: Int): LazyListState = listStates.getOrPut(page) { LazyListState() }
+
+    /** Změní délku období, začátek zůstane. */
+    fun show(period: ChemPeriod) {
+        if (period != paging.period) paging = paging.switchTo(period, pager.currentPage)
+    }
 }
+
+private val pagingSaver = listSaver<ChemPaging, Any>(
+    save = { listOf(it.period.name, it.anchor.toEpochDay()) },
+    restore = { ChemPaging(ChemPeriod.valueOf(it[0] as String), LocalDate.ofEpochDay(it[1] as Long)) },
+)
 
 /** [visit] se změní při každém novém otevření z přehledu: začne se zase příštím týdnem. */
 @Composable
 fun rememberChemPlanState(visit: Int): ChemPlanState = key(visit) {
-    val pager = rememberPagerState(initialPage = Weeks.pageOf(LocalDate.now()) + 1) { Weeks.COUNT }
-    remember(pager) { ChemPlanState(pager) }
+    val paging = rememberSaveable(stateSaver = pagingSaver) {
+        mutableStateOf(ChemPaging(ChemPeriod.WEEK, LocalDate.now().plusWeeks(1)))
+    }
+    key(paging.value) {
+        val current = paging.value
+        val pager = rememberPagerState(initialPage = current.initialPage) { current.count }
+        remember(pager) { ChemPlanState(paging, pager) }
+    }
 }
 
-/** Naplánovaná chemie po týdnech, výchozí je příští týden. Týdny se listují přetažením nebo šipkami. */
+/** Naplánovaná chemie na týden nebo 1 až 3 měsíce, výchozí je příští týden. Listuje se přetažením nebo šipkami. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChemistryPlanScreen(state: ChemPlanState, onBack: () -> Unit, onOpen: (ChemTarget) -> Unit) {
@@ -358,7 +382,8 @@ fun ChemistryPlanScreen(state: ChemPlanState, onBack: () -> Unit, onOpen: (ChemT
     val scope = rememberCoroutineScope()
     val pager = state.pager
     val page = pager.currentPage
-    val monday = Weeks.mondayOf(page)
+    val paging = state.paging
+    val weekly = paging.period == ChemPeriod.WEEK
 
     Scaffold(
         topBar = {
@@ -371,43 +396,60 @@ fun ChemistryPlanScreen(state: ChemPlanState, onBack: () -> Unit, onOpen: (ChemT
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ChemPeriod.entries.forEach { p ->
+                    FilterChip(
+                        selected = p == paging.period,
+                        onClick = { state.show(p) },
+                        label = { Text(p.label) },
+                        colors = blueChipColors(),
+                    )
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
                 IconButton(onClick = { scope.launch { pager.animateScrollToPage(page - 1) } }, enabled = page > 0) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Předchozí týden")
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = if (weekly) "Předchozí týden" else "Předchozí období")
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        when (page - Weeks.pageOf(LocalDate.now())) {
-                            1 -> "Příští týden"
-                            0 -> "Tento týden"
+                        when {
+                            !weekly -> paging.period.label
+                            page - Weeks.pageOf(LocalDate.now()) == 1 -> "Příští týden"
+                            page == Weeks.pageOf(LocalDate.now()) -> "Tento týden"
                             else -> "Týden"
                         },
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    Text(weekLabel(monday), style = MaterialTheme.typography.bodySmall)
+                    Text(periodLabel(paging.from(page), paging.until(page).minusDays(1)), style = MaterialTheme.typography.bodySmall)
                 }
-                IconButton(onClick = { scope.launch { pager.animateScrollToPage(page + 1) } }, enabled = page < Weeks.COUNT - 1) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Další týden")
+                IconButton(onClick = { scope.launch { pager.animateScrollToPage(page + 1) } }, enabled = page < paging.count - 1) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = if (weekly) "Další týden" else "Další období")
                 }
             }
-            // Sousední týdny se načtou dopředu, aby byly při přetažení hned vidět.
+            // Sousední období se načtou dopředu, aby byla při přetažení hned vidět.
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.Top,
                 beyondViewportPageCount = 1,
             ) { p ->
-                // Dřív načtený týden se ukáže hned a na pozadí obnoví (po zápisu chemie).
-                LaunchedEffect(p) { state.weeks[p] = withContext(Dispatchers.IO) { loadChemWeek(container, Weeks.mondayOf(p)) } }
-                ChemWeekPage(state.weeks[p], state.listState(p), onOpen)
+                // Dřív načtené období se ukáže hned a na pozadí obnoví (po zápisu chemie).
+                LaunchedEffect(state, p) {
+                    state.pages[p] = withContext(Dispatchers.IO) { loadChemPage(container, paging.from(p), paging.until(p)) }
+                }
+                ChemPlanPage(state.pages[p], state.listState(p), onOpen)
             }
         }
     }
 }
 
-private suspend fun loadChemWeek(container: AppContainer, from: LocalDate): ChemWeek {
+/** Termíny s chemií od [from] do dne před [until]. */
+private suspend fun loadChemPage(container: AppContainer, from: LocalDate, until: LocalDate): ChemPage {
     val fromKey = from.atStartOfDay().toKey()
-    val toKey = from.plusDays(7).atStartOfDay().toKey()
+    val toKey = until.atStartOfDay().toKey()
     val planned = mutableListOf<Pair<PlannedVisit, ChemTarget>>()
     container.db.appointments().inRange(fromKey, toKey).forEach { a ->
         val ids = decodeItems(a.items).map { it.serviceId }
@@ -423,19 +465,19 @@ private suspend fun loadChemWeek(container: AppContainer, from: LocalDate): Chem
         planned += PlannedVisit(tg.clientKey, c.name, v.start, ids, v.servicesLabel) to tg
     }
     val plan = ChemistryPlanner.plan(planned.map { it.first }, container.db.chemistry().allVisits())
-    return ChemWeek(plan, planned.associate { (pv, tg) -> (pv.clientKey to pv.start) to tg })
+    return ChemPage(plan, planned.associate { (pv, tg) -> (pv.clientKey to pv.start) to tg })
 }
 
 @Composable
-private fun ChemWeekPage(week: ChemWeek?, listState: LazyListState, onOpen: (ChemTarget) -> Unit) {
-    if (week == null || week.plan.lines.isEmpty()) {
+private fun ChemPlanPage(page: ChemPage?, listState: LazyListState, onOpen: (ChemTarget) -> Unit) {
+    if (page == null || page.plan.lines.isEmpty()) {
         Text(
-            if (week == null) "Načítám…" else "V tomto týdnu nejsou objednané úkony s chemií (barvení, melír, trvalá).",
+            if (page == null) "Načítám…" else "V tomto období nejsou objednané úkony s chemií (barvení, melír, trvalá).",
             modifier = Modifier.fillMaxSize().padding(16.dp),
         )
         return
     }
-    val p = week.plan
+    val p = page.plan
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -468,7 +510,7 @@ private fun ChemWeekPage(week: ChemWeek?, listState: LazyListState, onOpen: (Che
         }
         item { PlanSection("Klienti") }
         items(p.lines, key = { "l${it.visit.clientKey}${it.visit.start}${it.type}" }) { l ->
-            val tg = week.targets[l.visit.clientKey to l.visit.start]
+            val tg = page.targets[l.visit.clientKey to l.visit.start]
             Card(
                 onClick = { tg?.let(onOpen) },
                 modifier = Modifier.fillMaxWidth(),

@@ -54,6 +54,12 @@ fun HairmonyRoot() {
     val booking: BookingViewModel = viewModel()
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var clientId by rememberSaveable { mutableLongStateOf(0L) }
+    // Část nastavení, která se má otevřít rovnou (null = nabídka).
+    var settingsSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    fun openSettings(section: SettingsSection?) {
+        settingsSection = section
+        screen = Screen.SETTINGS
+    }
     val home = rememberHomeState()
     var chemTarget by rememberSaveable(stateSaver = ChemTarget.Saver) { mutableStateOf<ChemTarget?>(null) }
     var chemPlanVisit by rememberSaveable { mutableIntStateOf(0) }
@@ -94,7 +100,7 @@ fun HairmonyRoot() {
                 bookingReturn = Screen.HOME
                 screen = Screen.NEW
             },
-            onSettings = { screen = Screen.SETTINGS },
+            onSettings = ::openSettings,
             onClients = { screen = Screen.CLIENTS },
             onEdit = ::openEdit,
             onChemistry = ::openChemistry,
@@ -124,7 +130,7 @@ fun HairmonyRoot() {
             onBack = { screen = Screen.SLOTS },
             onBooked = { screen = bookingReturn },
         )
-        Screen.SETTINGS -> SettingsScreen(onBack = { screen = Screen.HOME })
+        Screen.SETTINGS -> SettingsScreen(settingsSection, onBack = { screen = Screen.HOME })
         Screen.CLIENTS -> saved.SaveableStateProvider(Screen.CLIENTS) {
             ClientsScreen(
                 onBack = { screen = Screen.HOME },
@@ -132,7 +138,7 @@ fun HairmonyRoot() {
                     clientId = it
                     screen = Screen.CLIENT
                 },
-                onSettings = { screen = Screen.SETTINGS },
+                onSettings = { openSettings(SettingsSection.HISTORY) },
             )
         }
         Screen.CLIENT -> ClientDetailScreen(

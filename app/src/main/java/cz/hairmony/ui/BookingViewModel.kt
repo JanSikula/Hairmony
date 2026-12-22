@@ -52,11 +52,18 @@ sealed interface GridUi {
 /** Rozpracovaný nový termín: klientka, úkony a hledání volného času. */
 class BookingViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as HairmonyApp).container
-    val catalog = container.catalog
+
+    /** Platný ceník; změní se hned i při úpravě přijaté z druhého telefonu. */
+    var catalog by mutableStateOf(container.catalog.current)
+        private set
+
+    init {
+        viewModelScope.launch { container.catalog.flow.collect { catalog = it } }
+    }
 
     /** Pracovní doba i s výjimkami pro konkrétní dny. */
     val schedule: DaySchedule get() = DaySchedule(catalog.schedule, container.workHours.exceptions.value, container.holidays.days.value)
-    private val calculator = PriceCalculator(catalog)
+    private val calculator get() = PriceCalculator(catalog)
 
     var clientName by mutableStateOf("")
     var phone by mutableStateOf("")
@@ -87,8 +94,11 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         get() {
             val combo = comboItems
             val ids = combo.map { it.serviceId }.toSet()
-            return ItemsOrder.sort(combo + extras.filter { it.serviceId !in ids }, catalog)
+            return ItemsOrder.sort(combo + extras.filter { it.serviceId !in ids && catalog.findService(it.serviceId) != null }, catalog)
         }
+
+    /** Termín má úkon, který v ceníku není (ceník obnovený ze starší zálohy). Do ceny a délky se nepočítá. */
+    val hasUnknownService: Boolean get() = extras.any { catalog.findService(it.serviceId) == null }
 
     /** Upravovaný termín, nebo null u nového. */
     var editing by mutableStateOf<Appointment?>(null)

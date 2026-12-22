@@ -29,7 +29,7 @@ data class Caller(val number: String, val clients: List<CallerClient>)
 class CallerLookup(
     private val clients: ClientDao,
     private val appointments: AppointmentDao,
-    private val catalog: Catalog,
+    private val catalogNow: () -> Catalog,
 ) {
     suspend fun find(number: String, now: LocalDateTime = LocalDateTime.now()): Caller {
         val booked = appointments.forPhone(number)
@@ -48,7 +48,7 @@ class CallerLookup(
     }
 
     private fun client(name: String, phone: String, visits: List<VisitSource>, now: LocalDateTime): CallerClient {
-        val t = TakeoverBuilder.latest(visits, now, catalog)
+        val t = TakeoverBuilder.latest(visits, now, catalogNow())
         return CallerClient(
             name = name,
             phone = phone,

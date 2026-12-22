@@ -17,7 +17,10 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-data class CalendarInfo(val id: Long, val name: String, val account: String)
+data class CalendarInfo(val id: Long, val name: String, val account: String) {
+    /** Označení stejné ve všech telefonech, na rozdíl od [id]. */
+    val ref: String get() = "$account|$name"
+}
 
 /** Událost zapsaná v kalendáři mimo aplikaci (ručně nebo importem). */
 data class CalendarEntry(

@@ -29,13 +29,13 @@ class FutureMigration(
     private val clients: ClientDao,
     private val appointmentDao: AppointmentDao,
     private val appointments: AppointmentRepository,
-    private val catalog: Catalog,
+    private val catalogNow: () -> Catalog,
 ) {
-    private val calculator = PriceCalculator(catalog)
-
     suspend fun pending(now: LocalDateTime = LocalDateTime.now()): List<HistoryVisit> = clients.futureVisits(now.toKey())
 
     suspend fun migrate(now: LocalDateTime = LocalDateTime.now()): MigrationResult {
+        val catalog = catalogNow()
+        val calculator = PriceCalculator(catalog)
         var created = 0
         var skipped = 0
         var withoutCalendar = 0

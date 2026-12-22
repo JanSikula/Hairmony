@@ -62,7 +62,8 @@ import java.time.LocalDate
 @Composable
 fun HomeScreen(
     onNew: () -> Unit,
-    onSettings: () -> Unit,
+    /** Nastavení, případně rovnou jeho část. */
+    onSettings: (SettingsSection?) -> Unit,
     onClients: () -> Unit,
     onEdit: (Appointment) -> Unit,
     onChemistry: (ChemTarget) -> Unit,
@@ -78,14 +79,16 @@ fun HomeScreen(
     val list = home.appointments
     val exceptions by container.workHours.exceptions.collectAsState()
     val holidays by container.holidays.days.collectAsState()
-    val schedule = remember(exceptions, holidays) { DaySchedule(container.catalog.schedule, exceptions, holidays) }
+    val catalog by container.catalog.flow.collectAsState()
+    val schedule = remember(catalog, exceptions, holidays) { DaySchedule(catalog.schedule, exceptions, holidays) }
     val syncOn by container.device.enabledFlow.collectAsState()
     val syncStatus by container.sync.status.collectAsState()
     var selected by remember { mutableStateOf<Appointment?>(null) }
     var selectedEntry by remember { mutableStateOf<CalendarEntry?>(null) }
     var selectedExtra by remember { mutableStateOf<ExtraEntry?>(null) }
     // Kalendář navíc se vybírá v Nastavení, tady se jen zobrazuje nebo skrývá.
-    val extraId = remember { settings.extraCalendarId }
+    var extraId by remember { mutableStateOf(settings.extraCalendarId) }
+    var calendarId by remember { mutableStateOf(settings.calendarId) }
     var extraShown by remember { mutableStateOf(settings.extraCalendarShown) }
     // Každé oprávnění zvlášť: odmítnutí SMS nesmí blokovat kalendář a naopak.
     val calendarPerm = rememberPermissionRequest(CALENDAR_PERMISSIONS, CALENDAR_SETTINGS_HINT)
@@ -95,21 +98,27 @@ fun HomeScreen(
     LaunchedEffect(smsPerm.granted) { withContext(Dispatchers.IO) { container.reminders.sendDue() } }
     // Budoucí termíny, které ve vybraném kalendáři chybí (např. kalendář vybraný až později), se dopíšou.
     LaunchedEffect(calendarPerm.granted) {
-        if (calendarPerm.granted) withContext(Dispatchers.IO) { runCatching { container.appointments.syncCalendar(LocalDate.now()) } }
+        if (!calendarPerm.granted) return@LaunchedEffect
+        // Nový telefon: kalendáře vybrané podle zálohy.
+        if (withContext(Dispatchers.IO) { container.adoptCalendars() }) {
+            calendarId = settings.calendarId
+            extraId = settings.extraCalendarId
+        }
+        withContext(Dispatchers.IO) { runCatching { container.appointments.syncCalendar(LocalDate.now()) } }
     }
     LaunchedEffect(calendarPerm.granted, home.resumes) {
         if (calendarPerm.granted) withContext(Dispatchers.IO) { container.holidays.refresh() }
     }
     // Události z kalendářů pro zobrazený týden a jeho sousedy, aby byly při listování hned vidět.
     val page = home.pager.currentPage
-    LaunchedEffect(calendarPerm.granted, list, page, home.resumes) {
+    LaunchedEffect(calendarPerm.granted, list, page, home.resumes, calendarId, extraId) {
         val pages = (page - 1..page + 1).filter { it in 0 until Weeks.COUNT }
         val from = Weeks.mondayOf(pages.first())
         val to = Weeks.mondayOf(pages.last() + 1)
         val (entries, extras) = withContext(Dispatchers.IO) {
             // Termíny zapsané v kalendáři mimo aplikaci (ručně nebo importem), jen pro čtení.
             val work = runCatching {
-                container.calendar.otherEvents(settings.calendarId, from, to).filter { TitleParser.parse(it.title) != null }
+                container.calendar.otherEvents(calendarId, from, to).filter { TitleParser.parse(it.title) != null }
             }.getOrDefault(emptyList())
             work to runCatching { container.calendar.extraEntries(extraId, from, to) }.getOrDefault(emptyList())
         }
@@ -128,7 +137,7 @@ fun HomeScreen(
                 actions = {
                     IconButton(onClick = {
                         if (extraId < 0) {
-                            onSettings()
+                            onSettings(SettingsSection.CALENDARS)
                         } else {
                             extraShown = !extraShown
                             settings.extraCalendarShown = extraShown
@@ -144,7 +153,7 @@ fun HomeScreen(
                     IconButton(onClick = onChemPlan) { Icon(painterResource(R.drawable.ic_brush), contentDescription = "Chemie") }
                     IconButton(onClick = onWorkHours) { Icon(painterResource(R.drawable.ic_clock), contentDescription = "Pracovní doba") }
                     IconButton(onClick = onClients) { Icon(Icons.Default.Person, contentDescription = "Klienti") }
-                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Nastavení") }
+                    IconButton(onClick = { onSettings(null) }) { Icon(Icons.Default.Settings, contentDescription = "Nastavení") }
                 },
             )
         },
@@ -172,8 +181,10 @@ fun HomeScreen(
                         smsPerm.request,
                     )
                 }
-                if (calendarPerm.granted && settings.calendarId < 0) {
-                    WarningCard("Vyberte kalendář, do kterého se mají termíny zapisovat.", "Otevřít nastavení", onSettings)
+                if (calendarPerm.granted && calendarId < 0) {
+                    WarningCard("Vyberte kalendář, do kterého se mají termíny zapisovat.", "Otevřít nastavení") {
+                        onSettings(SettingsSection.CALENDARS)
+                    }
                 }
                 // Krátký výpadek internetu se dožene sám, upozorní se až na den bez zálohy.
                 val stalled = syncStatus.consentNeeded ||
@@ -183,8 +194,7 @@ fun HomeScreen(
                         if (syncStatus.consentNeeded) "Záloha a synchronizace stojí, Google chce znovu potvrdit přihlášení."
                         else "Data se víc než den nezálohovala: ${syncStatus.error}",
                         "Otevřít nastavení",
-                        onSettings,
-                    )
+                    ) { onSettings(SettingsSection.BACKUP) }
                 }
             }
             WeekHeader(home)

@@ -33,11 +33,19 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   jiné klientky je odsazená vpravo se značkou ◐. Za jménem je menším písmem jen „barvení / melír / střih“
   (barvení = i dobarvení odrostů, melír = i dobarvení melíru a barevný melír).
   V Google Kalendáři je termín jednou událostí na celou dobu.
+- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, hovory, záloha, historie, údržba).
+  U každé je vidět, jak je nastavená; co potřebuje pozornost, je červeně.
+- **Ceník a časy úkonů v aplikaci:** *Nastavení → Ceník a časy úkonů*. U každého úkonu jde změnit název, cenu, čas práce
+  (běžný i při nízké náročnosti) podle délky vlasů a působení, nebo vrátit původní hodnoty. Jde přidat i vlastní úkon, v novém
+  termínu je pod *Přidat další úkon*; použitý se nemaže, jen se přestane nabízet. Změna platí pro nové termíny a pro
+  termíny, které se upraví. Ostatní objednané mají dál cenu i délku, s jakou byly uložené.
+- **Výchozí pracovní doba v aplikaci:** *Nastavení → Výchozí pracovní doba*, úseky pro každý den v týdnu. Na objednané termíny
+  mimo novou dobu aplikace upozorní. Doba nastavená pro konkrétní den má přednost.
 - **Hledání termínu:** mřížka po měsících (6 měsíců dopředu), v měsíci se posouvá nahoru a dolů,
   na další měsíc se přejde přetažením prstem doleva / doprava nebo šipkami. V každém dni jsou políčka podle části dne
   (Po/St/Pá dopoledne a odpoledne, Út/Čt odpoledne a večer). V políčku je nejbližší volný čas,
   klepnutím se ukážou všechny možnosti po 15 minutách. Nahoře jsou 3 nejbližší volné termíny
-  a filtry (část dne, dny v týdnu, od data). Značka ◐ = termín se vejde do působení jiné klientky.
+  a filtry (část dne, dny v týdnu, od data), vybrané jsou modré. Značka ◐ = termín se vejde do působení jiné klientky.
 - **Termín do působení s překryvem:** termín, který začíná v působení jiné klientky (nejdřív v okamžiku,
   kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
   (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
@@ -72,7 +80,7 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   (barva / melír / trvalá), oxidant (síla v % a gramy) a poznámka. Tlačítkem *Řádek* se přidá další.
   Jde převzít chemii z minulé návštěvy. Chemie se dá načíst i ze souboru kartotéky (`.json`).
 - **Barvení s melírem:** když jdou barvení a melír v termínu za sebou, práce se sečte a vynásobí 0,7
-  (melír barevný bez koeficientu) a působení je jen jedno, to nejdelší. Nastavení v `sluzby.json`.
+  (melír barevný bez koeficientu) a působení je jen jedno, to nejdelší. Koeficient je v `sluzby.json`.
 - **Výběr úkonů tlačítky:** Barvení, Melír, Stříhání, Foukaná, Trvalá a Komplet (výchozí). Úkony se
   složí samy, každý jednou. Dobarvení odrostů jde přepnout na barvení / přeliv, melír blond na
   dobarvení melíru, u barevného melíru (melír spolu s barvením) se nastaví počet alobalů (výchozí 6).
@@ -82,18 +90,20 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   Další klepnutí na tlačítko (barvení, melír…) výběr obnoví a smazané úkony se vrátí.
 - **Regenerace / maska / styling** je jeden úkon.
 - **Chemie na období:** ikona štětce na hlavní obrazovce. Pro objednané termíny (výchozí příští
-  týden, přetažením doleva / doprava nebo šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
+  týden, přetažením doleva / doprava nebo šipkami jiný) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
   (barvení → barva, melír, trvalá) a součty podle kódu barvy a oxidantu. Termíny bez zapsané chemie
-  jsou zvýrazněné. Po zápisu chemie u termínu se vrátí na stejný týden a místo v seznamu.
+  jsou zvýrazněné. Nahoře jde přepnout na 1, 2 nebo 3 měsíce od zobrazeného týdne, šipky pak posouvají o celé období.
+  Po zápisu chemie u termínu se vrátí na stejné období a místo v seznamu.
 - **Kontrola kalendáře:** při otevření aplikace se budoucí termíny, které ve vybraném kalendáři chybí,
-  dopíšou (po změně kalendáře se přesunou). Ručně: *Nastavení → Kalendář a testování → Zapsat chybějící
+  dopíšou (po změně kalendáře se přesunou). Ručně: *Nastavení → Údržba a testování → Zapsat chybějící
   termíny do kalendáře*, při chybě se ukáže důvod.
-- **Pro testování:** *Nastavení → Kalendář a testování* umí smazat všechny termíny (i jejich události
+- **Pro testování:** *Nastavení → Údržba a testování* umí smazat všechny termíny (i jejich události
   v kalendáři) a smazat kartotéku.
 - **Záloha a synchronizace:** *Nastavení → Záloha a synchronizace → Zapnout přes Google účet*. Každá změna (termíny, kartotéka,
-  chemie, pracovní doba, texty SMS) se do pár vteřin uloží do skryté složky aplikace na Google Disku, bez internetu hned po
+  chemie, ceník, pracovní doba, nastavení SMS) se do pár vteřin uloží do skryté složky aplikace na Google Disku, bez internetu hned po
   připojení. Druhý telefon se stejným Google účtem změny převezme: v otevřené aplikaci zhruba do minuty, na pozadí asi do
   15 minut. SMS připomínky posílá jen jeden telefon (jde přepnout) a do kalendáře se termín zapíše jen jednou.
+  Zálohují se i vybrané kalendáře: nový telefon si je po povolení kalendáře vybere sám, pokud je má.
   Na obou telefonech vyberte stejný pracovní kalendář. Upraví-li se tentýž termín na obou telefonech naráz, platí pozdější změna.
 - **Obnova:** jednou denně se uloží kopie stavu (drží se 30 posledních), *Obnovit starší stav* k ní data vrátí v obou telefonech.
   Kromě toho jde celá data uložit do souboru a zase z něj obnovit.
@@ -104,8 +114,8 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - Během působení (barva 30 min, melír 40 min) může kadeřnice obsloužit **jednu** další klientku,
   v salonu jsou tedy nejvýš 2 klientky současně.
 - Celý termín včetně působení musí skončit před obědem (12:00) nebo koncem pracovní doby.
-- Ceník, časy, běžná týdenní pracovní doba a části dne jsou v souboru
-  [`app/src/main/assets/sluzby.json`](app/src/main/assets/sluzby.json).
+- Výchozí ceník, časy, běžný týden a pravidla (překryv, koeficient barvení s melírem) jsou v souboru
+  [`app/src/main/assets/sluzby.json`](app/src/main/assets/sluzby.json). Ceník, časy a běžný týden jde změnit v Nastavení.
 
 ## Instalace do telefonu
 

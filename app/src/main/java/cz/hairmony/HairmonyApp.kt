@@ -5,14 +5,13 @@ import android.content.Context
 import androidx.room.Room
 import cz.hairmony.calls.CallLogReader
 import cz.hairmony.calls.CallMonitor
-import cz.hairmony.core.Catalog
-import cz.hairmony.core.CatalogParser
 import cz.hairmony.data.AppDatabase
 import cz.hairmony.data.AppSettings
 import cz.hairmony.data.AppointmentRepository
 import cz.hairmony.data.Backup
 import cz.hairmony.data.CalendarRepository
 import cz.hairmony.data.CallerLookup
+import cz.hairmony.data.CatalogStore
 import cz.hairmony.data.ClientCards
 import cz.hairmony.data.ContactsWriter
 import cz.hairmony.data.FutureMigration
@@ -58,6 +57,7 @@ class HairmonyApp : Application() {
         container.settings.onChange { container.sync.changed(soon) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         scope.launch { container.workHours.exceptions.drop(1).collect { container.sync.changed(soon) } }
+        scope.launch { container.catalog.flow.drop(1).collect { container.sync.changed(soon) } }
         scope.launch { container.device.enabledFlow.collect { SyncWorker.schedule(this@HairmonyApp, it) } }
     }
 }
@@ -65,9 +65,7 @@ class HairmonyApp : Application() {
 /** Všechny sdílené části aplikace na jednom místě. */
 class AppContainer(context: Context) {
     val device = DeviceStore(context)
-    val catalog: Catalog = CatalogParser.parse(
-        context.assets.open("sluzby.json").bufferedReader().use { it.readText() },
-    )
+    val catalog = CatalogStore(context)
     val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "hairmony.db")
         .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, migration6to7(device.id))
         .build()
@@ -79,20 +77,47 @@ class AppContainer(context: Context) {
     val appointments = AppointmentRepository(db.appointments(), calendar, settings, db.sync(), device)
     val sync = SyncManager(
         db,
-        SyncData(db, settings, workHours, device),
+        SyncData(db, settings, workHours, catalog, device),
         device,
         DriveStore(GoogleAuth(context, device)),
         syncCalendar = { appointments.syncCalendar() },
     )
-    val reminders = ReminderService(db.appointments(), settings, sms, catalog, device) { sync.sync() }
+    val reminders = ReminderService(db.appointments(), settings, sms, catalog.base.rules.reminderTime, device) { sync.sync() }
     val backup = Backup(db.appointments(), db.chemistry(), settings, workHours, sync, device)
     val history = HistoryImporter(db.clients(), db.chemistry())
     val clientCards = ClientCards(db)
     val contacts = ContactsWriter(context)
     val calls = CallMonitor(context)
     val callLog = CallLogReader(context, calls)
-    val callers = CallerLookup(db.clients(), db.appointments(), catalog)
-    val migration = FutureMigration(db.clients(), db.appointments(), appointments, catalog)
+    val callers = CallerLookup(db.clients(), db.appointments(), { catalog.current })
+    val migration = FutureMigration(db.clients(), db.appointments(), appointments, { catalog.current })
+
+    /**
+     * Najde v telefonu kalendáře vybrané podle zálohy (nový telefon), když tu ještě žádný vybraný není, a u dřív
+     * vybraných doplní jejich označení do zálohy. Volat mimo hlavní vlákno. Vrací true, když něco vybral.
+     */
+    fun adoptCalendars(): Boolean {
+        val all = runCatching { calendar.readableCalendars() }.getOrDefault(emptyList())
+        val writable = runCatching { calendar.writableCalendars() }.getOrDefault(emptyList())
+        var adopted = false
+        if (settings.calendarId < 0) {
+            writable.firstOrNull { it.ref == settings.calendarRef }?.let {
+                settings.calendarId = it.id
+                adopted = true
+            }
+        } else if (settings.calendarRef.isEmpty()) {
+            all.firstOrNull { it.id == settings.calendarId }?.let { settings.calendarRef = it.ref }
+        }
+        if (!settings.extraCalendarChosen) {
+            all.firstOrNull { it.ref == settings.extraCalendarRef && it.id != settings.calendarId }?.let {
+                settings.extraCalendarId = it.id
+                adopted = true
+            }
+        } else if (settings.extraCalendarId >= 0 && settings.extraCalendarRef.isEmpty()) {
+            all.firstOrNull { it.id == settings.extraCalendarId }?.let { settings.extraCalendarRef = it.ref }
+        }
+        return adopted
+    }
 
     /** Uloží nového klienta do Google kontaktů (účet vybraného kalendáře). Vrací chybu nebo null. */
     fun saveContact(name: String, phone: String): String? {

@@ -45,6 +45,8 @@ data class Service(
     val workMinLowByLength: Map<HairLength, Int?> = emptyMap(),
     /** Dřívější ID úkonů, které se na tento úkon převádějí (např. regenerace, maska, styling). */
     val formerIds: List<String> = emptyList(),
+    /** Úkon se už v nových termínech nenabízí, zůstává jen kvůli dřívějším. */
+    val hidden: Boolean = false,
 ) {
     /** Čas práce pro délku vlasů, při nízké náročnosti zkrácený (kde je uvedený). */
     fun workMin(length: HairLength, lowDemand: Boolean): Int? =
@@ -109,7 +111,7 @@ data class ColorMelirRule(
     val withoutFactor: Set<String>,
 )
 
-/** Celý ceník načtený ze `sluzby.json`. */
+/** Celý ceník načtený ze `sluzby.json`, případně s úpravami z Nastavení ([CatalogEdits]). */
 data class Catalog(
     val version: Int,
     val services: List<Service>,

@@ -1,6 +1,5 @@
 package cz.hairmony.sms
 
-import cz.hairmony.core.Catalog
 import cz.hairmony.core.PhoneType
 import cz.hairmony.core.Phones
 import cz.hairmony.core.Reminders
@@ -14,20 +13,19 @@ import cz.hairmony.sync.DeviceStore
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /** Posílá připomínky den před termínem (výchozí 16:00) a potvrzovací SMS. */
 class ReminderService(
     private val dao: AppointmentDao,
     private val settings: AppSettings,
     private val sender: SmsSender,
-    private val catalog: Catalog,
+    val reminderTime: LocalTime,
     private val device: DeviceStore,
     /** Stáhne změny z druhého telefonu, aby připomínka neodešla ke zrušenému nebo přesunutému termínu. */
     private val refresh: suspend () -> Unit,
 ) {
     private val mutex = Mutex()
-
-    val reminderTime get() = catalog.rules.reminderTime
 
     /** Odešle všechny připomínky, které jsou na řadě. Vrací počet odeslaných SMS. */
     suspend fun sendDue(now: LocalDateTime = LocalDateTime.now()): Int {

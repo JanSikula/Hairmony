@@ -22,6 +22,21 @@ class AppSettings(context: Context, prefs: String = "settings") {
         get() = p.getBoolean(K_EXTRA_SHOWN, true)
         set(v) = p.edit().putBoolean(K_EXTRA_SHOWN, v).apply()
 
+    /** Je kalendář navíc už vybraný, i kdyby „žádný“? */
+    val extraCalendarChosen: Boolean get() = p.contains(K_EXTRA_CALENDAR)
+
+    /**
+     * Vybrané kalendáře podle účtu a názvu ([CalendarInfo.ref]). Číslo kalendáře platí jen v jednom telefonu, tohle se
+     * zálohuje, aby je nový telefon našel sám. Prázdné = nevybráno.
+     */
+    var calendarRef: String
+        get() = p.getString(K_CALENDAR_REF, "") ?: ""
+        set(v) = p.edit().putString(K_CALENDAR_REF, v).apply()
+
+    var extraCalendarRef: String
+        get() = p.getString(K_EXTRA_REF, "") ?: ""
+        set(v) = p.edit().putString(K_EXTRA_REF, v).apply()
+
     var salonPhone: String
         get() = p.getString(K_PHONE, "") ?: ""
         set(v) = p.edit().putString(K_PHONE, v).apply()
@@ -72,16 +87,29 @@ class AppSettings(context: Context, prefs: String = "settings") {
         m[K_CONFIRM_TPL]?.let { confirmationTemplate = it }
     }
 
+    /** Kalendáře pro synchronizaci, zvlášť od [toMap] (viz `SyncData.CONFIG`). */
+    fun calendarRefs(): Map<String, String> =
+        mapOf(K_CALENDAR_REF to calendarRef, K_EXTRA_REF to extraCalendarRef).filterValues { it.isNotEmpty() }
+
+    fun setCalendarRef(key: String, value: String) {
+        when (key) {
+            K_CALENDAR_REF -> calendarRef = value
+            K_EXTRA_REF -> extraCalendarRef = value
+        }
+    }
+
     private companion object {
         const val K_CALENDAR = "calendarId"
         const val K_EXTRA_CALENDAR = "extraCalendarId"
         const val K_EXTRA_SHOWN = "extraCalendarShown"
+        const val K_CALENDAR_REF = "calendarRef"
+        const val K_EXTRA_REF = "extraCalendarRef"
         const val K_CALL_HINT = "callHintHidden"
         const val K_PHONE = "salonPhone"
         const val K_REMINDERS = "remindersEnabled"
         const val K_NO_DIACRITICS = "withoutDiacritics"
         const val K_REMINDER_TPL = "reminderTemplate"
         const val K_CONFIRM_TPL = "confirmationTemplate"
-        val SHARED = setOf(K_PHONE, K_REMINDERS, K_NO_DIACRITICS, K_REMINDER_TPL, K_CONFIRM_TPL)
+        val SHARED = setOf(K_PHONE, K_REMINDERS, K_NO_DIACRITICS, K_REMINDER_TPL, K_CONFIRM_TPL, K_CALENDAR_REF, K_EXTRA_REF)
     }
 }

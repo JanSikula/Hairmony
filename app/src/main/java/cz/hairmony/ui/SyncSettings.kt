@@ -114,7 +114,7 @@ fun rememberGoogleAction(onError: (String) -> Unit): (suspend () -> Unit) -> Uni
 
 /** Nastavení → Záloha a synchronizace. */
 @Composable
-fun SyncSettings(onRestored: () -> Unit) {
+fun SyncSettings() {
     val container = (LocalContext.current.applicationContext as HairmonyApp).container
     val device = container.device
     val enabled by device.enabledFlow.collectAsState()
@@ -160,7 +160,6 @@ fun SyncSettings(onRestored: () -> Unit) {
             others = null
             start {
                 container.sync.enable(replaceLocal = replace)
-                onRestored()
             }
         }
     }
@@ -204,7 +203,6 @@ fun SyncSettings(onRestored: () -> Unit) {
                     start {
                         container.sync.restore(p)
                         message = "Data jsou obnovená."
-                        onRestored()
                     }
                 }) { Text("Obnovit") }
             },
@@ -228,7 +226,6 @@ fun SyncSettings(onRestored: () -> Unit) {
                     start {
                         container.sync.disable()
                         if (reminders) container.settings.remindersEnabled = false
-                        onRestored()
                     }
                 }) { Text("Odpojit") }
             },
@@ -284,10 +281,10 @@ internal fun SyncSection(
     onDisable: () -> Unit,
 ) {
     val busy = working || status.busy
-    Text("Záloha a synchronizace", style = MaterialTheme.typography.titleMedium)
+    Text("Google Disk", style = MaterialTheme.typography.titleMedium)
     if (!enabled) {
         Text(
-            "Po zapnutí se každá změna uloží na Google Disk a objeví se i v druhém telefonu, který zapnete se stejným " +
+            "Po zapnutí se každá změna (termíny, kartotéka, ceník i nastavení) uloží na Google Disk a objeví se i v druhém telefonu, který zapnete se stejným " +
                 "Google účtem. Data jsou ve skryté složce, kterou vidí jen tato aplikace.",
             style = MaterialTheme.typography.bodySmall,
         )

@@ -24,11 +24,15 @@ data class DaySchedule(
     /** Části dne. U změněného dne obecné (dopoledne / odpoledne / večer), jen ty, ve kterých se pracuje. */
     fun partsFor(date: LocalDate): List<DayPart> {
         val changed = exceptions[date] ?: return week.partsFor(date.dayOfWeek)
-        return GENERAL_PARTS.filter { part -> changed.any { it.from < part.range.to && part.range.from < it.to } }
+        return generalParts(changed)
     }
 
-    private companion object {
-        val GENERAL_PARTS = listOf(
+    companion object {
+        /** Obecné části dne, do kterých zasahuje pracovní doba [hours]. */
+        fun generalParts(hours: List<TimeRange>): List<DayPart> =
+            GENERAL_PARTS.filter { part -> hours.any { it.from < part.range.to && part.range.from < it.to } }
+
+        private val GENERAL_PARTS = listOf(
             DayPart("Dopoledne", TimeRange(LocalTime.MIN, LocalTime.NOON)),
             DayPart("Odpoledne", TimeRange(LocalTime.NOON, LocalTime.of(17, 0))),
             DayPart("Večer", TimeRange(LocalTime.of(17, 0), LocalTime.MAX)),
