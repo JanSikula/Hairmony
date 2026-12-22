@@ -1,5 +1,6 @@
 # Po každé změně: spustí testy, sestaví APK a zveřejní ho k stažení v sekci Releases.
-# - push do main  → vydání „v0.1.<číslo>“ (to si stahuje telefon / Obtainium)
+# - push do main  → vydání „v<verze>“ podle hairmony.version v gradle.properties (to si stahuje telefon / Obtainium);
+#                   když vydání s tímto číslem už existuje, jen se otestuje a sestaví
 # - pull request  → testovací vydání „pr-<číslo PR>“ (přepisuje se při každé změně v PR)
 name: Sestavení APK
 
@@ -14,16 +15,47 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  # Rozběhnuté ostré vydání se nepřerušuje.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      VERSION: 0.1.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Verze a popis změn
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          base=$(sed -n 's/^hairmony\.version=//p' gradle.properties | tr -d '[:space:]')
+          if ! [[ "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::V gradle.properties chybí platné hairmony.version (např. 1.0.0)."
+            exit 1
+          fi
+          # Oddíl „## <verze> (datum)“ z CHANGELOG.md bez nadpisu.
+          awk -v v="$base" '/^## /{on=($2==v); next} on' CHANGELOG.md > "$RUNNER_TEMP/zmeny.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/zmeny.md"; then
+            echo "::error::V CHANGELOG.md chybí oddíl „## $base (datum)“."
+            exit 1
+          fi
+          version="$base"
+          if [ -n "$PR" ]; then version="$base-pr$PR.$GITHUB_RUN_NUMBER"; fi
+          release=false
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/v$base" > /dev/null; then
+              echo "::notice::Verze $base už je vydaná, nové vydání nevznikne. Pro další zvedněte hairmony.version."
+            else
+              release=true
+            fi
+          fi
+          {
+            echo "VERSION=$version"
+            echo "HAIRMONY_VERSION=$version"
+            echo "RELEASE=$release"
+          } >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v6
         with:
@@ -78,14 +110,15 @@ jobs:
           retention-days: 7
 
       - name: Vydání (main)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: env.RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v$VERSION" Hairmony-*.apk \
             --target "$GITHUB_SHA" \
             --title "Hairmony $VERSION" \
-            --generate-notes
+            --latest \
+            --notes-file "$RUNNER_TEMP/zmeny.md"
 
       - name: Testovací vydání (pull request)
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository

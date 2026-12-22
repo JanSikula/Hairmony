@@ -301,7 +301,7 @@ object TitleParser {
         val firstWord = rest.split(Regex("\\s+")).firstOrNull().orEmpty().trimEnd(',', '.').lowercase()
         if (firstWord in personalWords) return null
 
-        // 1) Rozdělit podle časů: „BS Holubová 8:45 S Kučera“.
+        // 1) Rozdělit podle časů: „BS Vzorová 8:45 S Kučera“.
         val pieces = mutableListOf<Pair<LocalTime?, String>>()
         var cursor = 0
         var currentTime: LocalTime? = null
@@ -461,16 +461,16 @@ object HistoryBuilder {
         val byToken = HashMap<String, MutableList<C>>()
         indexed.forEach { c -> c.tokens.forEach { byToken.getOrPut(it) { mutableListOf() } += c } }
         val byPhone = indexed.filter { it.phone.isNotEmpty() }.associateBy { it.phone }
-        /** Kontakty podle celého názvu („Moučková (babička od Terezky F.)“) pro přesnou shodu s kalendářem. */
+        /** Kontakty podle celého názvu („Vzorová (babička od Evy)“) pro přesnou shodu s kalendářem. */
         val byFullName = indexed.groupBy { norm(it.record.displayName) }
 
         /** Datované záznamy v poznámkách, aby šlo rozhodnout mezi kontakty se stejným příjmením. */
         val noteDates = indexed.associate { c -> c.key to NotesParser.parse(c.record.notes).flatMap { it.dates }.map { it.toEpochDay() } }
 
         /**
-         * Najde kontakt ke jménu z kalendáře. Příjmení musí sedět celé. Křestní jméno, iniciála („Smoláková B“)
+         * Najde kontakt ke jménu z kalendáře. Příjmení musí sedět celé. Křestní jméno, iniciála („Příkladová B“)
          * nebo domácí jméno („Alča“ = Alena) rozhodne mezi kontakty se stejným příjmením. Když křestní jméno
-         * v kalendáři odporuje kontaktu („Zemanová Jana“ × Hana Zemanová), kontakt se nepřiřadí.
+         * v kalendáři odporuje kontaktu („Ukázková Jana“ × Hana Ukázková), kontakt se nepřiřadí.
          */
         fun pickOne(list: List<C>): C? = when {
             list.size == 1 -> list.first()
@@ -490,14 +490,14 @@ object HistoryBuilder {
             // Příjmení = slovo, které má některý kontakt a není běžné křestní jméno.
             val surnames = t.filter { it.length >= 4 && byToken.containsKey(it) && it !in firstNames }
             if (surnames.isEmpty()) {
-                // Rodina („Kaplánkovi“, „Motlovi“): kontakt s příjmením Kaplánková / Motl, pokud je jediný.
+                // Rodina („Vzorovi“, „Příkladovi“): kontakt s příjmením Vzorová / Příklad, pokud je jediný.
                 t.firstOrNull { it.length >= 6 && (it.endsWith("ovi") || it.endsWith("ovy")) }?.let { fam ->
                     val stem = fam.dropLast(3)
                     val fc = (byToken[stem + "ova"].orEmpty() + byToken[stem].orEmpty()).distinct()
                     pickOne(fc)?.let { return Match(it, MatchStatus.FAMILY, fc) }
                     if (fc.isNotEmpty()) return Match(null, MatchStatus.AMBIGUOUS, fc)
                 }
-                // Jen křestní jména („Martin Marek“): kontakt musí obsahovat všechna slova.
+                // Jen křestní jména („Petr Pavel“): kontakt musí obsahovat všechna slova.
                 val full = t.filter { it.length >= 2 }
                 if (full.size < 2) return Match(null, MatchStatus.NOT_FOUND, emptyList())
                 val all = full.map { byToken[it].orEmpty().toSet() }.reduce { a, b -> a intersect b }.toList()
@@ -744,13 +744,13 @@ object HistoryBuilder {
         if (g in others) return 3
         nicknames[g]?.let { full -> if (full.any { it in others }) return 3 }
         // Iniciála nebo zkratka: „B“ = Bohdana, „Vl“ = Vladimíra, „Zd“ = Zdeňka.
-        // Shoda s křestním jménem má přednost před jiným slovem v kontaktu („tchyně od p. Vladimíry“).
+        // Shoda s křestním jménem má přednost před jiným slovem v kontaktu („teta od Vladimíry“).
         fun w(token: String) = if (token in firstNames) 2 else 1
         if (g.length <= 2) return others.filter { it.startsWith(g) }.maxOfOrNull(::w) ?: -1
         return others.filter { it.length >= 3 && it.take(3) == g.take(3) }.maxOfOrNull(::w) ?: -1
     }
 
-    /** Slova jména z kalendáře včetně iniciál („Smoláková B“). */
+    /** Slova jména z kalendáře včetně iniciál („Příkladová B“). */
     private fun trailingInitial(s: String): String? {
         val last = s.trim().split(Regex("\\s+")).lastOrNull().orEmpty().trimEnd('.')
         return if (last.length == 1 && last[0].isUpperCase()) norm(last) else null
@@ -758,7 +758,7 @@ object HistoryBuilder {
 
     private fun nameTokens(s: String): List<String> {
         val base = norm(s).split(Regex("[^a-z]+")).filter { it.isNotEmpty() && it !in ignoredTokens }
-        // Iniciála na konci („Štěpánková A“) se bere, i když je to jinak spojka „a“.
+        // Iniciála na konci („Vzorová A“) se bere, i když je to jinak spojka „a“.
         val last = s.trim().split(Regex("\\s+")).lastOrNull().orEmpty().trimEnd('.')
         val initial = if (last.length == 1 && last[0].isUpperCase()) norm(last) else null
         return (base + listOfNotNull(initial)).distinct()

@@ -1,149 +1,61 @@
 # Hairmony
 
-Android aplikace pro kadeřnictví s jedním křeslem: plánování termínů s dobou působení barvy
-a automatické SMS připomínky den předem. Běží v telefonu kadeřnice, bez vlastního serveru a bez poplatků. Data jdou zálohovat a sdílet mezi telefony přes Google Disk.
+Android aplikace pro kadeřnictví s jedním křeslem. Plánuje termíny tak, aby se využila doba působení barvy, posílá SMS
+připomínky a vede kartotéku klientek s recepturami. Běží v telefonu kadeřnice, bez vlastního serveru a bez měsíčních poplatků
+(platí se jen SMS podle tarifu).
 
-Zadání: [Zadání: aplikace pro kadeřnictví](https://claude.ai/artifact/3ZjTWFqqEmWEMd2W3UbQaw).
-Tato verze je **etapa 1 (MVP)**: plánování a SMS.
+**[Stáhnout nejnovější verzi](https://github.com/JanSikula/Hairmony/releases/latest)** ·
+[Příručka](docs/PRIRUCKA.md) · [Seznam změn](CHANGELOG.md) · [Ochrana dat](docs/OCHRANA-DAT.md) · [Vývoj](docs/VYVOJ.md)
+
+![Přehled po týdnech](docs/obrazky/prehled.png)
 
 ## Co umí
 
-- **Nový termín** ve třech krocích: 1) délka vlasů a úkony (balíček nebo jednotlivé úkony v pořadí, hned je vidět
-  cena a délka, např. *660 Kč · 1 h 30 min, z toho 30 min působení*), 2) čas v mřížce, 3) klientka z kartotéky,
-  z kontaktů telefonu, nebo nová. Nová klientka se uloží do Google kontaktů (účet vybraného kalendáře).
-  U nové klientky jde listovat posledními hovory a převzít číslo i jméno; známé jméno se do kontaktů znovu neukládá.
-- **Klientka podle hovoru:** když se *Nový termín* otevře během hovoru, aplikace podle čísla najde klientku
-  v kartotéce, ukáže ji nahoře a rovnou ji k termínu vybere (*Jiná klientka* výběr zruší). *Převzít úkony* nastaví
-  úkony, délku vlasů a náročnost z poslední návštěvy. Ukáže i to, že už má klientka objednaný další termín.
-  Nabízí se ještě 10 minut po zavěšení, pak se klientka vybírá klepnutím. Neznámé číslo jde použít pro novou klientku.
-  Funguje u příchozích i odchozích hovorů, ne u skrytých čísel a hovorů přes WhatsApp apod.
-  Potřebuje povolení *Telefon* a *Seznamy hovorů* (nabídne se na obrazovce Nový termín a v Nastavení).
-- **Úprava termínu:** klepnutím na termín → *Upravit*: změna úkonů a nový čas (nebo ponechat původní).
-  Událost v kalendáři se nahradí, při změně času se připomínka pošle znovu.
-- **Přehled po týdnech:** po otevření je vždy vidět aktuální týden od dnešního dne. Přetažením prstem doleva / doprava
-  (nebo šipkami) se listuje po týdnech, tlačítko *Dnes* vrátí zpět. Po víc než 10 minutách mimo aplikaci se přehled
-  vrátí na aktuální týden sám.
-- **Státní svátky:** aplikace o nich automaticky označí „nepracuje se“ a nenabízí v nich termíny. České svátky si počítá
-  sama a přidá k nim státní svátky z Google kalendáře *Svátky v Česku*, pokud je v telefonu. Svátek jde otevřít
-  v pracovní době stejně jako jiný den. Už objednané termíny zůstanou, jak jsou.
-- **Kalendář navíc:** v *Nastavení → Kalendář navíc* jde vybrat další Google kalendář, jehož události se ukážou vedle
-  termínů. Ikona kalendáře na hlavní obrazovce je skryje (zešedne) a zase zobrazí. Aplikace do něj nikdy nezapisuje
-  a neblokuje podle něj volné termíny.
-- **Přehled jako časová osa:** práce je plný blok, působení světlý blok (mezera). Klientka zapsaná do působení
-  jiné klientky je odsazená vpravo se značkou ◐. Za jménem je menším písmem jen „barvení / melír / střih“
-  (barvení = i dobarvení odrostů, melír = i dobarvení melíru a barevný melír).
-  V Google Kalendáři je termín jednou událostí na celou dobu.
-- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, hovory, záloha, historie, údržba).
-  U každé je vidět, jak je nastavená; co potřebuje pozornost, je červeně.
-- **Ceník a časy úkonů v aplikaci:** *Nastavení → Ceník a časy úkonů*. U každého úkonu jde změnit název, cenu, čas práce
-  (běžný i při nízké náročnosti) podle délky vlasů a působení, nebo vrátit původní hodnoty. Jde přidat i vlastní úkon, v novém
-  termínu je pod *Přidat další úkon*; použitý se nemaže, jen se přestane nabízet. Změna platí pro nové termíny a pro
-  termíny, které se upraví. Ostatní objednané mají dál cenu i délku, s jakou byly uložené.
-- **Výchozí pracovní doba v aplikaci:** *Nastavení → Výchozí pracovní doba*, úseky pro každý den v týdnu. Na objednané termíny
-  mimo novou dobu aplikace upozorní. Doba nastavená pro konkrétní den má přednost.
-- **Hledání termínu:** mřížka po měsících (6 měsíců dopředu), v měsíci se posouvá nahoru a dolů,
-  na další měsíc se přejde přetažením prstem doleva / doprava nebo šipkami. V každém dni jsou políčka podle části dne
-  (Po/St/Pá dopoledne a odpoledne, Út/Čt odpoledne a večer). V políčku je nejbližší volný čas,
-  klepnutím se ukážou všechny možnosti po 15 minutách. Nahoře jsou 3 nejbližší volné termíny
-  a filtry (část dne, dny v týdnu, od data), vybrané jsou modré. Značka ◐ = termín se vejde do působení jiné klientky.
-- **Termín do působení s překryvem:** termín, který začíná v působení jiné klientky (nejdřív v okamžiku,
-  kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
-  (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
-- **Pracovní doba pro konkrétní dny:** ikona hodin na hlavní obrazovce → měsíční přehled, kde je
-  otevřený den modrý, zavřený červený, den s jinou dobou než obvykle žlutý a uplynulé dny šedé. Změněné dny jsou
-  pod měsícem vypsané i s obvyklou dobou. Klepnutím na den jde nastavit
-  jiné úseky (i víc za den), zavřít den nebo otevřít víkend, a jedním tlačítkem vrátit obvyklou dobu.
-  Hledání volného termínu se změnou hned řídí (den má v mřížce popisek „jiná doba“). Už objednané
-  termíny zůstanou, jak jsou; na ty mimo novou dobu aplikace při úpravě dne upozorní.
-- **Zápis do kalendáře:** termín se uloží v aplikaci a zároveň do vybraného Google Kalendáře.
-  Ostatní události v tom kalendáři (lékař, dovolená, ručně zapsané termíny) se berou jako obsazený čas.
-- **SMS:** připomínka den předem v 16:00 z čísla telefonu, potvrzení při objednání, ruční SMS u termínu.
-  Výchozí připomínka telefon salonu neobsahuje, jde přidat značkou `{telefon}`.
-  Pevné linky a klientky s vypnutými SMS se přeskočí. Texty jdou upravit v Nastavení.
-- **Termíny z kalendáře na přehledu:** události ve vybraném kalendáři, které začínají zkratkou úkonů
-  (`BS Nováková`), se ukážou na hlavní obrazovce šedě s popiskem „z kalendáře“. Jsou jen pro čtení
-  a SMS připomínka se k nim neposílá. Hledání volného termínu je bere jako obsazený čas.
-- **Převzetí naplánovaných termínů:** po načtení historie nabídne *Nastavení → Historie klientek* převzít
-  budoucí termíny ze starého kalendáře. Stanou se z nich běžné termíny aplikace (začátek a úkony zůstanou,
-  konec a cena podle ceníku, SMS připomínka) a aplikace je zapíše do svého kalendáře. Soubor kartotéky
-  může u termínu určit náročnost a přesné úkony, jinak se úkony odvodí ze zkratky (polodlouhé vlasy).
-- **Kartotéka klientek (zkušebně):** historie návštěv načtená z Google Kalendáře a receptury z poznámek
-  v Google Kontaktech. Ikona osoby na hlavní obrazovce → seznam klientek s hledáním → karta klientky
-  (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Klepnutí na naplánovaný termín otevře stejné
-  okno jako v přehledu (chemie, SMS, úprava, zrušení). Nahoře v seznamu je klientka podle posledního hovoru,
-  přetažením doleva se listuje na starší hovory (každé číslo jednou, nejvýš 50), i na čísla, která v kartotéce nejsou.
-  Pro takové číslo jde rovnou založit novou kartu (jméno z kontaktů se předvyplní). Načtení v *Nastavení → Historie klientek*.
-  Místo dvou souborů z Googlu jde načíst i připravený soubor kartotéky (`.json`, formát `hairmony-kartoteka`)
-  s už zkontrolovaným párováním klientek a návštěv.
-- **Chemie u návštěv:** klepnutím na návštěvu v kartě klientky, nebo na termín (v přehledu i na kartě) → *Chemie*.
-  Každý řádek je jedna chemie: barva (kód, povinné), množství v g (povinné), čas v minutách, druh
-  (barva / melír / trvalá), oxidant (síla v % a gramy) a poznámka. Tlačítkem *Řádek* se přidá další.
-  Jde převzít chemii z minulé návštěvy. Chemie se dá načíst i ze souboru kartotéky (`.json`).
-- **Barvení s melírem:** když jdou barvení a melír v termínu za sebou, práce se sečte a vynásobí 0,7
-  (melír barevný bez koeficientu) a působení je jen jedno, to nejdelší. Koeficient je v `sluzby.json`.
-- **Výběr úkonů tlačítky:** Barvení, Melír, Stříhání, Foukaná, Trvalá a Komplet (výchozí). Úkony se
-  složí samy, každý jednou. Dobarvení odrostů jde přepnout na barvení / přeliv, melír blond na
-  dobarvení melíru, u barevného melíru (melír spolu s barvením) se nastaví počet alobalů (výchozí 6).
-- **Nízká náročnost:** zaškrtávátko u nového termínu, zkrátí čas úkonů podle ceníku, cena zůstane.
-- **Dobarvení odrostů** má 30 min působení, melír blond, dobarvení melíru i barevný melír 30 min (podle tabulky úkonů).
-- **Mazání úkonů z tlačítek:** mytí, foukanou a regeneraci / masku / styling jde v seznamu smazat.
-  Další klepnutí na tlačítko (barvení, melír…) výběr obnoví a smazané úkony se vrátí.
-- **Regenerace / maska / styling** je jeden úkon.
-- **Chemie na období:** ikona štětce na hlavní obrazovce. Pro objednané termíny (výchozí příští
-  týden, přetažením doleva / doprava nebo šipkami jiný) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
-  (barvení → barva, melír, trvalá) a součty podle kódu barvy a oxidantu. Termíny bez zapsané chemie
-  jsou zvýrazněné. Nahoře jde přepnout na 1, 2 nebo 3 měsíce od zobrazeného týdne, šipky pak posouvají o celé období.
-  Po zápisu chemie u termínu se vrátí na stejné období a místo v seznamu.
-- **Kontrola kalendáře:** při otevření aplikace se budoucí termíny, které ve vybraném kalendáři chybí,
-  dopíšou (po změně kalendáře se přesunou). Ručně: *Nastavení → Údržba a testování → Zapsat chybějící
-  termíny do kalendáře*, při chybě se ukáže důvod.
-- **Pro testování:** *Nastavení → Údržba a testování* umí smazat všechny termíny (i jejich události
-  v kalendáři) a smazat kartotéku.
-- **Záloha a synchronizace:** *Nastavení → Záloha a synchronizace → Zapnout přes Google účet*. Každá změna (termíny, kartotéka,
-  chemie, ceník, pracovní doba, nastavení SMS) se do pár vteřin uloží do skryté složky aplikace na Google Disku, bez internetu hned po
-  připojení. Druhý telefon se stejným Google účtem změny převezme: v otevřené aplikaci zhruba do minuty, na pozadí asi do
-  15 minut. SMS připomínky posílá jen jeden telefon (jde přepnout) a do kalendáře se termín zapíše jen jednou.
-  Zálohují se i vybrané kalendáře: nový telefon si je po povolení kalendáře vybere sám, pokud je má.
-  Na obou telefonech vyberte stejný pracovní kalendář. Upraví-li se tentýž termín na obou telefonech naráz, platí pozdější změna.
-- **Obnova:** jednou denně se uloží kopie stavu (drží se 30 posledních), *Obnovit starší stav* k ní data vrátí v obou telefonech.
-  Kromě toho jde celá data uložit do souboru a zase z něj obnovit.
+- **Termíny:** výběr úkonů tlačítky, hned spočítaná cena a délka, tři nejbližší volné termíny a mřížka na 6 měsíců dopředu.
+- **Využití působení:** během působení barvy nabídne čas pro další klientku.
+- **SMS:** připomínka den předem v 16:00, potvrzení objednání a vlastní texty.
+- **Google Kalendář:** termíny se do něj zapisují a ostatní události v něm blokují čas.
+- **Kartotéka:** historie návštěv, receptury a chemie, načtení z Google Kalendáře a kontaktů.
+- **Hovory:** během hovoru najde klientku podle čísla a převezme úkony z minula.
+- **Chemie na období:** kolik které barvy a oxidantu bude potřeba na týden až 3 měsíce.
+- **Pracovní doba, svátky a ceník** se mění přímo v aplikaci.
+- **Záloha a synchronizace** dvou telefonů přes Google Disk, návrat ke staršímu stavu.
 
-## Pravidla plánování
-
-- Jedno křeslo: práce na dvou klientkách se nikdy nepřekrývá.
-- Během působení (barva 30 min, melír 40 min) může kadeřnice obsloužit **jednu** další klientku,
-  v salonu jsou tedy nejvýš 2 klientky současně.
-- Celý termín včetně působení musí skončit před obědem (12:00) nebo koncem pracovní doby.
-- Výchozí ceník, časy, běžný týden a pravidla (překryv, koeficient barvení s melírem) jsou v souboru
-  [`app/src/main/assets/sluzby.json`](app/src/main/assets/sluzby.json). Ceník, časy a běžný týden jde změnit v Nastavení.
+Podrobně je vše popsané v [příručce](docs/PRIRUCKA.md).
 
 ## Instalace do telefonu
 
-1. V repozitáři otevřete **Releases** a stáhněte nejnovější `Hairmony-x.y.z.apk`
-   (testovací verze z pull requestů jsou označené jako *Pre-release*).
-2. Na telefonu soubor otevřete a povolte instalaci z neznámých zdrojů.
-   Při prvním spuštění aplikace povolte kalendář a SMS (každé má na hlavní obrazovce vlastní tlačítko).
-   Android u aplikací mimo Obchod Play povolení SMS blokuje jako „omezené nastavení“: aplikace pak ukáže návod
-   (Nastavení aplikace → ⋮ → Povolit omezená nastavení → Oprávnění → SMS → Povolit).
-3. Doporučení: aplikace [Obtainium](https://obtainium.imranr.dev/) umí hlídat Releases a nabízet aktualizace.
-   Protože je repozitář soukromý, potřebuje GitHub token (Obtainium → nastavení → GitHub).
+Potřebujete Android 8.0 nebo novější. Aplikace není v Google Play.
+
+1. Na telefonu otevřete [nejnovější verzi](https://github.com/JanSikula/Hairmony/releases/latest) a stáhněte `Hairmony-x.y.z.apk`.
+2. Soubor otevřete a povolte instalaci z neznámých zdrojů.
 
 ### První spuštění
 
-1. Klepněte na **Povolit** a povolte kalendář a SMS.
-   Pokud Android oprávnění k SMS nedovolí (šedé), otevřete *Nastavení → Aplikace → Hairmony → ⋮ →
-   Povolit omezená nastavení* a zkuste znovu.
-2. V **Nastavení** vyberte Google kalendář, kam se mají termíny zapisovat, a vyplňte telefon salonu.
-3. Klepněte na **Povolit běh na pozadí**. Samsung jinak aplikaci uspí a připomínky by odešly pozdě.
-   Kontrola: *Nastavení → Aplikace → Hairmony → Baterie → Neomezeno*.
+1. Na hlavní obrazovce povolte kalendář a SMS, každé má vlastní tlačítko. Povolení SMS Android u aplikací mimo Google Play
+   blokuje jako „omezené nastavení“. Aplikace ukáže návod: *Nastavení aplikace → ⋮ → Povolit omezená nastavení →
+   Oprávnění → SMS → Povolit*.
+2. V **Nastavení → Kalendáře** vyberte Google kalendář, kam se mají termíny zapisovat.
+3. V **Nastavení → SMS připomínky a texty** zkontrolujte texty a klepněte na **Povolit běh na pozadí**. Samsung jinak aplikaci
+   uspí a připomínky by odešly pozdě. Kontrola: *Nastavení telefonu → Aplikace → Hairmony → Baterie → Neomezeno*.
+4. V **Nastavení → Záloha a synchronizace** zapněte zálohu přes Google účet. Účet musí být povolený v Google Cloud
+   (viz [docs/VYVOJ.md](docs/VYVOJ.md#záloha-a-synchronizace-mezi-telefony)).
+
+### Aktualizace
+
+Novou verzi nainstalujte přes starou, data zůstanou. Platí to i pro přechod z testovací verze podepsané stálým klíčem
+(0.1.2 a novější). Starou verzi neodinstalovávejte, tím by se smazala data v telefonu.
+Máte-li dva telefony, aktualizujte oba.
+
+Aplikace [Obtainium](https://obtainium.imranr.dev/) umí vydání hlídat a aktualizace nabízet. Stačí do ní vložit adresu
+tohoto repozitáře.
 
 ## Vývoj
 
-Aplikaci vyvíjí AI (Claude Code) podle slovního zadání, ručně se neprogramuje.
-Podrobnosti v [docs/VYVOJ.md](docs/VYVOJ.md).
+Aplikaci vyvíjí AI (Claude Code) podle slovního zadání, ručně se neprogramuje. Podrobnosti jsou v [docs/VYVOJ.md](docs/VYVOJ.md).
 
-- `core/` – čistá logika bez Androidu: ceník, výpočet ceny, hledání termínů, pravidla SMS. Má testy.
+- `core/` – čistá logika bez Androidu: ceník, výpočet ceny, hledání termínů, pravidla SMS, slučování změn. Má testy.
 - `app/` – Android aplikace (Kotlin, Jetpack Compose, Room, WorkManager).
-- `.github/workflows/build.yml` – po každé změně testy + sestavení APK + vydání v Releases.
+- `.github/workflows/build.yml` – testy, sestavení APK a vydání v Releases.
 
-Testy lokálně: `./gradlew :core:test`
+Testy lokálně: `./gradlew :core:test :app:testDebugUnitTest`

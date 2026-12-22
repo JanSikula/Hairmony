@@ -177,19 +177,19 @@ class HistoryTest {
         val contacts = listOf(
             ContactRecord(listOf("Alena", "", "Nováková"), listOf("777000111"), "7/4/2020\nbarva"),
             ContactRecord(listOf("Marie", "", "Nováková"), listOf("777000222"), ""),
-            ContactRecord(listOf("Bohdana", "", "Smoláková"), listOf("777000333"), ""),
-            ContactRecord(listOf("Štěpánka", "", "Smoláková"), listOf("777000444"), ""),
+            ContactRecord(listOf("Bohdana", "", "Příkladová"), listOf("777000333"), ""),
+            ContactRecord(listOf("Štěpánka", "", "Příkladová"), listOf("777000444"), ""),
         )
         val events = listOf(
             // 2020: jen příjmení, rozhodla by receptura → u starého záznamu se nepáruje.
             CalendarEvent(at(2020, 4, 7, 8), at(2020, 4, 7, 9), "B Nováková"),
             // 2020: iniciála je jednoznačná → páruje se.
-            CalendarEvent(at(2020, 5, 7, 8), at(2020, 5, 7, 9), "S Smoláková B"),
+            CalendarEvent(at(2020, 5, 7, 8), at(2020, 5, 7, 9), "S Příkladová B"),
         )
         val h = HistoryBuilder.build(events, contacts)
         val byKey = h.clients.associateBy { it.key }
         assertEquals("Nováková", byKey.getValue(h.visits[0].clientKey).name)
-        assertEquals("Bohdana Smoláková", byKey.getValue(h.visits[1].clientKey).name)
+        assertEquals("Bohdana Příkladová", byKey.getValue(h.visits[1].clientKey).name)
     }
 
     @Test

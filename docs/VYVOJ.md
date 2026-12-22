@@ -5,7 +5,18 @@
 1. Honza popíše změnu slovně (v projektu Claude nebo v GitHub issue).
 2. AI vytvoří větev a pull request. GitHub Actions spustí testy a sestaví APK.
 3. Testovací APK je v **Releases** jako *Pre-release* `pr-<číslo>`, dá se nainstalovat a vyzkoušet.
-4. Po schválení a sloučení (merge) do `main` vznikne ostrá verze `v0.1.<číslo>`.
+4. Po schválení a sloučení (merge) do `main` vznikne ostrá verze, pokud změna zvedla číslo verze.
+
+## Verze a vydání
+
+- Číslo verze je jen v `gradle.properties` (`hairmony.version`). Pořadové číslo pro Android (`versionCode`) je číslo běhu
+  GitHub Actions, takže každé další sestavení jde nainstalovat přes předchozí, i testovací přes ostré a naopak.
+- **Nové vydání:** v PR zvedněte `hairmony.version` a do `CHANGELOG.md` přidejte oddíl `## <verze> (datum)`. Sloučením do `main`
+  vznikne vydání `v<verze>` s tímto oddílem jako popisem. Bez oddílu sestavení PR skončí chybou.
+- Když je vydání s tímto číslem už venku, sloučení jen spustí testy a sestavení a nic nevydá. Hodí se pro změny dokumentace.
+- Testovací verze z PR se jmenuje `<verze>-pr<číslo PR>.<číslo běhu>`.
+- Workflow `Sestavení APK` nepřejmenovávejte ani nezakládejte znovu jako nový soubor, číslování běhů by začalo od 1
+  a aktualizace by nešla nainstalovat.
 
 ## Struktura
 
@@ -169,14 +180,14 @@ zkratka po čase může být i malým písmem) nebo `MB Malá BS Velká`.
 
 **Přiřazení ke kontaktu.** Podle telefonu v názvu, jinak podle jména (bez diakritiky). Příjmení musí sedět
 celé a nesmí to být běžné křestní jméno (Marie, Jana). Mezi kontakty se stejným příjmením rozhodne křestní
-jméno, iniciála (`Smoláková B` = Bohdana, `Skalická Vl` = Vladimíra) nebo domácí jméno (Alča = Alena, Ivča =
-Iva). Když křestní jméno v kalendáři odporuje kontaktu (`Zemanová Jana` × Hana Zemanová), nepřiřadí se.
-Jen příjmení a jediný kontakt → přiřadí se. Rodina (`Grofovi`) → jediný kontakt s tím příjmením.
+jméno, iniciála (`Příkladová B` = Bohdana, `Příkladová Vl` = Vladimíra) nebo domácí jméno (Alča = Alena, Ivča =
+Iva). Když křestní jméno v kalendáři odporuje kontaktu (`Ukázková Jana` × Hana Ukázková), nepřiřadí se.
+Jen příjmení a jediný kontakt → přiřadí se. Rodina (`Vzorovi`) → jediný kontakt s tím příjmením.
 Jinak rozhodne záznam v poznámce kontaktu do 3 dnů od návštěvy, a když ani to ne, návštěva zůstane pod
 jménem z kalendáře („jen z kalendáře“). Duplicitní kontakty se slučují podle telefonu (platí delší poznámka).
 Přehled párování je v `ImportReport.names` (stav `MatchStatus`). Když se celý text z kalendáře i se závorkou
-(`Moučková (babička od Terezky)`) shoduje s názvem jediného kontaktu, přiřadí se rovnou. Iniciála může být
-i na konci (`Štěpánková A`) a víc shodných slov (dvě příjmení, celé jméno) má přednost.
+(`Vzorová (babička od Evy)`) shoduje s názvem jediného kontaktu, přiřadí se rovnou. Iniciála může být
+i na konci (`Vzorová A`) a víc shodných slov (dvě příjmení, celé jméno) má přednost.
 
 **Soubor kartotéky (`.json`).** `core/.../KartotekaFile.kt` (testy `KartotekaFileTest.kt`). Připravený soubor
 s už spárovanými klientkami a návštěvami. Aplikace nic nepáruje, jen převezme data (`HistoryImporter` ho pozná
@@ -314,14 +325,11 @@ dočasným klíčem, ale ostrá verze z `main` se nevydá vůbec, aby se do tele
 přes které nepůjde další aktualizace.
 **Klíč nikdy neztraťte a nesdílejte.** Záloha klíče je ve složce projektu `hairmony/podpisovy-klic/`.
 
-## Omezení MVP a další etapy
+## Omezení a možné další kroky
 
 - V aplikaci nejde měnit pravidla (překryv v působení, koeficient barvení s melírem, čas připomínky, balíčky), jsou v `sluzby.json`.
-- Termín nejde přesunout, jen zrušit a zapsat znovu.
-- Kartotéka je zatím jen pro čtení a vzniká importem. Nové termíny z aplikace se v kartě ukážou podle telefonu.
-- Etapa 2: úpravy kartotéky v aplikaci, receptura k novému termínu, výpočet ceny ze skutečných úkonů,
-  QR platba, statistiky.
-- Etapa 3: sklad s fotkou regálu.
+- Karta klientky jde založit a jde u ní zapsat chemie. Upravit v ní jméno, poznámky nebo starší návštěvy zatím nejde.
+- Nápady ze zadání, které hotové nejsou: QR platba, statistiky, sklad s fotkou regálu.
 
 ## Barvení s melírem a pořadí úkonů
 

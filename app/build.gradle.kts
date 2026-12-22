@@ -10,6 +10,10 @@ plugins {
 // Číslo sestavení z GitHub Actions; lokálně 1.
 val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
+// Verze z gradle.properties; testovací sestavení z PR k ní v GitHub Actions přidá příponu.
+val appVersion: String = System.getenv("HAIRMONY_VERSION")?.ifBlank { null }
+    ?: providers.gradleProperty("hairmony.version").get()
+
 // Podpisový klíč dodává GitHub Actions z tajných proměnných (viz docs/VYVOJ.md).
 val keystorePath: String? = System.getenv("SIGNING_KEYSTORE_PATH")
 
@@ -22,7 +26,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "0.1.$buildNumber"
+        versionName = appVersion
     }
 
     signingConfigs {
