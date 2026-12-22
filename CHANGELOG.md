@@ -3,7 +3,7 @@
 Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
 Text pod číslem verze se při vydání použije jako popis v Releases.
 
-## 1.0.0 (23. 12. 2026)
+## 1.0.0 (22. 12. 2026)
 
 První ostrá verze. Navazuje na testovací verze 0.1.x a instaluje se přes ně, data zůstanou.
 Kdo má dva telefony, ať aktualizuje oba.
