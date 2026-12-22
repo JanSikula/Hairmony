@@ -11,6 +11,12 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - **Nový termín** ve třech krocích: 1) délka vlasů a úkony (balíček nebo jednotlivé úkony v pořadí, hned je vidět
   cena a délka, např. *660 Kč · 1 h 30 min, z toho 30 min působení*), 2) čas v mřížce, 3) klientka z kartotéky,
   z kontaktů telefonu, nebo nová. Nová klientka se uloží do Google kontaktů (účet vybraného kalendáře).
+- **Klientka podle hovoru:** když se *Nový termín* otevře během hovoru, aplikace podle čísla najde klientku
+  v kartotéce, ukáže ji nahoře a rovnou ji k termínu vybere (*Jiná klientka* výběr zruší). *Převzít úkony* nastaví
+  úkony, délku vlasů a náročnost z poslední návštěvy. Ukáže i to, že už má klientka objednaný další termín.
+  Nabízí se ještě 10 minut po zavěšení, pak se klientka vybírá klepnutím. Neznámé číslo jde použít pro novou klientku.
+  Funguje u příchozích i odchozích hovorů, ne u skrytých čísel a hovorů přes WhatsApp apod.
+  Potřebuje povolení *Telefon* a *Seznamy hovorů* (nabídne se na obrazovce Nový termín a v Nastavení).
 - **Úprava termínu:** klepnutím na termín → *Upravit*: změna úkonů a nový čas (nebo ponechat původní).
   Událost v kalendáři se nahradí, při změně času se připomínka pošle znovu.
 - **Přehled jako časová osa:** práce je plný blok, působení světlý blok (mezera). Klientka zapsaná do působení

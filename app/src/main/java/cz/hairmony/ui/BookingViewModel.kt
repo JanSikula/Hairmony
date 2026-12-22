@@ -22,9 +22,12 @@ import cz.hairmony.core.PriceCalculator
 import cz.hairmony.core.PriceType
 import cz.hairmony.core.Slot
 import cz.hairmony.core.SlotFinder
+import cz.hairmony.core.Takeover
 import cz.hairmony.core.VisitItem
 import cz.hairmony.core.VisitPlan
 import cz.hairmony.data.Appointment
+import cz.hairmony.data.Caller
+import cz.hairmony.data.CallerClient
 import cz.hairmony.data.ReminderStatus
 import cz.hairmony.data.encodeItems
 import cz.hairmony.data.toKey
@@ -88,6 +91,26 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     var pickedSlot by mutableStateOf<Slot?>(null)
     var saveToContacts by mutableStateOf(true)
 
+    /** Klientky podle probíhajícího nebo posledního hovoru. */
+    var callers by mutableStateOf<List<Caller>>(emptyList())
+        private set
+    var callOngoing by mutableStateOf(false)
+        private set
+
+    /** Klientka vybraná podle hovoru (prázdné jméno = nová klientka s číslem z hovoru). */
+    var chosenCaller by mutableStateOf<CallerClient?>(null)
+        private set
+
+    /** Začátek návštěvy, ze které jsou převzaté úkony. */
+    var takenOver by mutableStateOf<LocalDateTime?>(null)
+        private set
+
+    /**
+     * Číslo hovoru, během kterého se nový termín otevřel: jeho klientka se vybere sama. Hovor, který
+     * začne až při zadávání, se jen nabídne, aby termín nedostala jiná klientka.
+     */
+    private var autoPickNumber: String? = null
+
     // Filtry mřížky termínů
     var hiddenParts by mutableStateOf(setOf<String>())
     var hiddenDays by mutableStateOf(setOf<DayOfWeek>())
@@ -106,6 +129,12 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         editing = null
         pickedSlot = null
         saveToContacts = true
+        val call = container.calls.current()
+        callers = emptyList()
+        callOngoing = call?.ongoing == true
+        chosenCaller = null
+        takenOver = null
+        autoPickNumber = call?.takeIf { it.ongoing }?.numbers?.singleOrNull()
         clientName = ""
         phone = ""
         lookupKey = null
@@ -139,17 +168,63 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         fromDate = maxOf(LocalDate.now(), a.start.toLocalDate().minusDays(3))
     }
 
+    /** Najde klientky podle aktuálního hovoru. */
+    fun loadCallers() {
+        if (editing != null) return
+        viewModelScope.launch {
+            val call = container.calls.current()
+            val found = withContext(Dispatchers.IO) {
+                call?.numbers.orEmpty().take(2).mapNotNull { n -> runCatching { container.callers.find(n) }.getOrNull() }
+            }
+            callers = found
+            callOngoing = call?.ongoing == true
+            val auto = autoPickNumber ?: return@launch
+            val caller = found.firstOrNull { it.number == auto } ?: return@launch
+            autoPickNumber = null
+            if (chosenCaller == null && clientName.isBlank()) caller.clients.singleOrNull()?.let { chooseCaller(it) }
+        }
+    }
+
+    fun chooseCaller(c: CallerClient) {
+        autoPickNumber = null
+        setClient(c.name, c.phone)
+        chosenCaller = c
+        takenOver = null
+        // Neznámé číslo: nová klientka se nabídne i k uložení do kontaktů.
+        saveToContacts = c.name.isBlank()
+    }
+
+    /** Termín není pro klientku z hovoru, vybere se až po čase jako obvykle. */
+    fun clearCaller() {
+        takenOver = null
+        setClient("", "")
+        saveToContacts = true
+    }
+
+    /** Převezme úkony, délku vlasů a náročnost z minulé návštěvy místo dosavadního výběru. */
+    fun takeOver(t: Takeover) {
+        choice = ComboChoice(combos = emptySet())
+        removedFromCombo = emptySet()
+        extras.clear()
+        extras.addAll(t.items)
+        t.length?.let { length = it }
+        lowDemand = t.lowDemand
+        takenOver = t.start
+    }
+
     /** Klientka z kartotéky. */
     fun setClient(name: String, phone: String) {
         clientName = name
         this.phone = phone
         lookupKey = null
+        chosenCaller = null
     }
 
     fun setContact(c: PickedContact) {
         clientName = c.name
         phone = c.phone
         lookupKey = c.lookupKey
+        chosenCaller = null
     }
 
     fun toggle(combo: Combo) {

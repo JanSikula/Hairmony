@@ -22,10 +22,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import cz.hairmony.calls.CallMonitor
 
 val SMS_PERMISSIONS = arrayOf(Manifest.permission.SEND_SMS)
 val CALENDAR_PERMISSIONS = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
 val CONTACTS_PERMISSIONS = arrayOf(Manifest.permission.WRITE_CONTACTS)
+val CALL_PERMISSIONS = CallMonitor.PERMISSIONS
+const val CALL_SETTINGS_HINT =
+    "Android se už neptá, nebo povolení blokuje jako omezené nastavení.\n\n" +
+        "1. Klepněte na „Otevřít nastavení“.\n" +
+        "2. Otevřete Oprávnění a povolte Telefon a Seznamy hovorů.\n" +
+        "3. Když povolit nejdou, vraťte se o krok zpět, vpravo nahoře klepněte na ⋮, zvolte " +
+        "„Povolit omezená nastavení“ a zkuste to znovu."
 const val CONTACTS_SETTINGS_HINT = "Povolte v nastavení aplikace Oprávnění → Kontakty → Povolit."
 
 const val SMS_SETTINGS_HINT =

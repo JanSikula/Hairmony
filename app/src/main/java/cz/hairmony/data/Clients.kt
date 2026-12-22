@@ -97,6 +97,9 @@ abstract class ClientDao {
     @Query("SELECT * FROM clients WHERE phone = :phone LIMIT 1")
     abstract suspend fun byPhone(phone: String): Client?
 
+    @Query("SELECT * FROM clients WHERE phone != '' ORDER BY name")
+    abstract suspend fun withPhone(): List<Client>
+
     @Query("SELECT * FROM history_visits WHERE clientId = :clientId ORDER BY startKey DESC")
     abstract suspend fun visits(clientId: Long): List<HistoryVisit>
 

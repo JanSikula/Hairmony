@@ -31,6 +31,11 @@ class AppSettings(context: Context) {
         get() = p.getString(K_CONFIRM_TPL, null) ?: SmsTemplates.DEFAULT_CONFIRMATION
         set(v) = p.edit().putString(K_CONFIRM_TPL, v).apply()
 
+    /** Skrytá nabídka rozpoznání klientky podle hovoru (zapnout jde dál v Nastavení). */
+    var callHintHidden: Boolean
+        get() = p.getBoolean(K_CALL_HINT, false)
+        set(v) = p.edit().putBoolean(K_CALL_HINT, v).apply()
+
     fun toMap(): Map<String, String> = mapOf(
         K_PHONE to salonPhone,
         K_REMINDERS to remindersEnabled.toString(),
@@ -49,6 +54,7 @@ class AppSettings(context: Context) {
 
     private companion object {
         const val K_CALENDAR = "calendarId"
+        const val K_CALL_HINT = "callHintHidden"
         const val K_PHONE = "salonPhone"
         const val K_REMINDERS = "remindersEnabled"
         const val K_NO_DIACRITICS = "withoutDiacritics"

@@ -92,6 +92,8 @@ fun NewBookingScreen(vm: BookingViewModel, onBack: () -> Unit, onFindSlot: () ->
                 HorizontalDivider()
             }
 
+            if (vm.editing == null) CallerSection(vm)
+
             // --- Délka vlasů ---
             Text("Délka vlasů", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -63,6 +63,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 
     val calendarPerm = rememberPermissionRequest(CALENDAR_PERMISSIONS, CALENDAR_SETTINGS_HINT)
     val smsPerm = rememberPermissionRequest(SMS_PERMISSIONS, SMS_SETTINGS_HINT)
+    val callPerm = rememberPermissionRequest(CALL_PERMISSIONS, CALL_SETTINGS_HINT)
     val calendars = remember(calendarPerm.granted) {
         runCatching { container.calendar.writableCalendars() }.getOrDefault(emptyList())
     }
@@ -233,6 +234,22 @@ fun SettingsScreen(onBack: () -> Unit) {
                     )
                 }
             }) { Text("Povolit běh na pozadí (kvůli připomínkám)") }
+
+            HorizontalDivider()
+
+            // --- Hovory ---
+            Text("Klientka podle hovoru", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Když během hovoru (nebo do 10 minut po něm) otevřete nový termín, nahoře se ukáže klientka " +
+                    "podle telefonního čísla a půjdou převzít úkony z minulé návštěvy. " +
+                    "Číslo posledního hovoru zůstává jen v telefonu.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (callPerm.granted) {
+                Text("Povoleno")
+            } else {
+                OutlinedButton(onClick = callPerm.request) { Text("Povolit Telefon a Seznamy hovorů") }
+            }
 
             HorizontalDivider()
 

@@ -1,0 +1,74 @@
+package cz.hairmony.data
+
+import cz.hairmony.core.Catalog
+import cz.hairmony.core.HairLength
+import cz.hairmony.core.HistoryBuilder
+import cz.hairmony.core.Phones
+import cz.hairmony.core.Takeover
+import cz.hairmony.core.TakeoverBuilder
+import cz.hairmony.core.VisitSource
+import java.time.LocalDateTime
+
+/** Klientka nalezená podle čísla hovoru. */
+data class CallerClient(
+    val name: String,
+    val phone: String,
+    val takeover: Takeover?,
+    /** Nejbližší už objednaný termín. */
+    val nextStart: LocalDateTime?,
+)
+
+/** Číslo z hovoru a klientky, které ho mají (obvykle jedna, u rodiny i víc, u neznámého čísla žádná). */
+data class Caller(val number: String, val clients: List<CallerClient>)
+
+/** Hledá klientku podle čísla v kartotéce, a když tam není, v termínech aplikace. */
+class CallerLookup(
+    private val clients: ClientDao,
+    private val appointments: AppointmentDao,
+    private val catalog: Catalog,
+) {
+    suspend fun find(number: String, now: LocalDateTime = LocalDateTime.now()): Caller {
+        val booked = appointments.forPhone(number)
+        val inFile = clients.withPhone().filter { Phones.classify(it.phone).normalized == number }
+        val found = if (inFile.isNotEmpty()) {
+            inFile.map { c ->
+                // Víc klientek se stejným číslem: termíny se rozdělí podle jména.
+                val own = if (inFile.size == 1) booked else booked.filter { sameName(it.clientName, c.name) }
+                client(c.name, number, own.map { fromApp(it) } + clients.visits(c.id).map { fromHistory(it) }, now)
+            }
+        } else {
+            booked.groupBy { HistoryBuilder.norm(it.clientName) }.values
+                .map { own -> client(own.first().clientName, number, own.map { fromApp(it) }, now) }
+        }
+        return Caller(number, found)
+    }
+
+    private fun client(name: String, phone: String, visits: List<VisitSource>, now: LocalDateTime): CallerClient {
+        val t = TakeoverBuilder.latest(visits, now, catalog)
+        return CallerClient(
+            name = name,
+            phone = phone,
+            // Jméno u návštěvy jen tehdy, když se liší (např. dcera objednaná na číslo matky).
+            takeover = t?.copy(clientName = t.clientName.takeUnless { sameName(it, name) }.orEmpty()),
+            nextStart = visits.map { it.start }.filter { it >= now }.minOrNull(),
+        )
+    }
+
+    private fun sameName(a: String, b: String) = HistoryBuilder.norm(a) == HistoryBuilder.norm(b)
+
+    private fun fromApp(a: Appointment) = VisitSource(
+        start = a.start,
+        items = decodeItems(a.items),
+        length = a.length,
+        lowDemand = a.lowDemand,
+        clientName = a.clientName,
+    )
+
+    private fun fromHistory(v: HistoryVisit) = VisitSource(
+        start = v.start,
+        items = v.plannedItems?.let(::decodeItems).orEmpty(),
+        code = v.code,
+        length = v.hairLength?.let { runCatching { HairLength.fromId(it) }.getOrNull() },
+        lowDemand = v.lowDemand,
+    )
+}

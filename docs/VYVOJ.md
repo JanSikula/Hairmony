@@ -15,6 +15,7 @@
 | `core/src/main/kotlin/cz/hairmony/core/` | `CatalogParser` (načtení ceníku), `PriceCalculator` (cena a fáze), `SlotFinder` (volné termíny), `Sms.kt` (mobilní čísla, šablony, čas připomínky) |
 | `core/src/test/` | testy, běží při každé změně |
 | `app/src/main/java/cz/hairmony/data/` | databáze termínů (Room), nastavení, kalendář, záloha |
+| `app/src/main/java/cz/hairmony/calls/` | číslo probíhajícího hovoru |
 | `app/src/main/java/cz/hairmony/sms/` | odesílání SMS a plánování připomínek (WorkManager) |
 | `app/src/main/java/cz/hairmony/ui/` | obrazovky: přehled, nový termín, výběr termínu, nastavení |
 
@@ -30,6 +31,23 @@ Popis za jménem dělá `ShortLabel` (core, test `ShortLabelTest`): jen barvení
 Mřížka termínů (`SlotsScreen`) je `HorizontalPager` po měsících (`GRID_MONTHS` = 6), v každém měsíci `LazyColumn`.
 Výběr úkonů: `BookingViewModel.removedFromCombo` drží smazané úkony z tlačítek (mytí, foukaná, RMS),
 `toggle` ho vynuluje.
+
+## Klientka podle hovoru
+
+Kód: `core/.../Calls.kt` (testy `CallsTest.kt`), `app/.../calls/CallMonitor.kt`, `data/CallerLookup.kt`,
+`ui/CallerCard.kt`.
+
+- Číslo přichází v systémovém hlášení `ACTION_PHONE_STATE_CHANGED` (`EXTRA_INCOMING_NUMBER`), podle dokumentace
+  u příchozích i odchozích hovorů. Vyžaduje `READ_PHONE_STATE` a `READ_CALL_LOG`. Hlášení chodí dvakrát (s číslem
+  a bez něj). Číslo je zaručené jen na začátku hovoru, proto ho `CallReceiver` ukládá hned, i když aplikace neběží.
+- `READ_CALL_LOG` je u aplikací mimo Google Play omezené oprávnění, stejně jako SMS.
+- `EXTRA_INCOMING_NUMBER` je označené jako zastaralé, náhrada `CallScreeningService` by ale aplikaci
+  udělala výchozí službou pro rozpoznávání volajících (místo té od Samsungu). Kdyby ho Android zrušil, je to náhradní cesta.
+- Ukládá se jen poslední hovor (`hovor` v SharedPreferences), nabízí se do 10 minut po zavěšení.
+- Klientka se vybere sama jen tehdy, když hovor probíhal už při otevření nového termínu a číslo má jediná
+  klientka. Hovor, který začne až při zadávání, se jen nabídne, aby termín nedostala jiná klientka.
+- `TakeoverBuilder`: poslední minulá návštěva z termínů aplikace i z kartotéky. Návštěva jen se zkratkou se převede
+  přes `CodeMigration`; délka vlasů se vezme z naposledy zapsaného termínu klientky.
 
 ## Jak se počítá termín
 

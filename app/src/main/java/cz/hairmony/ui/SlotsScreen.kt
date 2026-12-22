@@ -104,7 +104,7 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
         Column(Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    (if (vm.editing != null) "${vm.clientName} · " else "") + vm.servicesLabel +
+                    (if (vm.editing != null || vm.chosenCaller?.name?.isNotBlank() == true) "${vm.clientName} · " else "") + vm.servicesLabel +
                         (plan?.let { " · ${formatMinutes(it.totalMinutes)}" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )

@@ -3,6 +3,7 @@ package cz.hairmony
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
+import cz.hairmony.calls.CallMonitor
 import cz.hairmony.core.Catalog
 import cz.hairmony.core.CatalogParser
 import cz.hairmony.data.AppDatabase
@@ -10,6 +11,7 @@ import cz.hairmony.data.AppSettings
 import cz.hairmony.data.AppointmentRepository
 import cz.hairmony.data.Backup
 import cz.hairmony.data.CalendarRepository
+import cz.hairmony.data.CallerLookup
 import cz.hairmony.data.ContactsWriter
 import cz.hairmony.data.FutureMigration
 import cz.hairmony.data.HistoryImporter
@@ -49,5 +51,7 @@ class AppContainer(context: Context) {
     val backup = Backup(db.appointments(), db.chemistry(), settings)
     val history = HistoryImporter(db.clients(), db.chemistry())
     val contacts = ContactsWriter(context)
+    val calls = CallMonitor(context)
+    val callers = CallerLookup(db.clients(), db.appointments(), catalog)
     val migration = FutureMigration(db.clients(), db.appointments(), appointments, catalog)
 }
