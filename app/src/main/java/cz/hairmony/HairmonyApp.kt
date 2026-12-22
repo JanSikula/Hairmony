@@ -20,6 +20,7 @@ import cz.hairmony.data.MIGRATION_2_3
 import cz.hairmony.data.MIGRATION_3_4
 import cz.hairmony.data.MIGRATION_4_5
 import cz.hairmony.data.MIGRATION_5_6
+import cz.hairmony.data.WorkHoursStore
 import cz.hairmony.sms.ReminderService
 import cz.hairmony.sms.ReminderWorker
 import cz.hairmony.sms.SmsSender
@@ -44,11 +45,12 @@ class AppContainer(context: Context) {
         .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
         .build()
     val settings = AppSettings(context)
+    val workHours = WorkHoursStore(context)
     val calendar = CalendarRepository(context)
     val sms = SmsSender(context)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings)
     val reminders = ReminderService(db.appointments(), settings, sms, catalog)
-    val backup = Backup(db.appointments(), db.chemistry(), settings)
+    val backup = Backup(db.appointments(), db.chemistry(), settings, workHours)
     val history = HistoryImporter(db.clients(), db.chemistry())
     val contacts = ContactsWriter(context)
     val calls = CallMonitor(context)

@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { HOME, NEW, SLOTS, PICK_CLIENT, SETTINGS, CLIENTS, CLIENT, CHEM_EDIT, CHEM_PLAN }
+enum class Screen { HOME, NEW, SLOTS, PICK_CLIENT, SETTINGS, CLIENTS, CLIENT, CHEM_EDIT, CHEM_PLAN, WORK_HOURS }
 
 @Composable
 fun HairmonyRoot() {
@@ -67,6 +67,7 @@ fun HairmonyRoot() {
             },
             onChemistry = ::openChemistry,
             onChemPlan = { screen = Screen.CHEM_PLAN },
+            onWorkHours = { screen = Screen.WORK_HOURS },
             home = home,
         )
         Screen.NEW -> NewBookingScreen(
@@ -103,5 +104,6 @@ fun HairmonyRoot() {
             if (t != null) ChemistryEditScreen(t, onBack = { screen = chemReturn }) else LaunchedEffect(Unit) { screen = Screen.HOME }
         }
         Screen.CHEM_PLAN -> ChemistryPlanScreen(onBack = { screen = Screen.HOME }, onOpen = ::openChemistry)
+        Screen.WORK_HOURS -> WorkHoursScreen(onBack = { screen = Screen.HOME })
     }
 }

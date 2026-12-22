@@ -68,9 +68,6 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
-import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -79,11 +76,19 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     val scope = rememberCoroutineScope()
-    val schedule = vm.catalog.schedule
+    val schedule = remember { vm.schedule }
     val partNames = remember {
-        DayOfWeek.entries.flatMap { schedule.partsFor(it) }.map { it.name }.distinct()
+        // I části dne, které přidala jen výjimka; pořadí podle času.
+        (DayOfWeek.entries.flatMap { schedule.week.partsFor(it) } + schedule.exceptions.keys.flatMap { schedule.partsFor(it) })
+            .sortedBy { it.range.from }.map { it.name }.distinct()
     }
-    val workingDays = remember { DayOfWeek.entries.filter { schedule.isWorkingDay(it) } }
+    val workingDays = remember {
+        val today = LocalDate.now()
+        DayOfWeek.entries.filter { d ->
+            schedule.week.isWorkingDay(d) ||
+                schedule.exceptions.any { (date, hours) -> date >= today && date.dayOfWeek == d && hours.isNotEmpty() }
+        }
+    }
 
     var openCell by remember { mutableStateOf<Pair<LocalDate, GridCell>?>(null) }
     var picked by remember { mutableStateOf<Slot?>(null) }
@@ -218,7 +223,16 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
                             ) {
                                 items(rows, key = { it.date.toString() }) { row ->
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(row.date.dayLabel(), modifier = Modifier.width(72.dp), fontWeight = FontWeight.Medium)
+                                        Column(Modifier.width(72.dp)) {
+                                            Text(row.date.dayLabel(), fontWeight = FontWeight.Medium)
+                                            if (schedule.isChanged(row.date)) {
+                                                Text(
+                                                    "jiná doba",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        }
                                         columns.forEach { name ->
                                             val cell = row.cells.firstOrNull { it.part.name == name }
                                             if (cell != null) {
@@ -370,8 +384,3 @@ private fun SlotCell(cell: GridCell, modifier: Modifier, onClick: () -> Unit) {
         }
     }
 }
-
-private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("cs"))
-
-/** „prosinec 2026“ */
-private fun YearMonth.monthLabel(): String = atDay(1).format(monthFormat)

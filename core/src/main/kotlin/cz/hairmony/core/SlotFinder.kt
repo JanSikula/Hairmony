@@ -64,16 +64,21 @@ data class GridRow(val date: LocalDate, val cells: List<GridCell>)
  *   smí se jejich práce překrývat celkem nejvýš o [overlapPct] % práce pozdějšího termínu.
  */
 class SlotFinder(
-    private val schedule: WeekSchedule,
+    week: WeekSchedule,
     private val maxConcurrent: Int = 2,
     private val stepMin: Int = 15,
     private val overlapPct: Int = 0,
+    /** Dny s jinou pracovní dobou než v běžném týdnu (prázdný seznam = zavřeno). */
+    exceptions: Map<LocalDate, List<TimeRange>> = emptyMap(),
 ) {
-    constructor(catalog: Catalog) : this(
+    private val schedule = DaySchedule(week, exceptions)
+
+    constructor(catalog: Catalog, exceptions: Map<LocalDate, List<TimeRange>> = emptyMap()) : this(
         catalog.schedule,
         catalog.rules.maxConcurrentClients,
         catalog.rules.slotStepMin,
         catalog.rules.waitOverlapPct,
+        exceptions,
     )
 
     /** Všechny možné začátky v daném dni, seřazené podle času. */
@@ -91,10 +96,10 @@ class SlotFinder(
         val dayRange = Interval(dayStart, dayEnd)
         val dayBookings = bookings.filter { it.span.overlaps(dayRange) }
         val dayBlocked = blocked.filter { it.overlaps(dayRange) }
-        val parts = schedule.partsFor(date.dayOfWeek)
+        val parts = schedule.partsFor(date)
 
         val result = mutableListOf<Slot>()
-        for (range in schedule.hoursFor(date.dayOfWeek)) {
+        for (range in schedule.hoursFor(date)) {
             val rangeStart = date.atTime(range.from)
             val rangeEnd = date.atTime(range.to)
             val candidates = sortedSetOf<LocalDateTime>()
@@ -178,7 +183,7 @@ class SlotFinder(
 
     /**
      * Mřížka: [workingDays] pracovních dní od [from], pro každou část dne všechny možné začátky.
-     * Den bez pracovní doby (víkend) se přeskočí.
+     * Den bez pracovní doby (víkend, zavřeno) se přeskočí.
      */
     fun grid(
         from: LocalDate,
@@ -193,9 +198,9 @@ class SlotFinder(
         var guard = 0
         while (rows.size < workingDays && guard < workingDays * 7 + 14) {
             guard++
-            if (schedule.isWorkingDay(date.dayOfWeek)) {
+            if (schedule.isWorkingDay(date)) {
                 val slots = slotsForDay(date, phases, bookings, blocked, notBefore)
-                val cells = schedule.partsFor(date.dayOfWeek).map { part ->
+                val cells = schedule.partsFor(date).map { part ->
                     GridCell(part, slots.filter { it.part == part })
                 }
                 rows += GridRow(date, cells)
@@ -221,9 +226,9 @@ class SlotFinder(
         var date = from.toLocalDate()
         val last = date.plusDays(maxDaysAhead.toLong())
         while (out.size < count && !date.isAfter(last)) {
-            if (schedule.isWorkingDay(date.dayOfWeek)) {
+            if (schedule.isWorkingDay(date)) {
                 val slots = slotsForDay(date, phases, bookings, blocked, from)
-                for (part in schedule.partsFor(date.dayOfWeek)) {
+                for (part in schedule.partsFor(date)) {
                     slots.firstOrNull { it.part == part }?.let { out += it }
                     if (out.size == count) break
                 }

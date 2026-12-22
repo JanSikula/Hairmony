@@ -68,6 +68,16 @@ působení. Termín projde, když:
 - v salonu nejsou současně víc než 2 klientky,
 - nepřekrývá se s blokovanou událostí v kalendáři.
 
+### Pracovní doba pro konkrétní dny
+
+`DaySchedule` (core, `WorkHours.kt`, testy `WorkHoursTest`) spojuje běžný týden z ceníku (`WeekSchedule`)
+s výjimkami podle data. Výjimka nahrazuje celý den, prázdný seznam = zavřeno. `SlotFinder` dostane výjimky
+při vytvoření (`BookingViewModel.loadGrid`). Změněný den má obecné části dne (dopoledne do 12, odpoledne do 17,
+večer), aby se žádný začátek mimo obvyklou dobu neztratil z mřížky.
+Výjimky drží `WorkHoursStore` ve vlastním souboru předvoleb `work_hours` (`datum → 07:00-12:00,13:00-15:30`),
+ne v databázi, takže není potřeba migrace. Jsou v ruční záloze (`pracovniDoba`) i v záloze Google.
+Obrazovka: `ui/WorkHoursScreen.kt`. Uložení doby shodné s obvyklou výjimku zruší.
+
 ## SMS připomínky
 
 - Kontrola běží každý den v 16:00 a pojistně zhruba každou hodinu (Samsung může běh odložit).

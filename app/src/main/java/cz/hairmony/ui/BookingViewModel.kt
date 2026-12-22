@@ -11,6 +11,8 @@ import cz.hairmony.HairmonyApp
 import cz.hairmony.core.Combo
 import cz.hairmony.core.ComboBuilder
 import cz.hairmony.core.ComboChoice
+import cz.hairmony.core.DayPart
+import cz.hairmony.core.DaySchedule
 import cz.hairmony.core.GridRow
 import cz.hairmony.core.HairLength
 import cz.hairmony.core.ItemsLabel
@@ -23,6 +25,7 @@ import cz.hairmony.core.PriceType
 import cz.hairmony.core.Slot
 import cz.hairmony.core.SlotFinder
 import cz.hairmony.core.Takeover
+import cz.hairmony.core.TimeRange
 import cz.hairmony.core.VisitItem
 import cz.hairmony.core.VisitPlan
 import cz.hairmony.data.Appointment
@@ -38,6 +41,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 sealed interface GridUi {
     data object Loading : GridUi
@@ -49,6 +53,9 @@ sealed interface GridUi {
 class BookingViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as HairmonyApp).container
     val catalog = container.catalog
+
+    /** Pracovní doba i s výjimkami pro konkrétní dny. */
+    val schedule: DaySchedule get() = DaySchedule(catalog.schedule, container.workHours.exceptions.value)
     private val calculator = PriceCalculator(catalog)
 
     var clientName by mutableStateOf("")
@@ -299,6 +306,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     fun loadGrid() {
         val p = plan.getOrNull() ?: run { grid = GridUi.Error("Nejdřív vyberte úkony"); return }
         val from = fromDate
+        val exceptions = container.workHours.exceptions.value
         grid = GridUi.Loading
         viewModelScope.launch {
             grid = try {
@@ -307,7 +315,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val rows = withContext(Dispatchers.Default) {
                     val last = from.withDayOfMonth(1).plusMonths(GRID_MONTHS.toLong())
-                    SlotFinder(catalog).grid(from, GRID_MONTHS * 31, p.phases, bookings, blocked, notBefore = LocalDateTime.now())
+                    SlotFinder(catalog, exceptions).grid(from, GRID_MONTHS * 31, p.phases, bookings, blocked, notBefore = LocalDateTime.now())
                         .filter { it.date < last }
                 }
                 GridUi.Ready(rows)
@@ -386,9 +394,11 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     fun keepTimeSlot(): Slot? {
         val e = editing ?: return null
         val p = plan.getOrNull() ?: return null
-        return Slot(e.start, e.start.plusMinutes(p.totalMinutes.toLong()), catalog.schedule.partsFor(e.start.dayOfWeek)
-            .firstOrNull { e.start.toLocalTime() in it.range } ?: catalog.schedule.partsFor(e.start.dayOfWeek).firstOrNull()
-            ?: return null, usesWaitGap = false)
+        val parts = schedule.partsFor(e.start.toLocalDate())
+        // Den mezitím může být zavřený, ponechat původní čas jde i tak.
+        val part = parts.firstOrNull { e.start.toLocalTime() in it.range } ?: parts.firstOrNull()
+            ?: DayPart("", TimeRange(LocalTime.MIN, LocalTime.MAX))
+        return Slot(e.start, e.start.plusMinutes(p.totalMinutes.toLong()), part, usesWaitGap = false)
     }
 
     fun confirmationText(a: Appointment): String = container.reminders.confirmationText(a)

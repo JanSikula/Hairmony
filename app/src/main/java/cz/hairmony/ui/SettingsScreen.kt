@@ -337,12 +337,13 @@ fun SettingsScreen(onBack: () -> Unit) {
             DayOfWeek.entries.forEach { d ->
                 val hours = container.catalog.schedule.hoursFor(d)
                 Text(
-                    "${d.longCz}: " + if (hours.isEmpty()) "zavřeno" else hours.joinToString(", ") { "${it.from}–${it.to}" },
+                    "${d.longCz}: ${hours.hoursLabel()}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
             Text(
-                "Pracovní dobu a ceník zatím mění Honza úpravou souboru sluzby.json v repozitáři.",
+                "Jinou dobu pro konkrétní den nastavíte na hlavní obrazovce ikonou kalendáře. " +
+                    "Běžný týden a ceník zatím mění Honza úpravou souboru sluzby.json v repozitáři.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Text("Verze ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)

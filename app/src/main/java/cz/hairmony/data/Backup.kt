@@ -19,13 +19,19 @@ import kotlinx.serialization.json.put
  * Ruční záloha do souboru (např. na Google Disk přes „Uložit do“).
  * Automatickou zálohu dělá Android sám přes zálohu Google, pokud je v telefonu zapnutá.
  */
-class Backup(private val dao: AppointmentDao, private val chemistry: ChemistryDao, private val settings: AppSettings) {
+class Backup(
+    private val dao: AppointmentDao,
+    private val chemistry: ChemistryDao,
+    private val settings: AppSettings,
+    private val workHours: WorkHoursStore,
+) {
 
     suspend fun export(): String {
         val root = buildJsonObject {
             put("format", "hairmony-zaloha")
             put("verze", 1)
             put("nastaveni", JsonObject(settings.toMap().mapValues { JsonPrimitive(it.value) }))
+            put("pracovniDoba", JsonObject(workHours.toMap().mapValues { JsonPrimitive(it.value) }))
             put("terminy", buildJsonArray {
                 dao.all().forEach { a ->
                     add(buildJsonObject {
@@ -95,6 +101,10 @@ class Backup(private val dao: AppointmentDao, private val chemistry: ChemistryDa
         }
         root["nastaveni"]?.jsonObject?.let { m ->
             settings.fromMap(m.mapValues { it.value.jsonPrimitive.contentOrNull ?: "" })
+        }
+        // Starší záloha výjimky pracovní doby nemá: pak zůstanou, jak jsou.
+        root["pracovniDoba"]?.jsonObject?.let { m ->
+            workHours.replaceAll(m.mapValues { it.value.jsonPrimitive.contentOrNull ?: "" })
         }
         // Starší záloha chemii nemá: pak zapsaná chemie zůstane, jak je.
         val chem = root["chemie"]?.jsonArray?.map { el ->

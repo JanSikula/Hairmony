@@ -31,6 +31,11 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - **Termín do působení s překryvem:** termín, který začíná v působení jiné klientky (nejdřív v okamžiku,
   kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
   (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
+- **Pracovní doba pro konkrétní dny:** ikona kalendáře na hlavní obrazovce → měsíční přehled, kde jsou
+  změněné dny barevně označené a pod měsícem vypsané i s obvyklou dobou. Klepnutím na den jde nastavit
+  jiné úseky (i víc za den), zavřít den nebo otevřít víkend, a jedním tlačítkem vrátit obvyklou dobu.
+  Hledání volného termínu se změnou hned řídí (den má v mřížce popisek „jiná doba“). Už objednané
+  termíny zůstanou, jak jsou; na ty mimo novou dobu aplikace při úpravě dne upozorní.
 - **Zápis do kalendáře:** termín se uloží v aplikaci a zároveň do vybraného Google Kalendáře.
   Ostatní události v tom kalendáři (lékař, dovolená, ručně zapsané termíny) se berou jako obsazený čas.
 - **SMS:** připomínka den předem v 16:00 z čísla telefonu, potvrzení při objednání, ruční SMS u termínu.
@@ -78,7 +83,7 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - Během působení (barva 30 min, melír 40 min) může kadeřnice obsloužit **jednu** další klientku,
   v salonu jsou tedy nejvýš 2 klientky současně.
 - Celý termín včetně působení musí skončit před obědem (12:00) nebo koncem pracovní doby.
-- Ceník, časy, pracovní doba a části dne jsou v souboru
+- Ceník, časy, běžná týdenní pracovní doba a části dne jsou v souboru
   [`app/src/main/assets/sluzby.json`](app/src/main/assets/sluzby.json).
 
 ## Instalace do telefonu

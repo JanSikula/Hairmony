@@ -1,9 +1,13 @@
 package cz.hairmony.ui
 
+import cz.hairmony.core.TimeRange
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val timeFmt = DateTimeFormatter.ofPattern("H:mm")
 
@@ -43,3 +47,14 @@ fun LocalDate.headerLabel(today: LocalDate = LocalDate.now()): String = when (th
 }
 
 fun LocalDateTime.time(): String = format(timeFmt)
+
+fun LocalTime.time(): String = format(timeFmt)
+
+/** „7:00–12:00, 13:00–15:30“ nebo „zavřeno“ */
+fun List<TimeRange>.hoursLabel(): String =
+    if (isEmpty()) "zavřeno" else joinToString(", ") { "${it.from.time()}–${it.to.time()}" }
+
+private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("cs"))
+
+/** „prosinec 2026“ */
+fun YearMonth.monthLabel(): String = atDay(1).format(monthFormat)
