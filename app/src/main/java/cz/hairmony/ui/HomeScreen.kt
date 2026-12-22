@@ -198,7 +198,7 @@ fun HomeScreen(
                 }
             },
             // Širší okno, aby se všech pět tlačítek vešlo na telefonu do jedné řady.
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             confirmButton = {
                 if (confirmCancel) {
@@ -288,8 +288,8 @@ internal fun AppointmentActions(
 private fun ActionButton(text: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
-        modifier = Modifier.widthIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+        modifier = Modifier.widthIn(min = 44.dp),
+        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 8.dp),
     ) { Text(text, maxLines = 1) }
 }
 
