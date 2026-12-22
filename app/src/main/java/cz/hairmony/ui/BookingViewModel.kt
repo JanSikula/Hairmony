@@ -227,6 +227,12 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         chosenCaller = null
     }
 
+    /** Nový klient z minulého hovoru. Známé jméno už v kontaktech je, znovu se do nich neukládá. */
+    fun setFromCall(name: String, phone: String) {
+        setClient(name, phone)
+        saveToContacts = name.isBlank()
+    }
+
     fun setContact(c: PickedContact) {
         clientName = c.name
         phone = c.phone
@@ -377,19 +383,14 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
             if (old != null) {
                 container.appointments.reschedule(old, a)
             } else {
-                runCatching { container.history.dao.ensureClient(a.clientName, a.phone) }
+                runCatching { container.clientCards.ensure(a.clientName, a.phone) }
                 container.appointments.create(a)
             }
         }
     }
 
     /** Uloží novou klientku do Google Kontaktů (účet vybraného kalendáře). Vrací chybu nebo null. */
-    suspend fun saveNewContact(): String? = withContext(Dispatchers.IO) {
-        val account = runCatching {
-            container.calendar.writableCalendars().firstOrNull { it.id == container.settings.calendarId }?.account
-        }.getOrNull()
-        container.contacts.insert(clientName.trim(), phone.trim(), account)
-    }
+    suspend fun saveNewContact(): String? = withContext(Dispatchers.IO) { container.saveContact(clientName, phone) }
 
     /** Slot pro ponechání původního času při úpravě. */
     fun keepTimeSlot(): Slot? {

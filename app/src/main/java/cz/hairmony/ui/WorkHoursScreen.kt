@@ -1,6 +1,7 @@
 package cz.hairmony.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -165,6 +168,12 @@ private fun MonthPage(month: YearMonth, schedule: DaySchedule, today: LocalDate,
             }
         }
 
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 4.dp)) {
+            LegendItem("otevřeno", openColors())
+            LegendItem("jiná doba", changedColors())
+            LegendItem("zavřeno", closedColors())
+        }
+
         val holidays = days.filter { schedule.holiday(it) != null }
         if (holidays.isNotEmpty()) {
             Text(
@@ -183,10 +192,11 @@ private fun MonthPage(month: YearMonth, schedule: DaySchedule, today: LocalDate,
             )
         }
         changed.forEach { date ->
+            val (container, content) = if (schedule.isWorkingDay(date)) changedColors() else closedColors()
             Card(
                 onClick = { onDay(date) },
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text("${date.dayLabel()} · ${schedule.hoursFor(date).hoursLabel()}", fontWeight = FontWeight.Bold)
@@ -197,30 +207,49 @@ private fun MonthPage(month: YearMonth, schedule: DaySchedule, today: LocalDate,
     }
 }
 
-/** Políčko dne: číslo a pracovní doba. Změněný den je barevný, dnešek má rámeček. */
+/** Barva podkladu a textu dne. */
+private data class DayColors(val container: Color, val content: Color)
+
+@Composable
+private fun openColors() = MaterialTheme.colorScheme.let { DayColors(it.primaryContainer, it.onPrimaryContainer) }
+
+@Composable
+private fun closedColors() = MaterialTheme.colorScheme.let { DayColors(it.errorContainer, it.error) }
+
+/** Otevřeno v jinou dobu než obvykle. Pevná žlutá: barvy podle tapety by mohly splynout s modrou nebo červenou. */
+@Composable
+private fun changedColors() =
+    if (isSystemInDarkTheme()) DayColors(Color(0xFF5C4500), Color(0xFFFFE08A)) else DayColors(Color(0xFFFFE08A), Color(0xFF3D2F00))
+
+@Composable
+private fun LegendItem(text: String, colors: DayColors) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(color = colors.container, shape = RoundedCornerShape(4.dp), modifier = Modifier.size(16.dp)) { }
+        Text(text, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** Políčko dne: číslo a pracovní doba. Barva říká, jestli je otevřeno; uplynulé dny jsou šedé, dnešek má rámeček. */
 @Composable
 private fun DayCell(date: LocalDate, schedule: DaySchedule, today: LocalDate, modifier: Modifier, onClick: () -> Unit) {
     val changed = schedule.isChanged(date)
     val hours = schedule.hoursFor(date)
     val holiday = schedule.holiday(date) != null
     val colors = MaterialTheme.colorScheme
+    val dayColors = when {
+        date < today -> DayColors(if (hours.isEmpty()) colors.surface else colors.surfaceVariant, colors.outline)
+        hours.isEmpty() -> closedColors()
+        changed -> changedColors()
+        else -> openColors()
+    }
     Surface(
         onClick = onClick,
         // Minulé dny jsou jen k nahlédnutí v měsíci, měnit je nemá smysl.
         enabled = date >= today,
         modifier = modifier.height(64.dp),
         shape = RoundedCornerShape(8.dp),
-        color = when {
-            changed -> colors.primaryContainer
-            hours.isEmpty() -> colors.surface
-            else -> colors.surfaceVariant
-        },
-        contentColor = when {
-            date < today -> colors.outline
-            holiday && !changed -> colors.error
-            changed -> colors.onPrimaryContainer
-            else -> colors.onSurfaceVariant
-        },
+        color = dayColors.container,
+        contentColor = dayColors.content,
         border = if (date == today) BorderStroke(2.dp, colors.primary) else null,
     ) {
         Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {

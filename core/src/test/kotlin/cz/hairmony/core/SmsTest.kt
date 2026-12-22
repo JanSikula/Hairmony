@@ -31,7 +31,7 @@ class SmsTest {
         val text = SmsTemplates.render(SmsTemplates.DEFAULT_REMINDER, at(MONDAY.plusDays(3), 9, 15), salonPhone = "777 000 111")
         assertEquals(
             "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví Sedmikráska ve čtvrtek 10. 12. v 9:15. " +
-                "Pokud nemůžete přijít, zavolejte na 777 000 111. Děkujeme.",
+                "Pokud nemůžete přijít, dejte prosím vědět. Děkujeme.",
             text,
         )
     }
@@ -49,6 +49,9 @@ class SmsTest {
         val old = "Dobrý den, potvrzujeme Váš termín v kadeřnictví {den} {datum} v {cas}. Těšíme se na Vás. {telefon}"
         assertEquals("nový", SmsTemplates.savedOr(null, "nový"))
         assertEquals("nový", SmsTemplates.savedOr(old, "nový"))
+        val withPhone = "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví Sedmikráska {den} {datum} v {cas}. " +
+            "Pokud nemůžete přijít, zavolejte na {telefon}. Děkujeme."
+        assertEquals("nový", SmsTemplates.savedOr(withPhone, "nový"))
         assertEquals("vlastní", SmsTemplates.savedOr("vlastní", "nový"))
     }
 

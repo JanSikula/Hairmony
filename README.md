@@ -11,6 +11,7 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - **Nový termín** ve třech krocích: 1) délka vlasů a úkony (balíček nebo jednotlivé úkony v pořadí, hned je vidět
   cena a délka, např. *660 Kč · 1 h 30 min, z toho 30 min působení*), 2) čas v mřížce, 3) klientka z kartotéky,
   z kontaktů telefonu, nebo nová. Nová klientka se uloží do Google kontaktů (účet vybraného kalendáře).
+  U nové klientky jde listovat posledními hovory a převzít číslo i jméno; známé jméno se do kontaktů znovu neukládá.
 - **Klientka podle hovoru:** když se *Nový termín* otevře během hovoru, aplikace podle čísla najde klientku
   v kartotéce, ukáže ji nahoře a rovnou ji k termínu vybere (*Jiná klientka* výběr zruší). *Převzít úkony* nastaví
   úkony, délku vlasů a náročnost z poslední návštěvy. Ukáže i to, že už má klientka objednaný další termín.
@@ -40,14 +41,16 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - **Termín do působení s překryvem:** termín, který začíná v působení jiné klientky (nejdřív v okamžiku,
   kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
   (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
-- **Pracovní doba pro konkrétní dny:** ikona hodin na hlavní obrazovce → měsíční přehled, kde jsou
-  změněné dny barevně označené a pod měsícem vypsané i s obvyklou dobou. Klepnutím na den jde nastavit
+- **Pracovní doba pro konkrétní dny:** ikona hodin na hlavní obrazovce → měsíční přehled, kde je
+  otevřený den modrý, zavřený červený, den s jinou dobou než obvykle žlutý a uplynulé dny šedé. Změněné dny jsou
+  pod měsícem vypsané i s obvyklou dobou. Klepnutím na den jde nastavit
   jiné úseky (i víc za den), zavřít den nebo otevřít víkend, a jedním tlačítkem vrátit obvyklou dobu.
   Hledání volného termínu se změnou hned řídí (den má v mřížce popisek „jiná doba“). Už objednané
   termíny zůstanou, jak jsou; na ty mimo novou dobu aplikace při úpravě dne upozorní.
 - **Zápis do kalendáře:** termín se uloží v aplikaci a zároveň do vybraného Google Kalendáře.
   Ostatní události v tom kalendáři (lékař, dovolená, ručně zapsané termíny) se berou jako obsazený čas.
 - **SMS:** připomínka den předem v 16:00 z čísla telefonu, potvrzení při objednání, ruční SMS u termínu.
+  Výchozí připomínka telefon salonu neobsahuje, jde přidat značkou `{telefon}`.
   Pevné linky a klientky s vypnutými SMS se přeskočí. Texty jdou upravit v Nastavení.
 - **Termíny z kalendáře na přehledu:** události ve vybraném kalendáři, které začínají zkratkou úkonů
   (`BS Nováková`), se ukážou na hlavní obrazovce šedě s popiskem „z kalendáře“. Jsou jen pro čtení
@@ -60,7 +63,8 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   v Google Kontaktech. Ikona osoby na hlavní obrazovce → seznam klientek s hledáním → karta klientky
   (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Klepnutí na naplánovaný termín otevře stejné
   okno jako v přehledu (chemie, SMS, úprava, zrušení). Nahoře v seznamu je klientka podle posledního hovoru,
-  přetažením doleva se listuje na starší hovory (každé číslo jednou, nejvýš 50), i na čísla, která v kartotéce nejsou. Načtení v *Nastavení → Historie klientek*.
+  přetažením doleva se listuje na starší hovory (každé číslo jednou, nejvýš 50), i na čísla, která v kartotéce nejsou.
+  Pro takové číslo jde rovnou založit novou kartu (jméno z kontaktů se předvyplní). Načtení v *Nastavení → Historie klientek*.
   Místo dvou souborů z Googlu jde načíst i připravený soubor kartotéky (`.json`, formát `hairmony-kartoteka`)
   s už zkontrolovaným párováním klientek a návštěv.
 - **Chemie u návštěv:** klepnutím na návštěvu v kartě klientky, nebo na termín (v přehledu i na kartě) → *Chemie*.
@@ -78,9 +82,9 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   Další klepnutí na tlačítko (barvení, melír…) výběr obnoví a smazané úkony se vrátí.
 - **Regenerace / maska / styling** je jeden úkon.
 - **Chemie na období:** ikona štětce na hlavní obrazovce. Pro objednané termíny (výchozí příští
-  týden, šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
+  týden, přetažením doleva / doprava nebo šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
   (barvení → barva, melír, trvalá) a součty podle kódu barvy a oxidantu. Termíny bez zapsané chemie
-  jsou zvýrazněné.
+  jsou zvýrazněné. Po zápisu chemie u termínu se vrátí na stejný týden a místo v seznamu.
 - **Kontrola kalendáře:** při otevření aplikace se budoucí termíny, které ve vybraném kalendáři chybí,
   dopíšou (po změně kalendáře se přesunou). Ručně: *Nastavení → Kalendář a testování → Zapsat chybějící
   termíny do kalendáře*, při chybě se ukáže důvod.

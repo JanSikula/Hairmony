@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +38,8 @@ fun HairmonyRoot() {
     var clientId by rememberSaveable { mutableLongStateOf(0L) }
     val home = rememberHomeState()
     var chemTarget by rememberSaveable(stateSaver = ChemTarget.Saver) { mutableStateOf<ChemTarget?>(null) }
+    var chemPlanVisit by rememberSaveable { mutableIntStateOf(0) }
+    val chemPlan = rememberChemPlanState(chemPlanVisit)
     // Kam se vrátit ze zápisu chemie.
     var chemReturn by rememberSaveable { mutableStateOf(Screen.HOME) }
     // Kam se vrátit z nového termínu nebo úpravy (přehled, nebo karta klientky).
@@ -77,7 +80,10 @@ fun HairmonyRoot() {
             onClients = { screen = Screen.CLIENTS },
             onEdit = ::openEdit,
             onChemistry = ::openChemistry,
-            onChemPlan = { screen = Screen.CHEM_PLAN },
+            onChemPlan = {
+                chemPlanVisit++
+                screen = Screen.CHEM_PLAN
+            },
             onWorkHours = { screen = Screen.WORK_HOURS },
             home = home,
         )
@@ -121,7 +127,7 @@ fun HairmonyRoot() {
             val t = chemTarget
             if (t != null) ChemistryEditScreen(t, onBack = { screen = chemReturn }) else LaunchedEffect(Unit) { screen = Screen.HOME }
         }
-        Screen.CHEM_PLAN -> ChemistryPlanScreen(onBack = { screen = Screen.HOME }, onOpen = ::openChemistry)
+        Screen.CHEM_PLAN -> ChemistryPlanScreen(chemPlan, onBack = { screen = Screen.HOME }, onOpen = ::openChemistry)
         Screen.WORK_HOURS -> WorkHoursScreen(onBack = { screen = Screen.HOME })
     }
 }

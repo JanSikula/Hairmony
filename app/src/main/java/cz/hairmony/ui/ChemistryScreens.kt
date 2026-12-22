@@ -9,8 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,7 +39,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import cz.hairmony.AppContainer
 import cz.hairmony.HairmonyApp
 import cz.hairmony.core.ChemKeys
 import cz.hairmony.core.ChemPlan
@@ -54,16 +61,15 @@ import cz.hairmony.core.ChemRow
 import cz.hairmony.core.ChemType
 import cz.hairmony.core.ChemistryPlanner
 import cz.hairmony.core.PlannedVisit
+import cz.hairmony.core.Weeks
 import cz.hairmony.data.decodeItems
 import cz.hairmony.data.keyToDateTime
 import cz.hairmony.data.toKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.temporal.TemporalAdjusters
 
 /** Návštěva, ke které se zapisuje chemie. */
 data class ChemTarget(
@@ -323,45 +329,36 @@ private fun SmallField(
     )
 }
 
-/** Přehled chemie na objednané termíny v období (výchozí příští týden). */
+/** Plán jednoho týdne a k jeho termínům úkony s recepturou, aby šlo otevřít zápis chemie. */
+class ChemWeek(val plan: ChemPlan, val targets: Map<Pair<String, LocalDateTime>, ChemTarget>)
+
+/**
+ * Stav přehledu chemie. Drží ho hlavní obrazovka aplikace, aby po návratu ze zápisu chemie zůstal
+ * zobrazený týden i odscrollování. Stránka je číslo týdne z [Weeks].
+ */
+class ChemPlanState(val pager: PagerState) {
+    val weeks = mutableStateMapOf<Int, ChemWeek>()
+    private val listStates = HashMap<Int, LazyListState>()
+
+    fun listState(page: Int): LazyListState = listStates.getOrPut(page) { LazyListState() }
+}
+
+/** [visit] se změní při každém novém otevření z přehledu: začne se zase příštím týdnem. */
+@Composable
+fun rememberChemPlanState(visit: Int): ChemPlanState = key(visit) {
+    val pager = rememberPagerState(initialPage = Weeks.pageOf(LocalDate.now()) + 1) { Weeks.COUNT }
+    remember(pager) { ChemPlanState(pager) }
+}
+
+/** Naplánovaná chemie po týdnech, výchozí je příští týden. Týdny se listují přetažením nebo šipkami. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChemistryPlanScreen(onBack: () -> Unit, onOpen: (ChemTarget) -> Unit) {
-    val context = LocalContext.current
-    val container = (context.applicationContext as HairmonyApp).container
-    val nextMonday = remember { LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY)) }
-    var from by remember { mutableStateOf(nextMonday) }
-    var plan by remember { mutableStateOf<ChemPlan?>(null) }
-    // Úkony a recepturu k termínu, aby šlo otevřít zápis chemie.
-    var targets by remember { mutableStateOf<Map<Pair<String, LocalDateTime>, ChemTarget>>(emptyMap()) }
-    val to = from.plusDays(7)
-
-    LaunchedEffect(from) {
-        plan = null
-        val (p, t) = withContext(Dispatchers.IO) {
-            val fromKey = from.atStartOfDay().toKey()
-            val toKey = to.atStartOfDay().toKey()
-            val planned = mutableListOf<Pair<PlannedVisit, ChemTarget>>()
-            container.db.appointments().inRange(fromKey, toKey).forEach { a ->
-                val ids = decodeItems(a.items).map { it.serviceId }
-                val tg = ChemTarget.of(a.phone, a.clientName, a.start, a.servicesLabel, ids, null)
-                planned += PlannedVisit(tg.clientKey, a.clientName, a.start, ids, a.servicesLabel) to tg
-            }
-            // Termíny z kartotéky, které ještě nejsou převzaté do aplikace.
-            val clients = container.history.dao
-            clients.futureVisits(fromKey).filter { it.startKey < toKey }.forEach { v ->
-                val c = clients.byId(v.clientId) ?: return@forEach
-                val ids = v.serviceIds.split(',').filter { it.isNotBlank() }
-                val tg = ChemTarget.of(c.phone, c.name, v.start, v.servicesLabel, ids, v.recipe)
-                planned += PlannedVisit(tg.clientKey, c.name, v.start, ids, v.servicesLabel) to tg
-            }
-            val history = container.db.chemistry().allVisits()
-            ChemistryPlanner.plan(planned.map { it.first }, history) to
-                planned.associate { (pv, tg) -> (pv.clientKey to pv.start) to tg }
-        }
-        plan = p
-        targets = t
-    }
+fun ChemistryPlanScreen(state: ChemPlanState, onBack: () -> Unit, onOpen: (ChemTarget) -> Unit) {
+    val container = (LocalContext.current.applicationContext as HairmonyApp).container
+    val scope = rememberCoroutineScope()
+    val pager = state.pager
+    val page = pager.currentPage
+    val monday = Weeks.mondayOf(page)
 
     Scaffold(
         topBar = {
@@ -373,87 +370,123 @@ fun ChemistryPlanScreen(onBack: () -> Unit, onOpen: (ChemTarget) -> Unit) {
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { from = from.minusDays(7) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Předchozí týden")
-                    }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            when (from) {
-                                nextMonday -> "Příští týden"
-                                nextMonday.minusDays(7) -> "Tento týden"
-                                else -> "Týden"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text("${from.shortDate()} – ${to.minusDays(1).fullDate()}", style = MaterialTheme.typography.bodySmall)
-                    }
-                    IconButton(onClick = { from = from.plusDays(7) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Další týden")
-                    }
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
+                IconButton(onClick = { scope.launch { pager.animateScrollToPage(page - 1) } }, enabled = page > 0) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Předchozí týden")
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        when (page - Weeks.pageOf(LocalDate.now())) {
+                            1 -> "Příští týden"
+                            0 -> "Tento týden"
+                            else -> "Týden"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(weekLabel(monday), style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton(onClick = { scope.launch { pager.animateScrollToPage(page + 1) } }, enabled = page < Weeks.COUNT - 1) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Další týden")
                 }
             }
-            val p = plan
-            if (p == null) {
-                item { Text("Načítám…") }
-                return@LazyColumn
+            // Sousední týdny se načtou dopředu, aby byly při přetažení hned vidět.
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.Top,
+                beyondViewportPageCount = 1,
+            ) { p ->
+                // Dřív načtený týden se ukáže hned a na pozadí obnoví (po zápisu chemie).
+                LaunchedEffect(p) { state.weeks[p] = withContext(Dispatchers.IO) { loadChemWeek(container, Weeks.mondayOf(p)) } }
+                ChemWeekPage(state.weeks[p], state.listState(p), onOpen)
             }
-            if (p.lines.isEmpty()) {
-                item { Text("V tomto týdnu nejsou objednané úkony s chemií (barvení, melír, trvalá).") }
-                return@LazyColumn
-            }
-            item { PlanSection("Celkem podle kódu") }
-            if (p.totals.isEmpty()) item { Text("Zatím u žádné klientky není zapsaná chemie.", style = MaterialTheme.typography.bodyMedium) }
-            ChemType.entries.forEach { type ->
-                val list = p.totals.filter { it.type == type }
-                if (list.isNotEmpty()) {
-                    item { Text(type.label.replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.SemiBold) }
-                    items(list, key = { "t${type.id}${it.code}" }) { t ->
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(t.code, Modifier.weight(1f))
-                            Text("${fmt(t.amountG)} g", fontWeight = FontWeight.SemiBold)
-                            Text(" (${t.clients}×)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 4.dp))
-                        }
-                    }
-                }
-            }
-            if (p.oxidants.isNotEmpty()) {
-                item { Text("Oxidant", fontWeight = FontWeight.SemiBold) }
-                items(p.oxidants, key = { "o${it.pct}" }) { o ->
+        }
+    }
+}
+
+private suspend fun loadChemWeek(container: AppContainer, from: LocalDate): ChemWeek {
+    val fromKey = from.atStartOfDay().toKey()
+    val toKey = from.plusDays(7).atStartOfDay().toKey()
+    val planned = mutableListOf<Pair<PlannedVisit, ChemTarget>>()
+    container.db.appointments().inRange(fromKey, toKey).forEach { a ->
+        val ids = decodeItems(a.items).map { it.serviceId }
+        val tg = ChemTarget.of(a.phone, a.clientName, a.start, a.servicesLabel, ids, null)
+        planned += PlannedVisit(tg.clientKey, a.clientName, a.start, ids, a.servicesLabel) to tg
+    }
+    // Termíny z kartotéky, které ještě nejsou převzaté do aplikace.
+    val clients = container.history.dao
+    clients.futureVisits(fromKey).filter { it.startKey < toKey }.forEach { v ->
+        val c = clients.byId(v.clientId) ?: return@forEach
+        val ids = v.serviceIds.split(',').filter { it.isNotBlank() }
+        val tg = ChemTarget.of(c.phone, c.name, v.start, v.servicesLabel, ids, v.recipe)
+        planned += PlannedVisit(tg.clientKey, c.name, v.start, ids, v.servicesLabel) to tg
+    }
+    val plan = ChemistryPlanner.plan(planned.map { it.first }, container.db.chemistry().allVisits())
+    return ChemWeek(plan, planned.associate { (pv, tg) -> (pv.clientKey to pv.start) to tg })
+}
+
+@Composable
+private fun ChemWeekPage(week: ChemWeek?, listState: LazyListState, onOpen: (ChemTarget) -> Unit) {
+    if (week == null || week.plan.lines.isEmpty()) {
+        Text(
+            if (week == null) "Načítám…" else "V tomto týdnu nejsou objednané úkony s chemií (barvení, melír, trvalá).",
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+        )
+        return
+    }
+    val p = week.plan
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { PlanSection("Celkem podle kódu") }
+        if (p.totals.isEmpty()) item { Text("Zatím u žádné klientky není zapsaná chemie.", style = MaterialTheme.typography.bodyMedium) }
+        ChemType.entries.forEach { type ->
+            val list = p.totals.filter { it.type == type }
+            if (list.isNotEmpty()) {
+                item { Text(type.label.replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.SemiBold) }
+                items(list, key = { "t${type.id}${it.code}" }) { t ->
                     Row(Modifier.fillMaxWidth()) {
-                        Text(o.pct?.let { "${fmt(it)} %" } ?: "bez uvedené síly", Modifier.weight(1f))
-                        Text(if (o.amountG > 0) "${fmt(o.amountG)} g" else "gramy nezapsané", fontWeight = FontWeight.SemiBold)
+                        Text(t.code, Modifier.weight(1f))
+                        Text("${fmt(t.amountG)} g", fontWeight = FontWeight.SemiBold)
+                        Text(" (${t.clients}×)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 4.dp))
                     }
                 }
             }
-            item { PlanSection("Klientky") }
-            items(p.lines, key = { "l${it.visit.clientKey}${it.visit.start}${it.type}" }) { l ->
-                val tg = targets[l.visit.clientKey to l.visit.start]
-                Card(
-                    onClick = { tg?.let(onOpen) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = if (l.rows.isEmpty()) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                    else CardDefaults.cardColors(),
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(
-                            "${l.visit.start.toLocalDate().dayLabel()} ${l.visit.start.time()} · ${l.visit.servicesLabel}",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Text("${l.visit.clientName} – ${l.type.label}", fontWeight = FontWeight.SemiBold)
-                        if (l.rows.isEmpty()) {
-                            Text("Chemie pro ${l.type.label} zatím nezapsaná.", style = MaterialTheme.typography.bodyMedium)
-                        } else {
-                            l.rows.forEach { Text(it.describe(), style = MaterialTheme.typography.bodyMedium) }
-                            l.lastUsed?.let {
-                                Text("Naposledy ${it.fullDate()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-                            }
+        }
+        if (p.oxidants.isNotEmpty()) {
+            item { Text("Oxidant", fontWeight = FontWeight.SemiBold) }
+            items(p.oxidants, key = { "o${it.pct}" }) { o ->
+                Row(Modifier.fillMaxWidth()) {
+                    Text(o.pct?.let { "${fmt(it)} %" } ?: "bez uvedené síly", Modifier.weight(1f))
+                    Text(if (o.amountG > 0) "${fmt(o.amountG)} g" else "gramy nezapsané", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        item { PlanSection("Klienti") }
+        items(p.lines, key = { "l${it.visit.clientKey}${it.visit.start}${it.type}" }) { l ->
+            val tg = week.targets[l.visit.clientKey to l.visit.start]
+            Card(
+                onClick = { tg?.let(onOpen) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = if (l.rows.isEmpty()) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                else CardDefaults.cardColors(),
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        "${l.visit.start.toLocalDate().dayLabel()} ${l.visit.start.time()} · ${l.visit.servicesLabel}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text("${l.visit.clientName} – ${l.type.label}", fontWeight = FontWeight.SemiBold)
+                    if (l.rows.isEmpty()) {
+                        Text("Chemie pro ${l.type.label} zatím nezapsaná.", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        l.rows.forEach { Text(it.describe(), style = MaterialTheme.typography.bodyMedium) }
+                        l.lastUsed?.let {
+                            Text("Naposledy ${it.fullDate()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                         }
                     }
                 }

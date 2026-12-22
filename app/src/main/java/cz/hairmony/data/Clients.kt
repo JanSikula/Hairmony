@@ -141,6 +141,9 @@ abstract class ClientDao {
         return insert(Client(name = name, phone = phone, contactNotes = "", fromContact = true))
     }
 
+    @Query("UPDATE clients SET phone = :phone WHERE id = :id")
+    abstract suspend fun setPhone(id: Long, phone: String)
+
     @Query("SELECT * FROM clients WHERE name = :name LIMIT 1")
     abstract suspend fun byName(name: String): Client?
 

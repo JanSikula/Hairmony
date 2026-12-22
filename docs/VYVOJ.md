@@ -52,6 +52,10 @@ Kód: `core/.../Calls.kt` (testy `CallsTest.kt`), `app/.../calls/CallMonitor.kt`
 Seznam klientek (`ui/RecentCallsCard.kt`) listuje posledními hovory. `CallLogReader` čte systémový seznam hovorů
 (stejné oprávnění `READ_CALL_LOG`), `RecentCalls.list` (core, testy `RecentCallsTest`) nechá každé číslo jednou
 a dopředu dá probíhající hovor, který v seznamu ještě není. Nic se neukládá.
+Stejné listování (`RecentCallsSection`) je i u nové klientky v `ClientPickScreen`, liší se jen tlačítko u nálezu.
+Známé jméno je `CallLog.Calls.CACHED_NAME` (jméno z kontaktů, které k hovoru uložil telefon), aplikace tak nepotřebuje
+oprávnění číst kontakty. Kartu zakládá `ClientCards.ensure`: existující kartě stejného jména bez telefonu číslo doplní
+a přesune pod něj chemii jejích návštěv (klíč chemie je telefon, jinak jméno).
 
 ## Přehled po týdnech a kalendář navíc
 
@@ -63,6 +67,9 @@ a dopředu dá probíhající hovor, který v seznamu ještě není. Nic se neuk
   jen `calendarId`. Výběr není v ruční záloze, protože čísla kalendářů platí jen pro daný telefon.
 - Okno termínu je společné pro přehled i kartu klientky (`ui/AppointmentDialog.kt`). `bookingReturn` v `MainActivity`
   určuje, kam se vrátit po úpravě.
+
+Přehled *Chemie na období* je také `HorizontalPager` podle `Weeks`. Týden, odscrollování a načtené plány drží
+`ChemPlanState` v `HairmonyRoot`, takže přežijí zápis chemie; nové otevření z přehledu začne příštím týdnem.
 
 ## Jak se počítá termín
 

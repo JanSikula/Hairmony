@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Person
@@ -59,6 +61,16 @@ import cz.hairmony.data.Appointment
 import cz.hairmony.data.toKey
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+
+/** Předvyplní nového klienta údaji z hovoru. */
+@Composable
+private fun TakeFromCall(vm: BookingViewModel, name: String, number: String) {
+    if (vm.phone == number && (name.isBlank() || vm.clientName == name)) {
+        Text("Převzato ✓", modifier = Modifier.padding(vertical = 12.dp), fontWeight = FontWeight.Medium)
+    } else {
+        Button(onClick = { vm.setFromCall(name, number) }) { Text(if (name.isBlank()) "Převzít číslo" else "Převzít jméno a číslo") }
+    }
+}
 
 /** Třetí krok nového termínu: klientka z kartotéky, z kontaktů telefonu, nebo nová. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -151,7 +163,15 @@ fun ClientPickScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> U
                     }
                 }
             } else {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RecentCallsSection(
+                        permissionText = "Převzít číslo z posledního hovoru",
+                        clientAction = { call, c -> TakeFromCall(vm, c.name, call.number) },
+                        unknownAction = { call -> TakeFromCall(vm, call.contactName, call.number) },
+                    )
                     OutlinedTextField(
                         value = vm.clientName,
                         onValueChange = { vm.clientName = it },

@@ -141,7 +141,7 @@ fun HomeScreen(
                     }
                     IconButton(onClick = onChemPlan) { Icon(painterResource(R.drawable.ic_brush), contentDescription = "Chemie") }
                     IconButton(onClick = onWorkHours) { Icon(painterResource(R.drawable.ic_clock), contentDescription = "Pracovní doba") }
-                    IconButton(onClick = onClients) { Icon(Icons.Default.Person, contentDescription = "Klientky") }
+                    IconButton(onClick = onClients) { Icon(Icons.Default.Person, contentDescription = "Klienti") }
                     IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Nastavení") }
                 },
             )

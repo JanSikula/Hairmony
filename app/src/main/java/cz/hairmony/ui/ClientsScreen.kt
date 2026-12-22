@@ -71,7 +71,7 @@ fun ClientsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onSettings: () -> 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Klientky") },
+                title = { Text("Klienti") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zpět") }
                 },
@@ -99,7 +99,7 @@ fun ClientsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onSettings: () -> 
             }
             // Při psaní do hledání se karta s hovory schová, ať je místo na výsledky.
             if (query.isBlank()) {
-                item(key = "hovory") { RecentCallsSection(onOpen) }
+                item(key = "hovory") { ClientCalls(onOpen) }
             }
             if (list != null && list.isEmpty()) {
                 item {
@@ -116,7 +116,7 @@ fun ClientsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onSettings: () -> 
             } else if (list != null) {
                 item {
                     Text(
-                        "${filtered.size} z ${list.size} klientek",
+                        "${filtered.size} z ${list.size} klientů",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -244,12 +244,12 @@ fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTar
             if (d.appointments.isNotEmpty() || future.isNotEmpty()) {
                 item { Section("Naplánováno") }
                 items(d.appointments.filter { it.start.toLocalDate() >= today }, key = { "a${it.id}" }) { a ->
-                    VisitCard(a.start, a.durationMin, a.servicesLabel, a.note.ifBlank { null }, null, d.chemistryAt(a.start)) {
+                    VisitCard(a.start, a.durationMin, a.servicesLabel, a.note.ifBlank { null }, null, d.chemistryAt(a.start), planned = true) {
                         selected = a
                     }
                 }
                 items(future, key = { "f${it.id}" }) { v ->
-                    VisitCard(v.start, v.durationMin, v.servicesLabel, null, v.title.ifBlank { null }, d.chemistryAt(v.start)) { selectedVisit = v }
+                    VisitCard(v.start, v.durationMin, v.servicesLabel, null, v.title.ifBlank { null }, d.chemistryAt(v.start), planned = true) { selectedVisit = v }
                 }
             }
             val pastAppointments = d.appointments.filter { it.start.toLocalDate() < today }
@@ -332,12 +332,18 @@ private fun VisitCard(
     recipe: String?,
     title: String?,
     chemistry: List<ChemRow>,
+    /** Naplánovaný termín je modrý jako termíny v přehledu. */
+    planned: Boolean = false,
     onClick: () -> Unit,
 ) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        colors = if (recipe != null) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
+        colors = when {
+            planned -> CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            recipe != null -> CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            else -> CardDefaults.cardColors()
+        },
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(
@@ -355,7 +361,13 @@ private fun VisitCard(
                 Text("Chemie", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
                 chemistry.forEach { Text("${it.type.label}: ${it.describe()}", style = MaterialTheme.typography.bodyMedium) }
             }
-            title?.let { Text("V kalendáři: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline) }
+            title?.let {
+                Text(
+                    "V kalendáři: $it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (planned) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.outline,
+                )
+            }
         }
     }
 }

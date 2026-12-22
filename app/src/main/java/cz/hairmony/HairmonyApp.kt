@@ -13,6 +13,7 @@ import cz.hairmony.data.AppointmentRepository
 import cz.hairmony.data.Backup
 import cz.hairmony.data.CalendarRepository
 import cz.hairmony.data.CallerLookup
+import cz.hairmony.data.ClientCards
 import cz.hairmony.data.ContactsWriter
 import cz.hairmony.data.FutureMigration
 import cz.hairmony.data.HistoryImporter
@@ -55,9 +56,18 @@ class AppContainer(context: Context) {
     val reminders = ReminderService(db.appointments(), settings, sms, catalog)
     val backup = Backup(db.appointments(), db.chemistry(), settings, workHours)
     val history = HistoryImporter(db.clients(), db.chemistry())
+    val clientCards = ClientCards(db)
     val contacts = ContactsWriter(context)
     val calls = CallMonitor(context)
     val callLog = CallLogReader(context, calls)
     val callers = CallerLookup(db.clients(), db.appointments(), catalog)
     val migration = FutureMigration(db.clients(), db.appointments(), appointments, catalog)
+
+    /** Uloží nového klienta do Google kontaktů (účet vybraného kalendáře). Vrací chybu nebo null. */
+    fun saveContact(name: String, phone: String): String? {
+        val account = runCatching {
+            calendar.writableCalendars().firstOrNull { it.id == settings.calendarId }?.account
+        }.getOrNull()
+        return contacts.insert(name.trim(), phone.trim(), account)
+    }
 }

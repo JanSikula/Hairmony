@@ -47,15 +47,17 @@ object Phones {
 object SmsTemplates {
     const val DEFAULT_REMINDER =
         "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví Sedmikráska {den} {datum} v {cas}. " +
-            "Pokud nemůžete přijít, zavolejte na {telefon}. Děkujeme."
+            "Pokud nemůžete přijít, dejte prosím vědět. Děkujeme."
 
     const val DEFAULT_CONFIRMATION =
         "Dobrý den, potvrzujeme Váš termín v kadeřnictví Sedmikráska {den} {datum} v {cas}. Těšíme se na Vás. {telefon}"
 
-    /** Výchozí texty starších verzí, ještě bez názvu kadeřnictví. */
+    /** Výchozí texty starších verzí: bez názvu kadeřnictví, připomínka s telefonem. */
     private val PREVIOUS_DEFAULTS = setOf(
         "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví {den} {datum} v {cas}. " +
             "Pokud nemůžete přijít, zavolejte prosím na {telefon}. Děkujeme.",
+        "Dobrý den, připomínáme Váš zítřejší termín v kadeřnictví Sedmikráska {den} {datum} v {cas}. " +
+            "Pokud nemůžete přijít, zavolejte na {telefon}. Děkujeme.",
         "Dobrý den, potvrzujeme Váš termín v kadeřnictví {den} {datum} v {cas}. Těšíme se na Vás. {telefon}",
     )
 

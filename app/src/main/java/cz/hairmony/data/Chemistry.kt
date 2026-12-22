@@ -63,6 +63,9 @@ abstract class ChemistryDao {
     @Query("DELETE FROM chemistry WHERE clientKey = :clientKey AND startKey = :startKey")
     abstract suspend fun deleteVisit(clientKey: String, startKey: Long)
 
+    @Query("UPDATE chemistry SET clientKey = :to WHERE clientKey = :from AND startKey = :startKey")
+    abstract suspend fun moveVisit(from: String, to: String, startKey: Long)
+
     @Query("DELETE FROM chemistry")
     abstract suspend fun deleteAll()
 
