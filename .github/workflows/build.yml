@@ -1,0 +1,136 @@
+# Po každé změně: spustí testy, sestaví APK a zveřejní ho k stažení v sekci Releases.
+# - push do main  → vydání „v<verze>“ podle hairmony.version v gradle.properties (to si stahuje telefon / Obtainium);
+#                   když vydání s tímto číslem už existuje, jen se otestuje a sestaví
+# - pull request  → testovací vydání „pr-<číslo PR>“ (přepisuje se při každé změně v PR)
+name: Sestavení APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  # Rozběhnuté ostré vydání se nepřerušuje.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verze a popis změn
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          base=$(sed -n 's/^hairmony\.version=//p' gradle.properties | tr -d '[:space:]')
+          if ! [[ "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::V gradle.properties chybí platné hairmony.version (např. 1.0.0)."
+            exit 1
+          fi
+          # Oddíl „## <verze> (datum)“ z CHANGELOG.md bez nadpisu.
+          awk -v v="$base" '/^## /{on=($2==v); next} on' CHANGELOG.md > "$RUNNER_TEMP/zmeny.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/zmeny.md"; then
+            echo "::error::V CHANGELOG.md chybí oddíl „## $base (datum)“."
+            exit 1
+          fi
+          version="$base"
+          if [ -n "$PR" ]; then version="$base-pr$PR.$GITHUB_RUN_NUMBER"; fi
+          release=false
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/v$base" > /dev/null; then
+              echo "::notice::Verze $base už je vydaná, nové vydání nevznikne. Pro další zvedněte hairmony.version."
+            else
+              release=true
+            fi
+          fi
+          {
+            echo "VERSION=$version"
+            echo "HAIRMONY_VERSION=$version"
+            echo "RELEASE=$release"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Testy (hledání termínů, výpočet ceny, SMS)
+        run: ./gradlew :core:test
+
+      - name: Testy synchronizace (dva simulované telefony)
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Podpisový klíč
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "APK bude podepsané stálým klíčem."
+          elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "::error::Chybí tajné proměnné s podpisovým klíčem (viz docs/VYVOJ.md). Ostrá verze se bez nich nevydá."
+            exit 1
+          else
+            echo "::warning::Chybí tajné proměnné s podpisovým klíčem (viz docs/VYVOJ.md). APK se podepíše dočasným klíčem a aktualizace přes starší verzi nepůjde."
+          fi
+
+      - name: Kontrola podpisu
+        if: env.SIGNING_KEYSTORE_PATH != ''
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: keytool -list -keystore "$SIGNING_KEYSTORE_PATH" -storepass "$SIGNING_STORE_PASSWORD" -alias "$SIGNING_KEY_ALIAS" > /dev/null
+
+      - name: Sestavení APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "Hairmony-$VERSION.apk"
+
+      # Pomocná kopie; APK se doručuje přes Releases, proto plná kvóta úložiště sestavení nezastaví.
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: Hairmony-${{ env.VERSION }}
+          path: Hairmony-*.apk
+          retention-days: 7
+
+      - name: Vydání (main)
+        if: env.RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" Hairmony-*.apk \
+            --target "$GITHUB_SHA" \
+            --title "Hairmony $VERSION" \
+            --latest \
+            --notes-file "$RUNNER_TEMP/zmeny.md"
+
+      - name: Testovací vydání (pull request)
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tag="pr-$PR"
+          gh release delete "$tag" --yes --cleanup-tag || true
+          gh release create "$tag" Hairmony-*.apk \
+            --prerelease \
+            --target "$HEAD_SHA" \
+            --title "Testovací verze z PR #$PR ($VERSION)" \
+            --notes "Automaticky sestaveno z pull requestu #$PR. Slouží k vyzkoušení před schválením."

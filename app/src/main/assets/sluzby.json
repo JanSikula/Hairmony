@@ -1,0 +1,579 @@
+{
+  "verze": 9,
+  "mena": "CZK",
+  "zdroj": "kadernictvi ukony.xlsx (aktualizovaný 20. 12. 2026): nové časy mytí, střihu, foukané a barvení",
+  "delky_vlasu": [
+    {
+      "id": "kratke",
+      "nazev": "Krátké / nenáročné"
+    },
+    {
+      "id": "polodlouhe",
+      "nazev": "Polodlouhé"
+    },
+    {
+      "id": "dlouhe",
+      "nazev": "Dlouhé / náročné"
+    }
+  ],
+  "pracovni_doba": {
+    "po": [
+      {
+        "od": "07:00",
+        "do": "12:00"
+      },
+      {
+        "od": "13:00",
+        "do": "15:30"
+      }
+    ],
+    "ut": [
+      {
+        "od": "13:00",
+        "do": "21:00"
+      }
+    ],
+    "st": [
+      {
+        "od": "07:00",
+        "do": "12:00"
+      },
+      {
+        "od": "13:00",
+        "do": "15:30"
+      }
+    ],
+    "ct": [
+      {
+        "od": "13:00",
+        "do": "21:00"
+      }
+    ],
+    "pa": [
+      {
+        "od": "07:00",
+        "do": "12:00"
+      },
+      {
+        "od": "13:00",
+        "do": "15:30"
+      }
+    ],
+    "so": [],
+    "ne": []
+  },
+  "pravidla": {
+    "jednotka_casu": "minuty",
+    "null_znamena": "úkon se pro tuto délku vlasů nedělá",
+    "cekani_po_min": "doba působení po úkonu; kadeřnice může mezitím obsloužit jednu další klientku (jedno křeslo)",
+    "max_klientek_soucasne": 2,
+    "krok_nabidky_min": 15,
+    "sms_pripominka": {
+      "kdy": "den předem 16:00",
+      "jen_mobilni_cisla": true
+    },
+    "casti_dne": {
+      "po": [
+        {
+          "nazev": "Dopoledne",
+          "od": "07:00",
+          "do": "12:00"
+        },
+        {
+          "nazev": "Odpoledne",
+          "od": "13:00",
+          "do": "15:30"
+        }
+      ],
+      "ut": [
+        {
+          "nazev": "Odpoledne",
+          "od": "13:00",
+          "do": "17:00"
+        },
+        {
+          "nazev": "Večer",
+          "od": "17:00",
+          "do": "21:00"
+        }
+      ],
+      "st": [
+        {
+          "nazev": "Dopoledne",
+          "od": "07:00",
+          "do": "12:00"
+        },
+        {
+          "nazev": "Odpoledne",
+          "od": "13:00",
+          "do": "15:30"
+        }
+      ],
+      "pa": [
+        {
+          "nazev": "Dopoledne",
+          "od": "07:00",
+          "do": "12:00"
+        },
+        {
+          "nazev": "Odpoledne",
+          "od": "13:00",
+          "do": "15:30"
+        }
+      ],
+      "ct": [
+        {
+          "nazev": "Odpoledne",
+          "od": "13:00",
+          "do": "17:00"
+        },
+        {
+          "nazev": "Večer",
+          "od": "17:00",
+          "do": "21:00"
+        }
+      ]
+    },
+    "poznamka_casti_dne": "Termín patří do části dne podle času začátku.",
+    "barveni_s_melirem": {
+      "popis": "Když jdou barvení a melír v termínu za sebou, práce úkonů s koeficientem se sečte a vynásobí koeficientem, úkony bez koeficientu se přičtou celé. Působení je pak jen jedno, to nejdelší z těchto úkonů.",
+      "koeficient_prace": 0.7,
+      "ukony_s_koeficientem": [
+        "barveni",
+        "dobarveni_odrostu",
+        "melir_blond",
+        "dobarveni_meliru",
+        "balayage"
+      ],
+      "ukony_bez_koeficientu": [
+        "melir_barevny"
+      ]
+    },
+    "prekryv_v_pusobeni": {
+      "popis": "Termín, který začíná v působení jiné klientky (nejdřív v okamžiku, kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o tolik procent vlastní práce.",
+      "max_procent_prace": 20
+    },
+    "poradi_ukonu": {
+      "popis": "Pořadí úkonů u termínu, který neodpovídá žádnému balíčku (např. převzatý ze starého kalendáře).",
+      "ukony": [
+        "barveni",
+        "dobarveni_odrostu",
+        "melir_barevny",
+        "melir_blond",
+        "dobarveni_meliru",
+        "balayage",
+        "trvala",
+        "myti",
+        "strih",
+        "zastrih",
+        "foukana",
+        "vodova",
+        "difuzer",
+        "prsty",
+        "regenerace_maska_styling",
+        "spolecensky_uces",
+        "zkouska_ucesu"
+      ]
+    },
+    "nizka_narocnost": "U objednávky jde zaškrtnout nízkou náročnost: úkon pak trvá prace_min_nizka_narocnost (cena se nemění). Kde čas pro nízkou náročnost chybí, platí běžný.",
+    "drive": "Pole „drive“ u úkonu: dřívější ID úkonů, které se na tento úkon převedou (starší termíny a zálohy)."
+  },
+  "ukony": [
+    {
+      "id": "myti",
+      "nazev": "Mytí",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 50,
+        "polodlouhe": 60,
+        "dlouhe": 80
+      },
+      "prace_min": {
+        "kratke": 5,
+        "polodlouhe": 5,
+        "dlouhe": 10
+      },
+      "cekani_po_min": 0
+    },
+    {
+      "id": "strih",
+      "nazev": "Střih",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 200,
+        "polodlouhe": 250,
+        "dlouhe": 320
+      },
+      "prace_min": {
+        "kratke": 20,
+        "polodlouhe": 30,
+        "dlouhe": 40
+      },
+      "cekani_po_min": 0,
+      "poznamka": "Stříhání za sucha pouze na čistých vlasech.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 15,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      }
+    },
+    {
+      "id": "foukana",
+      "nazev": "Foukaná",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 140,
+        "polodlouhe": 220,
+        "dlouhe": 320
+      },
+      "prace_min": {
+        "kratke": 20,
+        "polodlouhe": 25,
+        "dlouhe": 40
+      },
+      "cekani_po_min": 0,
+      "prace_min_nizka_narocnost": {
+        "kratke": 15,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      }
+    },
+    {
+      "id": "vodova",
+      "nazev": "Vodová",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 170,
+        "polodlouhe": 250,
+        "dlouhe": 320
+      },
+      "prace_min": {
+        "kratke": 25,
+        "polodlouhe": 40,
+        "dlouhe": 50
+      },
+      "cekani_po_min": 0,
+      "prace_min_nizka_narocnost": {
+        "kratke": 20,
+        "polodlouhe": 30,
+        "dlouhe": 35
+      }
+    },
+    {
+      "id": "barveni",
+      "nazev": "Barvení, přeliv",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 300,
+        "polodlouhe": 340,
+        "dlouhe": 500
+      },
+      "prace_min": {
+        "kratke": 20,
+        "polodlouhe": 30,
+        "dlouhe": 40
+      },
+      "cekani_po_min": 30,
+      "prace_min_nizka_narocnost": {
+        "kratke": 15,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      }
+    },
+    {
+      "id": "dobarveni_odrostu",
+      "nazev": "Dobarvení odrostů",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 300,
+        "polodlouhe": 300,
+        "dlouhe": 300
+      },
+      "prace_min": {
+        "kratke": 20,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      },
+      "cekani_po_min": 30,
+      "poznamka": "Dobarvení odrostů s 30 min působení.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 15,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      }
+    },
+    {
+      "id": "difuzer",
+      "nazev": "Vysušení přes difuzér",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": null,
+        "polodlouhe": 110,
+        "dlouhe": 140
+      },
+      "prace_min": {
+        "kratke": null,
+        "polodlouhe": 15,
+        "dlouhe": 20
+      },
+      "cekani_po_min": 0
+    },
+    {
+      "id": "prsty",
+      "nazev": "Vysušení přes prsty",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 100,
+        "polodlouhe": 110,
+        "dlouhe": null
+      },
+      "prace_min": {
+        "kratke": 10,
+        "polodlouhe": 15,
+        "dlouhe": null
+      },
+      "cekani_po_min": 0
+    },
+    {
+      "id": "melir_blond",
+      "nazev": "Melír blond",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 350,
+        "polodlouhe": 400,
+        "dlouhe": 550
+      },
+      "prace_min": {
+        "kratke": 30,
+        "polodlouhe": 45,
+        "dlouhe": 60
+      },
+      "cekani_po_min": 30,
+      "poznamka": "Krátké vlasy pouze přes čepici.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 25,
+        "polodlouhe": 30,
+        "dlouhe": 40
+      }
+    },
+    {
+      "id": "dobarveni_meliru",
+      "nazev": "Dobarvení melíru",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 350,
+        "polodlouhe": 400,
+        "dlouhe": 400
+      },
+      "prace_min": {
+        "kratke": 30,
+        "polodlouhe": 45,
+        "dlouhe": 45
+      },
+      "cekani_po_min": 30,
+      "poznamka": "Dobarvení melíru s 30 min působení.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 25,
+        "polodlouhe": 30,
+        "dlouhe": 40
+      }
+    },
+    {
+      "id": "balayage",
+      "nazev": "Balayage, ombré",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": null,
+        "polodlouhe": 480,
+        "dlouhe": 580
+      },
+      "prace_min": {
+        "kratke": null,
+        "polodlouhe": 60,
+        "dlouhe": 75
+      },
+      "cekani_po_min": 40,
+      "prace_min_nizka_narocnost": {
+        "kratke": null,
+        "polodlouhe": 40,
+        "dlouhe": 50
+      }
+    },
+    {
+      "id": "melir_barevny",
+      "nazev": "Melír barevný (za 1 alobal)",
+      "typ_ceny": "za_kus",
+      "cena_kc": {
+        "kratke": 10,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      },
+      "prace_min": {
+        "kratke": 3,
+        "polodlouhe": 3,
+        "dlouhe": 3
+      },
+      "cekani_po_min": 30,
+      "poznamka": "Cena i čas se násobí počtem alobalů/pramenů. Doba působení se počítá jednou za návštěvu.",
+      "jednotka": "alobal"
+    },
+    {
+      "id": "trvala",
+      "nazev": "Trvalá",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 320,
+        "polodlouhe": 400,
+        "dlouhe": 500
+      },
+      "prace_min": {
+        "kratke": 40,
+        "polodlouhe": 50,
+        "dlouhe": 60
+      },
+      "cekani_po_min": 0,
+      "poznamka": "Působení je krátké a nedá se využít, proto se počítá v kuse.",
+      "prace_min_nizka_narocnost": {
+        "kratke": 30,
+        "polodlouhe": 35,
+        "dlouhe": 40
+      }
+    },
+    {
+      "id": "zastrih",
+      "nazev": "Zástřih (zaholení, ofina)",
+      "typ_ceny": "pevna",
+      "cena_kc": 80,
+      "prace_min": 10,
+      "cekani_po_min": 0,
+      "poznamka": "Jedna cena a čas bez ohledu na délku vlasů."
+    },
+    {
+      "id": "regenerace_maska_styling",
+      "nazev": "Regenerace / maska / styling",
+      "typ_ceny": "pevna",
+      "cena_kc": {
+        "kratke": 10,
+        "polodlouhe": 20,
+        "dlouhe": 30
+      },
+      "prace_min": {
+        "kratke": 0,
+        "polodlouhe": 0,
+        "dlouhe": 0
+      },
+      "cekani_po_min": 0,
+      "drive": [
+        "regenerace",
+        "maska",
+        "styling"
+      ]
+    },
+    {
+      "id": "spolecensky_uces",
+      "nazev": "Společenský účes",
+      "typ_ceny": "hodinova",
+      "cena_kc": {
+        "za_hodinu": 480
+      },
+      "prace_min": null,
+      "cekani_po_min": 0,
+      "poznamka": "Délku zadá kadeřnice při objednání, cena = sazba × skutečný čas."
+    },
+    {
+      "id": "zkouska_ucesu",
+      "nazev": "Zkouška účesu",
+      "typ_ceny": "hodinova",
+      "cena_kc": {
+        "za_hodinu": 450
+      },
+      "prace_min": null,
+      "cekani_po_min": 0,
+      "poznamka": "Délku zadá kadeřnice při objednání, cena = sazba × skutečný čas."
+    }
+  ],
+  "balicky": [
+    {
+      "id": "foukana_komplet",
+      "nazev": "Foukaná komplet",
+      "ukony": [
+        "myti",
+        "foukana",
+        "regenerace_maska_styling"
+      ]
+    },
+    {
+      "id": "strih_komplet",
+      "nazev": "Střih komplet",
+      "ukony": [
+        "myti",
+        "strih",
+        "foukana",
+        "regenerace_maska_styling"
+      ]
+    },
+    {
+      "id": "barveni_komplet",
+      "nazev": "Barvení komplet",
+      "ukony": [
+        "barveni",
+        "myti",
+        "foukana",
+        "regenerace_maska_styling"
+      ]
+    },
+    {
+      "id": "barveni_strih_komplet",
+      "nazev": "Barvení se střihem komplet",
+      "ukony": [
+        "barveni",
+        "myti",
+        "strih",
+        "foukana",
+        "regenerace_maska_styling"
+      ]
+    },
+    {
+      "id": "trvala_strih_komplet",
+      "nazev": "Trvalá se střihem komplet",
+      "ukony": [
+        "trvala",
+        "myti",
+        "strih",
+        "foukana",
+        "regenerace_maska_styling"
+      ]
+    },
+    {
+      "id": "strih_pansky",
+      "nazev": "Střih pánský",
+      "ukony": [
+        "strih"
+      ]
+    },
+    {
+      "id": "barveni_melir_strih_komplet",
+      "nazev": "Barvení s melírem a střihem",
+      "ukony": [
+        "barveni",
+        "melir_blond",
+        "myti",
+        "strih",
+        "foukana",
+        "regenerace_maska_styling"
+      ]
+    },
+    {
+      "id": "melir_strih_komplet",
+      "nazev": "Melír se střihem",
+      "ukony": [
+        "melir_blond",
+        "myti",
+        "strih",
+        "foukana",
+        "regenerace_maska_styling"
+      ]
+    }
+  ],
+  "poznamka_balicky": "Balíčky slouží jen k pojmenování termínu a ke starým zkratkám z kalendáře. Nový termín se skládá tlačítky (barvení, melír, stříhání, foukaná, trvalá, komplet)."
+}

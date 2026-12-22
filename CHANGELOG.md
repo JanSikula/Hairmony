@@ -1,0 +1,29 @@
+# Seznam změn
+
+Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
+Text pod číslem verze se při vydání použije jako popis v Releases.
+
+## 1.0.0 (22. 12. 2026)
+
+První ostrá verze. Navazuje na testovací verze 0.1.x a instaluje se přes ně, data zůstanou.
+Kdo má dva telefony, ať aktualizuje oba.
+
+### Co aplikace umí
+
+- **Plánování:** výběr úkonů tlačítky, výpočet ceny a délky, tři nejbližší volné termíny, mřížka na 6 měsíců dopředu,
+  využití doby působení pro další klientku, úprava a zrušení termínu.
+- **Přehled po týdnech** jako časová osa, státní svátky a volitelně události z dalšího kalendáře.
+- **Google Kalendář:** zápis termínů, ostatní události blokují čas, kontrola a doplnění chybějících.
+- **SMS:** připomínka den předem, potvrzení objednání, ruční SMS, vlastní texty.
+- **Kartotéka:** historie návštěv a receptury, načtení z Google Kalendáře, kontaktů nebo souboru, převzetí naplánovaných termínů.
+- **Klientka podle hovoru** a listování posledními hovory.
+- **Chemie** u každé návštěvy a souhrn potřebných barev a oxidantů na týden až 3 měsíce.
+- **Pracovní doba** běžná i pro konkrétní dny.
+- **Ceník, časy úkonů a vlastní úkony** se mění v Nastavení, bez nové verze aplikace.
+- **Záloha a synchronizace** dvou telefonů přes Google Disk, denní kopie, obnova staršího stavu a záloha do souboru.
+
+### Známá omezení
+
+- Google zhruba jednou za 7 dní chce znovu potvrdit přihlášení k záloze.
+- Pravidla plánování (překryv v působení, koeficient barvení s melírem) a čas připomínky v aplikaci měnit nejde.
+- Aplikace neřeší evidenci tržeb (EET), platby ani sklad.
