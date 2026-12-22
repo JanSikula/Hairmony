@@ -15,11 +15,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import cz.hairmony.HairmonyApp
 import cz.hairmony.data.Appointment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Otevřená aplikace se ptá na změny z druhého telefonu častěji než na pozadí.
+        lifecycleScope.launch {
+            val sync = (application as HairmonyApp).container.sync
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    withContext(Dispatchers.IO) { sync.sync() }
+                    delay(30_000)
+                }
+            }
+        }
         enableEdgeToEdge()
         setContent {
             HairmonyTheme {

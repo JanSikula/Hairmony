@@ -35,11 +35,11 @@ data class ExtraEntry(val title: String, val description: String, val piece: Day
  * Práce s kalendářem v telefonu. Google Kalendář se s ním synchronizuje sám,
  * takže aplikace nepotřebuje žádné přihlášení ke Googlu.
  */
-class CalendarRepository(private val context: Context) {
+open class CalendarRepository(private val context: Context) {
 
     private val zone: ZoneId get() = ZoneId.systemDefault()
 
-    fun hasPermission(): Boolean =
+    open fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
@@ -68,7 +68,7 @@ class CalendarRepository(private val context: Context) {
     }
 
     /** Zapíše událost. Při chybě vyhodí výjimku s českým popisem příčiny. */
-    fun insertEvent(calendarId: Long, title: String, description: String, start: LocalDateTime, end: LocalDateTime): Long {
+    open fun insertEvent(calendarId: Long, title: String, description: String, start: LocalDateTime, end: LocalDateTime): Long {
         check(hasPermission()) { "aplikace nemá povolený přístup ke kalendáři" }
         check(calendarId >= 0) { "v Nastavení není vybraný kalendář" }
         val values = ContentValues().apply {
@@ -85,7 +85,7 @@ class CalendarRepository(private val context: Context) {
     }
 
     /** Kalendář, ve kterém událost je, nebo null, když už neexistuje (smazaná). */
-    fun calendarOfEvent(eventId: Long): Long? {
+    open fun calendarOfEvent(eventId: Long): Long? {
         if (!hasPermission()) return null
         val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
         val projection = arrayOf(CalendarContract.Events.CALENDAR_ID, CalendarContract.Events.DELETED)
@@ -95,8 +95,31 @@ class CalendarRepository(private val context: Context) {
         return null
     }
 
+    /** Události zapsané aplikací (z kteréhokoliv telefonu) od [from]: číslo události → popis se značkou. */
+    open fun appEvents(calendarId: Long, from: LocalDate): Map<Long, String> {
+        if (!hasPermission() || calendarId < 0) return emptyMap()
+        val out = LinkedHashMap<Long, String>()
+        context.contentResolver.query(
+            CalendarContract.Events.CONTENT_URI,
+            arrayOf(CalendarContract.Events._ID, CalendarContract.Events.DESCRIPTION),
+            "${CalendarContract.Events.CALENDAR_ID} = ? AND ${CalendarContract.Events.DELETED} = 0 AND " +
+                "${CalendarContract.Events.DTSTART} >= ? AND ${CalendarContract.Events.DESCRIPTION} LIKE ?",
+            arrayOf(calendarId.toString(), from.atStartOfDay(zone).toInstant().toEpochMilli().toString(), "%$EVENT_MARKER%"),
+            null,
+        )?.use { c -> while (c.moveToNext()) out[c.getLong(0)] = c.getString(1).orEmpty() }
+        return out
+    }
+
+    /** Přepíše popis události, ostatní údaje zůstanou. */
+    open fun updateDescription(eventId: Long, description: String) {
+        if (!hasPermission()) return
+        val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+        val values = ContentValues().apply { put(CalendarContract.Events.DESCRIPTION, description) }
+        context.contentResolver.update(uri, values, null, null)
+    }
+
     /** Smaže z kalendáře všechny události, které zapsala tato aplikace. Vrací počet. */
-    fun deleteAppEvents(calendarId: Long): Int {
+    open fun deleteAppEvents(calendarId: Long): Int {
         if (!hasPermission() || calendarId < 0) return 0
         val selection = "${CalendarContract.Events.CALENDAR_ID} = ? AND ${CalendarContract.Events.DESCRIPTION} LIKE ?"
         return context.contentResolver.delete(
@@ -106,7 +129,7 @@ class CalendarRepository(private val context: Context) {
         )
     }
 
-    fun deleteEvent(eventId: Long) {
+    open fun deleteEvent(eventId: Long) {
         if (!hasPermission()) return
         val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
         context.contentResolver.delete(uri, null, null)

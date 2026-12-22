@@ -10,6 +10,7 @@ import cz.hairmony.data.Appointment
 import cz.hairmony.data.AppointmentDao
 import cz.hairmony.data.ReminderStatus
 import cz.hairmony.data.toKey
+import cz.hairmony.sync.DeviceStore
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDateTime
@@ -20,6 +21,9 @@ class ReminderService(
     private val settings: AppSettings,
     private val sender: SmsSender,
     private val catalog: Catalog,
+    private val device: DeviceStore,
+    /** Stáhne změny z druhého telefonu, aby připomínka neodešla ke zrušenému nebo přesunutému termínu. */
+    private val refresh: suspend () -> Unit,
 ) {
     private val mutex = Mutex()
 
@@ -27,28 +31,39 @@ class ReminderService(
 
     /** Odešle všechny připomínky, které jsou na řadě. Vrací počet odeslaných SMS. */
     suspend fun sendDue(now: LocalDateTime = LocalDateTime.now()): Int {
-        if (!settings.remindersEnabled) return 0
-        return mutex.withLock { sendDueLocked(now) }
+        // Při synchronizaci posílá připomínky jen jeden telefon, jinak by klientce přišly dvě.
+        if (!settings.remindersEnabled || !device.sendsReminders) return 0
+        return mutex.withLock {
+            if (due(now).isEmpty()) return 0
+            refresh()
+            if (!settings.remindersEnabled || !device.sendsReminders) return 0
+            sendDueLocked(now)
+        }
+    }
+
+    /** Termíny na zítřek, kterým se má připomínka teď poslat. */
+    private suspend fun due(now: LocalDateTime): List<Appointment> {
+        val tomorrow = now.toLocalDate().plusDays(1)
+        return dao.inRange(tomorrow.atStartOfDay().toKey(), tomorrow.plusDays(1).atStartOfDay().toKey()).filter {
+            (it.reminderStatus == ReminderStatus.PENDING || it.reminderStatus == ReminderStatus.FAILED) &&
+                Reminders.isDue(it.start, now, alreadySent = false, at = reminderTime)
+        }
     }
 
     private suspend fun sendDueLocked(now: LocalDateTime): Int {
-        val tomorrow = now.toLocalDate().plusDays(1)
-        val list = dao.inRange(tomorrow.atStartOfDay().toKey(), tomorrow.plusDays(1).atStartOfDay().toKey())
         var sent = 0
-        for (a in list) {
-            if (a.reminderStatus != ReminderStatus.PENDING && a.reminderStatus != ReminderStatus.FAILED) continue
-            if (!Reminders.isDue(a.start, now, alreadySent = false, at = reminderTime)) continue
+        for (a in due(now)) {
             val phone = Phones.classify(a.phone)
             if (phone.type != PhoneType.MOBILE) {
-                dao.update(a.copy(reminderStatus = ReminderStatus.NO_MOBILE))
+                dao.setReminder(a.id, ReminderStatus.NO_MOBILE, a.reminderSentAt, a.reminderError)
                 continue
             }
             try {
                 sender.send(phone.normalized, reminderText(a))
-                dao.update(a.copy(reminderStatus = ReminderStatus.SENT, reminderSentAt = System.currentTimeMillis(), reminderError = null))
+                dao.setReminder(a.id, ReminderStatus.SENT, System.currentTimeMillis(), null)
                 sent++
             } catch (e: Exception) {
-                dao.update(a.copy(reminderStatus = ReminderStatus.FAILED, reminderError = e.message ?: e.javaClass.simpleName))
+                dao.setReminder(a.id, ReminderStatus.FAILED, a.reminderSentAt, e.message ?: e.javaClass.simpleName)
             }
         }
         return sent

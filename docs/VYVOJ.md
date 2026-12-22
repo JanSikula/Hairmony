@@ -15,6 +15,7 @@
 | `core/src/main/kotlin/cz/hairmony/core/` | `CatalogParser` (načtení ceníku), `PriceCalculator` (cena a fáze), `SlotFinder` (volné termíny), `Sms.kt` (mobilní čísla, šablony, čas připomínky) |
 | `core/src/test/` | testy, běží při každé změně |
 | `app/src/main/java/cz/hairmony/data/` | databáze termínů (Room), nastavení, kalendář, záloha |
+| `app/src/main/java/cz/hairmony/sync/` | záloha a synchronizace přes Google Disk |
 | `app/src/main/java/cz/hairmony/calls/` | číslo probíhajícího hovoru |
 | `app/src/main/java/cz/hairmony/sms/` | odesílání SMS a plánování připomínek (WorkManager) |
 | `app/src/main/java/cz/hairmony/ui/` | obrazovky: přehled, nový termín, výběr termínu, nastavení |
@@ -97,7 +98,7 @@ s výjimkami podle data. Výjimka nahrazuje celý den, prázdný seznam = zavře
 při vytvoření (`BookingViewModel.loadGrid`). Změněný den má obecné části dne (dopoledne do 12, odpoledne do 17,
 večer), aby se žádný začátek mimo obvyklou dobu neztratil z mřížky.
 Výjimky drží `WorkHoursStore` ve vlastním souboru předvoleb `work_hours` (`datum → 07:00-12:00,13:00-15:30`),
-ne v databázi, takže není potřeba migrace. Jsou v ruční záloze (`pracovniDoba`) i v záloze Google.
+ne v databázi, takže není potřeba migrace. Synchronizují se a jsou v ruční záloze i v záloze Google.
 Svátky (`DaySchedule.holidays`) znamenají zavřeno, výjimka má přednost. `CzechHolidays` je počítá podle zákona
 (testy `HolidaysTest`), `HolidayStore` k nim přidá státní svátky z Google kalendáře *Svátky v Česku*
 (jen události s popisem „Státní svátek“ / „Public holiday“, aby významný den omylem nezavřel den).
@@ -246,6 +247,32 @@ navíc všechny události se značkou aplikace ve vybraném kalendáři. `Client
 z nich ukáže ty, které `TitleParser` pozná jako návštěvu, osobní události ne.
 Nemají SMS připomínku ani cenu, mění se jen v Google Kalendáři. Takto se do aplikace dostaly
 termíny naplánované ve starém kalendáři (import souboru .ics do nového kalendáře).
+
+## Záloha a synchronizace mezi telefony
+
+Kód: `core/.../Sync.kt` (slučování, testy `SyncTest`), `app/.../sync/` (testy v `app/src/test/.../sync/`,
+`./gradlew :app:testDebugUnitTest`), obrazovka `ui/SyncSettings.kt`.
+
+- **Úložiště:** skrytá složka aplikace na Google Disku (`drive.appdata`). Každý telefon zapisuje jen svůj soubor
+  `telefon-<id>` s celým stavem (JSON, gzip) a soubory ostatních jen čte, takže se nemůžou navzájem přepsat.
+- **Slučování:** záznam = termín, klientka i s návštěvami a poznámkami, chemie jedné návštěvy, den pracovní doby, jedno
+  nastavení. Změny se nehlásí z jednotlivých míst aplikace: `SyncEngine.detect` porovná data s otisky z minula (`sync_marks`),
+  takže nová funkce, která zapisuje do databáze, se synchronizuje sama. **Nový sloupec nebo tabulku je ale potřeba přidat do
+  `SyncData`.** U záznamu platí nejnovější změna, smazání se pamatuje. Odeslaná SMS zůstane odeslaná.
+- **Spouštění:** `SyncWorker.soon` 3 s po změně, každých 15 minut na pozadí, každých 30 s v otevřené aplikaci a před odesláním připomínek.
+- **SMS:** připomínky posílá jen telefon `DeviceStore.smsDevice` (první připojený, jde přepnout).
+- **Kalendář:** událost zapisuje telefon, který termín uložil (`Appointment.calendarDevice`), ostatní si ji najdou podle značky
+  `[Hairmony #uid]` v popisu. `calendarEventId` platí jen v jednom telefonu a nesynchronizuje se. Když termín převezme jiný
+  telefon, původní svou událost smaže (`pending_event_deletes`).
+- **Nový telefon:** označení telefonu (předvolby `sync`) se nezálohuje přes Google ani nepřenáší (`res/xml/zaloha_*.xml`).
+  Databáze přenesená odjinud svá čísla událostí zapomene (`SyncData.ensureOwnDatabase`).
+- **Kopie:** `zaloha-<datum>-…` jednou denně před první změnou, navíc před obnovou, hromadným smazáním a nahrazením dat.
+
+**Google Cloud (jednorázově, nastavuje Honza).** Projekt `Hairmony` se zapnutým Google Drive API a klientem OAuth typu Android:
+balíček `cz.hairmony`, SHA-1 podpisového klíče `5F:40:BB:E4:A7:E1:48:D7:7D:6A:B5:41:FC:88:6E:6D:03:92:EC:C2`. V aplikaci žádný
+klíč není. Bez stejného podpisu (např. místní sestavení) přihlášení nefunguje. V režimu *Testing* se smí přihlásit jen účty
+z *Test users* a souhlas podle Googlu platí 7 dní, pak ho aplikace chce potvrdit znovu. Publikování (*Publish app*) bylo
+v prosinci 2026 v konzoli zašedlé.
 
 ## Sestavení (GitHub Actions)
 

@@ -14,9 +14,14 @@ import cz.hairmony.core.Booking
 import cz.hairmony.core.HairLength
 import cz.hairmony.core.Phase
 import cz.hairmony.core.VisitItem
+import cz.hairmony.sync.PendingEventDelete
+import cz.hairmony.sync.SyncDao
+import cz.hairmony.sync.SyncMarkRow
+import cz.hairmony.sync.SyncMeta
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.UUID
 
 /** Stav SMS připomínky u termínu. */
 object ReminderStatus {
@@ -56,6 +61,10 @@ data class Appointment(
     val reminderSentAt: Long? = null,
     val reminderError: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Stálé označení termínu, stejné ve všech synchronizovaných telefonech ([id] platí jen v tomto). */
+    val uid: String = UUID.randomUUID().toString(),
+    /** Telefon, který zapsal událost do kalendáře. Jen ten ji smí opravovat, jinak by vznikla dvakrát. */
+    val calendarDevice: String? = null,
 ) {
     val start: LocalDateTime get() = keyToDateTime(startKey)
     val end: LocalDateTime get() = start.plusMinutes(durationMin.toLong())
@@ -100,6 +109,18 @@ interface AppointmentDao {
     @Update
     suspend fun update(a: Appointment)
 
+    /** Mění jen údaje o události, souběžná úprava termínu se nepřepíše. */
+    @Query("UPDATE appointments SET calendarEventId = :eventId, calendarDevice = :device WHERE id = :id")
+    suspend fun setEvent(id: Long, eventId: Long?, device: String?)
+
+    /** Mění jen stav připomínky, souběžná úprava termínu se nepřepíše. */
+    @Query("UPDATE appointments SET reminderStatus = :status, reminderSentAt = :sentAt, reminderError = :error WHERE id = :id")
+    suspend fun setReminder(id: Long, status: String, sentAt: Long?, error: String?)
+
+    /** Zapomene čísla událostí (platí jen v telefonu, kde vznikla). */
+    @Query("UPDATE appointments SET calendarEventId = NULL")
+    suspend fun forgetEvents()
+
     @Delete
     suspend fun delete(a: Appointment)
 
@@ -108,12 +129,16 @@ interface AppointmentDao {
 }
 
 @Database(
-    entities = [Appointment::class, Client::class, HistoryVisit::class, ClientNote::class, ChemistryRow::class],
-    version = 6,
+    entities = [
+        Appointment::class, Client::class, HistoryVisit::class, ClientNote::class, ChemistryRow::class,
+        SyncMarkRow::class, SyncMeta::class, PendingEventDelete::class,
+    ],
+    version = 7,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appointments(): AppointmentDao
     abstract fun clients(): ClientDao
     abstract fun chemistry(): ChemistryDao
+    abstract fun sync(): SyncDao
 }

@@ -12,8 +12,8 @@ import java.time.LocalDate
  * Výjimky z pracovní doby pro konkrétní dny (prázdný seznam = zavřeno).
  * Vlastní soubor předvoleb: klíč je datum, hodnota zápis z [WorkHours.encode].
  */
-class WorkHoursStore(context: Context) {
-    private val p = context.getSharedPreferences("work_hours", Context.MODE_PRIVATE)
+class WorkHoursStore(context: Context, prefs: String = "work_hours") {
+    private val p = context.getSharedPreferences(prefs, Context.MODE_PRIVATE)
     private val state = MutableStateFlow(parse(p.all.mapValues { it.value.toString() }))
 
     val exceptions: StateFlow<Map<LocalDate, List<TimeRange>>> = state.asStateFlow()

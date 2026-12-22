@@ -86,6 +86,15 @@ fun SettingsScreen(onBack: () -> Unit) {
     var confirmTpl by remember { mutableStateOf(settings.confirmationTemplate) }
     var importUri by remember { mutableStateOf<Uri?>(null) }
 
+    /** Po obnově nebo připojení: nastavení se mohlo změnit pod rukama. */
+    fun reloadFields() {
+        salonPhone = settings.salonPhone
+        reminders = settings.remindersEnabled
+        noDiacritics = settings.withoutDiacritics
+        reminderTpl = settings.reminderTemplate
+        confirmTpl = settings.confirmationTemplate
+    }
+
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val result = runCatching {
@@ -270,11 +279,11 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             HorizontalDivider()
 
-            // --- Záloha ---
-            Text("Záloha", style = MaterialTheme.typography.titleMedium)
+            // --- Záloha a synchronizace ---
+            SyncSettings(onRestored = ::reloadFields)
+            Text("Záloha do souboru", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Telefon zálohuje data aplikace automaticky přes zálohu Google, pokud je zapnutá. " +
-                    "Ručně můžete uložit soubor třeba na Google Disk.",
+                "Navíc si můžete celá data včetně kartotéky uložit do souboru.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -324,7 +333,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             OutlinedButton(enabled = !historyBusy, onClick = {
                 historyBusy = true
                 scope.launch {
-                    val r = runCatching { withContext(Dispatchers.IO) { container.appointments.syncCalendar() } }
+                    val r = runCatching { withContext(Dispatchers.IO) { container.appointments.syncCalendar(force = true) } }
                     historyBusy = false
                     historyResult = r.fold(
                         { (fixed, error) ->
@@ -339,7 +348,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }) { Text("Zapsat chybějící termíny do kalendáře") }
             Text(
-                "Pro testování: smazání nejde vrátit. Termíny se smažou z aplikace i z vybraného kalendáře.",
+                "Pro testování. Termíny se smažou z aplikace i z vybraného kalendáře.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -398,13 +407,17 @@ fun SettingsScreen(onBack: () -> Unit) {
 
     confirmDelete?.let { what ->
         val appointmentsToo = what == "terminy"
+        val synced = container.device.enabled
+        val everywhere = if (synced) ", a to i v druhém telefonu" else ""
+        val undo = if (synced) "Předtím se uloží kopie, vrátit se dá přes Obnovit starší stav." else "Nejde to vrátit."
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text(if (appointmentsToo) "Smazat všechny termíny?" else "Smazat kartotéku?") },
             text = {
                 Text(
-                    if (appointmentsToo) "Smažou se všechny termíny v aplikaci a jejich události ve vybraném kalendáři. Nejde to vrátit."
-                    else "Smažou se všechny klientky, historie návštěv a receptury. Termíny zůstanou. Kartotéku jde znovu načíst ze souborů.",
+                    if (appointmentsToo) "Smažou se všechny termíny v aplikaci a jejich události ve vybraném kalendáři$everywhere. $undo"
+                    else "Smažou se všechny klientky, historie návštěv a receptury$everywhere. Termíny zůstanou. " +
+                        if (synced) undo else "Kartotéku jde znovu načíst ze souborů.",
                 )
             },
             confirmButton = {
@@ -414,6 +427,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     scope.launch {
                         val r = runCatching {
                             withContext(Dispatchers.IO) {
+                                container.sync.copyBeforeDelete()
                                 if (appointmentsToo) "Smazáno termínů: ${container.appointments.deleteAll()}"
                                 else {
                                     container.history.dao.clearAll()
@@ -483,7 +497,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { importUri = null },
             title = { Text("Obnovit ze zálohy?") },
-            text = { Text("Všechny termíny a nastavení v aplikaci se nahradí obsahem zálohy.") },
+            text = { Text("Data v aplikaci se nahradí obsahem zálohy" + (if (container.device.enabled) ", i v druhém telefonu." else ".")) },
             confirmButton = {
                 TextButton(onClick = {
                     importUri = null
@@ -497,13 +511,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         }
                         val msg = result.fold({ "Obnoveno $it termínů" }, { "Chyba: ${it.message}" })
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                        if (result.isSuccess) {
-                            salonPhone = settings.salonPhone
-                            reminders = settings.remindersEnabled
-                            noDiacritics = settings.withoutDiacritics
-                            reminderTpl = settings.reminderTemplate
-                            confirmTpl = settings.confirmationTemplate
-                        }
+                        if (result.isSuccess) reloadFields()
                     }
                 }) { Text("Obnovit") }
             },

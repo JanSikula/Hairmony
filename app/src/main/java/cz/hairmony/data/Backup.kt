@@ -1,10 +1,10 @@
 package cz.hairmony.data
 
+import cz.hairmony.core.SyncFile
+import cz.hairmony.sync.DeviceStore
+import cz.hairmony.sync.LegacyUids
+import cz.hairmony.sync.SyncManager
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -13,71 +13,30 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import kotlinx.serialization.json.put
 
 /**
- * Ruční záloha do souboru (např. na Google Disk přes „Uložit do“).
- * Automatickou zálohu dělá Android sám přes zálohu Google, pokud je v telefonu zapnutá.
+ * Ruční záloha do souboru. Automatickou zálohu a synchronizaci dělá [SyncManager].
  */
 class Backup(
     private val dao: AppointmentDao,
     private val chemistry: ChemistryDao,
     private val settings: AppSettings,
     private val workHours: WorkHoursStore,
+    private val sync: SyncManager,
+    private val device: DeviceStore,
 ) {
 
-    suspend fun export(): String {
-        val root = buildJsonObject {
-            put("format", "hairmony-zaloha")
-            put("verze", 1)
-            put("nastaveni", JsonObject(settings.toMap().mapValues { JsonPrimitive(it.value) }))
-            put("pracovniDoba", JsonObject(workHours.toMap().mapValues { JsonPrimitive(it.value) }))
-            put("terminy", buildJsonArray {
-                dao.all().forEach { a ->
-                    add(buildJsonObject {
-                        put("jmeno", a.clientName)
-                        put("telefon", a.phone)
-                        a.contactLookupKey?.let { put("kontakt", it) }
-                        put("zacatek", a.start.toString())
-                        put("startKey", a.startKey)
-                        put("faze", a.phases)
-                        put("delkaMin", a.durationMin)
-                        put("delkaVlasu", a.hairLength)
-                        if (a.lowDemand) put("nizkaNarocnost", true)
-                        put("ukony", a.items)
-                        put("popis", a.servicesLabel)
-                        put("cena", a.price)
-                        put("poznamka", a.note)
-                        a.calendarEventId?.let { put("udalost", it) }
-                        put("sms", a.reminderStatus)
-                        a.reminderSentAt?.let { put("smsOdeslana", it) }
-                    })
-                }
-            })
-            put("chemie", buildJsonArray {
-                chemistry.all().forEach { r ->
-                    add(buildJsonObject {
-                        put("klientka", r.clientKey)
-                        put("startKey", r.startKey)
-                        put("poradi", r.position)
-                        put("barva", r.code)
-                        put("mnozstvi", r.amountG)
-                        r.minutes?.let { put("casMin", it) }
-                        put("chemie", r.type)
-                        r.oxidantPct?.let { put("oxidantPct", it) }
-                        r.oxidantG?.let { put("oxidantG", it) }
-                        if (r.note.isNotEmpty()) put("poznamka", r.note)
-                    })
-                }
-            })
-        }
-        return Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), root)
-    }
+    /** Celá data aplikace včetně kartotéky, stejný formát jako synchronizace. */
+    suspend fun export(): String = sync.exportFile()
 
-    /** Nahradí všechny termíny a nastavení obsahem zálohy. Vrací počet obnovených termínů. */
-    suspend fun import(text: String): Int {
+    /** Nahradí data aplikace obsahem zálohy. Vrací počet obnovených termínů. */
+    suspend fun import(text: String): Int = if (SyncFile.matches(text)) sync.importFile(text) else importOld(text)
+
+    /** Záloha ze starší verze aplikace (bez kartotéky): nahradí termíny, chemii a nastavení. */
+    private suspend fun importOld(text: String): Int {
         val root = Json.parseToJsonElement(text).jsonObject
         require(root["format"]?.jsonPrimitive?.contentOrNull == "hairmony-zaloha") { "Soubor není záloha Hairmony" }
+        val uids = LegacyUids()
         val list = root["terminy"]!!.jsonArray.map { el ->
             val o = el.jsonObject
             fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull
@@ -97,6 +56,8 @@ class Backup(
                 calendarEventId = o["udalost"]?.jsonPrimitive?.longOrNull,
                 reminderStatus = s("sms") ?: ReminderStatus.PENDING,
                 reminderSentAt = o["smsOdeslana"]?.jsonPrimitive?.longOrNull,
+                uid = uids.next(o["startKey"]!!.jsonPrimitive.longOrNull!!, s("telefon") ?: "", s("jmeno") ?: ""),
+                calendarDevice = o["udalost"]?.let { device.id },
             )
         }
         root["nastaveni"]?.jsonObject?.let { m ->

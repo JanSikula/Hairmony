@@ -79,6 +79,8 @@ fun HomeScreen(
     val exceptions by container.workHours.exceptions.collectAsState()
     val holidays by container.holidays.days.collectAsState()
     val schedule = remember(exceptions, holidays) { DaySchedule(container.catalog.schedule, exceptions, holidays) }
+    val syncOn by container.device.enabledFlow.collectAsState()
+    val syncStatus by container.sync.status.collectAsState()
     var selected by remember { mutableStateOf<Appointment?>(null) }
     var selectedEntry by remember { mutableStateOf<CalendarEntry?>(null) }
     var selectedExtra by remember { mutableStateOf<ExtraEntry?>(null) }
@@ -172,6 +174,17 @@ fun HomeScreen(
                 }
                 if (calendarPerm.granted && settings.calendarId < 0) {
                     WarningCard("Vyberte kalendář, do kterého se mají termíny zapisovat.", "Otevřít nastavení", onSettings)
+                }
+                // Krátký výpadek internetu se dožene sám, upozorní se až na den bez zálohy.
+                val stalled = syncStatus.consentNeeded ||
+                    (syncStatus.error != null && System.currentTimeMillis() - syncStatus.lastSync > 24 * 3_600_000L)
+                if (syncOn && stalled) {
+                    WarningCard(
+                        if (syncStatus.consentNeeded) "Záloha a synchronizace stojí, Google chce znovu potvrdit přihlášení."
+                        else "Data se víc než den nezálohovala: ${syncStatus.error}",
+                        "Otevřít nastavení",
+                        onSettings,
+                    )
                 }
             }
             WeekHeader(home)

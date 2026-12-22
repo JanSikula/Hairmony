@@ -1,7 +1,7 @@
 # Hairmony
 
 Android aplikace pro kadeřnictví s jedním křeslem: plánování termínů s dobou působení barvy
-a automatické SMS připomínky den předem. Běží jen v telefonu kadeřnice, bez serveru a bez poplatků.
+a automatické SMS připomínky den předem. Běží v telefonu kadeřnice, bez vlastního serveru a bez poplatků. Data jdou zálohovat a sdílet mezi telefony přes Google Disk.
 
 Zadání: [Zadání: aplikace pro kadeřnictví](https://claude.ai/artifact/3ZjTWFqqEmWEMd2W3UbQaw).
 Tato verze je **etapa 1 (MVP)**: plánování a SMS.
@@ -90,7 +90,13 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
   termíny do kalendáře*, při chybě se ukáže důvod.
 - **Pro testování:** *Nastavení → Kalendář a testování* umí smazat všechny termíny (i jejich události
   v kalendáři) a smazat kartotéku.
-- **Záloha:** automaticky přes zálohu Google v telefonu, ručně do souboru (např. na Google Disk).
+- **Záloha a synchronizace:** *Nastavení → Záloha a synchronizace → Zapnout přes Google účet*. Každá změna (termíny, kartotéka,
+  chemie, pracovní doba, texty SMS) se do pár vteřin uloží do skryté složky aplikace na Google Disku, bez internetu hned po
+  připojení. Druhý telefon se stejným Google účtem změny převezme: v otevřené aplikaci zhruba do minuty, na pozadí asi do
+  15 minut. SMS připomínky posílá jen jeden telefon (jde přepnout) a do kalendáře se termín zapíše jen jednou.
+  Na obou telefonech vyberte stejný pracovní kalendář. Upraví-li se tentýž termín na obou telefonech naráz, platí pozdější změna.
+- **Obnova:** jednou denně se uloží kopie stavu (drží se 30 posledních), *Obnovit starší stav* k ní data vrátí v obou telefonech.
+  Kromě toho jde celá data uložit do souboru a zase z něj obnovit.
 
 ## Pravidla plánování
 

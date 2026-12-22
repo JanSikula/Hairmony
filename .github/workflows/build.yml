@@ -35,6 +35,9 @@ jobs:
       - name: Testy (hledání termínů, výpočet ceny, SMS)
         run: ./gradlew :core:test
 
+      - name: Testy synchronizace (dva simulované telefony)
+        run: ./gradlew :app:testDebugUnitTest
+
       - name: Podpisový klíč
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}

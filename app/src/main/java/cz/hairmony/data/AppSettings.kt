@@ -1,11 +1,12 @@
 package cz.hairmony.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import cz.hairmony.core.SmsTemplates
 
 /** Nastavení aplikace uložené v telefonu (zálohuje se spolu s daty). */
-class AppSettings(context: Context) {
-    private val p = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+class AppSettings(context: Context, prefs: String = "settings") {
+    private val p = context.getSharedPreferences(prefs, Context.MODE_PRIVATE)
 
     var calendarId: Long
         get() = p.getLong(K_CALENDAR, -1L)
@@ -46,6 +47,15 @@ class AppSettings(context: Context) {
         get() = p.getBoolean(K_CALL_HINT, false)
         set(v) = p.edit().putBoolean(K_CALL_HINT, v).apply()
 
+    // Předvolby drží posluchače jen slabě, proto odkaz.
+    private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    /** Zavolá [action] po změně nastavení, které se zálohuje ([toMap]). */
+    fun onChange(action: () -> Unit) {
+        listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key in SHARED) action() }
+            .also(p::registerOnSharedPreferenceChangeListener)
+    }
+
     fun toMap(): Map<String, String> = mapOf(
         K_PHONE to salonPhone,
         K_REMINDERS to remindersEnabled.toString(),
@@ -72,5 +82,6 @@ class AppSettings(context: Context) {
         const val K_NO_DIACRITICS = "withoutDiacritics"
         const val K_REMINDER_TPL = "reminderTemplate"
         const val K_CONFIRM_TPL = "confirmationTemplate"
+        val SHARED = setOf(K_PHONE, K_REMINDERS, K_NO_DIACRITICS, K_REMINDER_TPL, K_CONFIRM_TPL)
     }
 }

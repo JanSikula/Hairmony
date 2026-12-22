@@ -4,6 +4,10 @@ import cz.hairmony.core.Booking
 import cz.hairmony.core.Interval
 import cz.hairmony.core.formatMinutes
 import cz.hairmony.core.formatPrice
+import cz.hairmony.sync.DeviceStore
+import cz.hairmony.sync.SyncDao
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 /** Termíny: databáze v telefonu + zápis do kalendáře. */
@@ -11,7 +15,11 @@ class AppointmentRepository(
     private val dao: AppointmentDao,
     private val calendar: CalendarRepository,
     private val settings: AppSettings,
+    private val syncDao: SyncDao,
+    private val device: DeviceStore,
 ) {
+    private val calendarMutex = Mutex()
+
     fun upcoming(from: LocalDate) = dao.upcoming(from.atStartOfDay().toKey())
 
     suspend fun lastForPhone(phone: String): Appointment? = if (phone.isBlank()) null else dao.lastForPhone(phone)
@@ -39,8 +47,8 @@ class AppointmentRepository(
 
     private suspend fun writeToCalendar(a: Appointment): Result<Appointment> = runCatching {
         val eventId = calendar.insertEvent(settings.calendarId, eventTitle(a), eventDescription(a), a.start, a.end)
-        val updated = a.copy(calendarEventId = eventId)
-        dao.update(updated)
+        dao.setEvent(a.id, eventId, device.id)
+        val updated = a.copy(calendarEventId = eventId, calendarDevice = device.id)
         lastCalendarError = null
         updated
     }.onFailure { lastCalendarError = it.message }
@@ -48,20 +56,47 @@ class AppointmentRepository(
     /**
      * Zkontroluje, že každý budoucí termín má událost ve vybraném kalendáři. Chybějící zapíše,
      * událost v jiném (dříve vybraném) kalendáři přesune. Vrací počet opravených a chybu, pokud nějaká byla.
+     *
+     * Při synchronizaci zapisuje jen telefon, který termín uložil. Ostatní si jeho událost najdou podle
+     * značky, až ji Google Kalendář přinese. [force] dopíše i cizí chybějící (ruční kontrola v Nastavení).
      */
-    suspend fun syncCalendar(from: LocalDate = LocalDate.now()): Pair<Int, String?> {
+    suspend fun syncCalendar(from: LocalDate = LocalDate.now(), force: Boolean = false): Pair<Int, String?> = calendarMutex.withLock {
         val target = settings.calendarId
-        if (target < 0 || !calendar.hasPermission()) return 0 to null
+        if (!calendar.hasPermission()) return 0 to null
+        syncDao.pendingEventDeletes().forEach { id ->
+            if (runCatching { calendar.deleteEvent(id) }.isSuccess) syncDao.eventDeleted(id)
+        }
+        if (target < 0) return 0 to null
+        val events = calendar.appEvents(target, from)
         var fixed = 0
         var error: String? = null
         for (a in dao.inRange(from.atStartOfDay().toKey(), Long.MAX_VALUE)) {
             val current = a.calendarEventId?.let { calendar.calendarOfEvent(it) }
-            if (current == target) continue
-            if (current != null) a.calendarEventId?.let { runCatching { calendar.deleteEvent(it) } }
-            writeToCalendar(a).fold({ fixed++ }, { error = it.message })
+            val mine = device.ownsEvent(a.calendarDevice)
+            if (current == target) {
+                // Události ze starší verze aplikace nemají značku, podle které je poznají ostatní telefony.
+                val description = events[a.calendarEventId]
+                if (mine && description != null && !description.contains(marker(a))) {
+                    runCatching { calendar.updateDescription(a.calendarEventId!!, eventDescription(a)) }
+                }
+                continue
+            }
+            val found = events.entries.firstOrNull { it.value.contains(marker(a)) }?.key
+            if (found == null && !mine && !force) continue
+            if (current != null && mine) runCatching { calendar.deleteEvent(a.calendarEventId!!) }
+            if (found != null) {
+                dao.setEvent(a.id, found, a.calendarDevice)
+            } else {
+                writeToCalendar(a).fold({ fixed++ }, { error = it.message })
+            }
         }
-        return fixed to error
+        fixed to error
     }
+
+    /** Číslo události v tomto telefonu, i když ji zapsal jiný a zatím nebyla dohledaná. */
+    private fun eventOf(a: Appointment): Long? = a.calendarEventId ?: runCatching {
+        calendar.appEvents(settings.calendarId, a.start.toLocalDate()).entries.firstOrNull { it.value.contains(marker(a)) }?.key
+    }.getOrNull()
 
     /** Smaže všechny termíny z aplikace i jejich události v kalendáři. Vrací počet smazaných termínů. */
     suspend fun deleteAll(): Int {
@@ -78,9 +113,9 @@ class AppointmentRepository(
      * Při změně začátku se připomínka pošle znovu.
      */
     suspend fun reschedule(old: Appointment, updated: Appointment): Appointment {
-        old.calendarEventId?.let { runCatching { calendar.deleteEvent(it) } }
+        eventOf(old)?.let { runCatching { calendar.deleteEvent(it) } }
         val timeChanged = old.startKey != updated.startKey
-        var a = updated.copy(id = old.id, calendarEventId = null, createdAt = old.createdAt)
+        var a = updated.copy(id = old.id, calendarEventId = null, calendarDevice = null, createdAt = old.createdAt, uid = old.uid)
         if (timeChanged && a.reminderStatus in setOf(ReminderStatus.SENT, ReminderStatus.FAILED)) {
             a = a.copy(reminderStatus = ReminderStatus.PENDING, reminderSentAt = null, reminderError = null)
         }
@@ -90,7 +125,7 @@ class AppointmentRepository(
 
     /** Zruší termín a smaže ho z kalendáře. */
     suspend fun cancel(a: Appointment) {
-        a.calendarEventId?.let { runCatching { calendar.deleteEvent(it) } }
+        eventOf(a)?.let { runCatching { calendar.deleteEvent(it) } }
         dao.delete(a)
     }
 
@@ -103,6 +138,8 @@ class AppointmentRepository(
         appendLine("${formatPrice(a.price)}, ${formatMinutes(a.durationMin)}")
         if (a.phone.isNotBlank()) appendLine("Tel.: ${a.phone}")
         if (a.note.isNotBlank()) appendLine(a.note)
-        append("${CalendarRepository.EVENT_MARKER}${a.id}]")
+        append(marker(a))
     }
+
+    private fun marker(a: Appointment) = "${CalendarRepository.EVENT_MARKER}${a.uid}]"
 }

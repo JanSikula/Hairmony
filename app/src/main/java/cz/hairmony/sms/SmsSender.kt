@@ -8,13 +8,13 @@ import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
 
 /** Odesílá SMS přímo z telefonu (z čísla salonu). Odeslané zprávy se objeví i ve Zprávách. */
-class SmsSender(private val context: Context) {
+open class SmsSender(private val context: Context) {
 
     fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
 
     /** Vyhodí výjimku, pokud SMS nejde odeslat. */
-    fun send(number: String, text: String) {
+    open fun send(number: String, text: String) {
         check(hasPermission()) { "Aplikace nemá oprávnění posílat SMS" }
         val manager: SmsManager = if (Build.VERSION.SDK_INT >= 31) {
             context.getSystemService(SmsManager::class.java)
