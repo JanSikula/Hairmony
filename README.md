@@ -66,7 +66,7 @@ Tato verze je **etapa 1 (MVP)**: plánování a SMS.
 - **Mazání úkonů z tlačítek:** mytí, foukanou a regeneraci / masku / styling jde v seznamu smazat.
   Další klepnutí na tlačítko (barvení, melír…) výběr obnoví a smazané úkony se vrátí.
 - **Regenerace / maska / styling** je jeden úkon.
-- **Chemie na období:** tlačítko *Chemie* na hlavní obrazovce. Pro objednané termíny (výchozí příští
+- **Chemie na období:** ikona štětce na hlavní obrazovce. Pro objednané termíny (výchozí příští
   týden, šipkami jiný týden) ukáže naposledy použitou chemii každé klientky pro objednaný úkon
   (barvení → barva, melír, trvalá) a součty podle kódu barvy a oxidantu. Termíny bez zapsané chemie
   jsou zvýrazněné.

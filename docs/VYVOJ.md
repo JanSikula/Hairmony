@@ -266,6 +266,9 @@ přes které nepůjde další aktualizace.
   (zkratky BMS a MS ze starého kalendáře se na ně převádějí).
 - Přehled si pamatuje odscrollování (`HomeState` drží hlavní obrazovka). Výběr termínu má pevné sloupce
   podle části dne (dopoledne / odpoledne / večer).
+- Detail termínu má dole tlačítka v pevném pořadí Chemie, SMS, Upravit, Zrušit termín, Zavřít
+  (`AppointmentActions`). Okno je širší než výchozí, aby se vešla do jedné řady; při velkém písmu se zalomí.
+- Ikona štětce (přehled *Chemie na období*) je vlastní `res/drawable/ic_brush.xml`, základní sada ikon ji nemá.
 
 ## Výběr úkonů tlačítky a nízká náročnost (ceník v6)
 

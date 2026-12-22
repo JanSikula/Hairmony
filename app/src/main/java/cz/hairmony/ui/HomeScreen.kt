@@ -2,11 +2,14 @@ package cz.hairmony.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
@@ -40,9 +43,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import cz.hairmony.HairmonyApp
+import cz.hairmony.R
 import cz.hairmony.core.formatMinutes
 import cz.hairmony.core.formatPrice
 import cz.hairmony.data.Appointment
@@ -101,7 +107,7 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text("Hairmony") },
                 actions = {
-                    TextButton(onClick = onChemPlan) { Text("Chemie") }
+                    IconButton(onClick = onChemPlan) { Icon(painterResource(R.drawable.ic_brush), contentDescription = "Chemie") }
                     IconButton(onClick = onWorkHours) { Icon(Icons.Default.DateRange, contentDescription = "Pracovní doba") }
                     IconButton(onClick = onClients) { Icon(Icons.Default.Person, contentDescription = "Klientky") }
                     IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Nastavení") }
@@ -191,37 +197,40 @@ fun HomeScreen(
                     }
                 }
             },
+            // Širší okno, aby se všech pět tlačítek vešlo na telefonu do jedné řady.
+            modifier = Modifier.padding(horizontal = 12.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             confirmButton = {
                 if (confirmCancel) {
-                    TextButton(onClick = {
-                        scope.launch {
-                            withContext(Dispatchers.IO) { container.appointments.cancel(a) }
-                            selected = null
-                        }
-                    }) { Text("Ano, zrušit") }
+                    // Na celou šířku, aby okno po klepnutí na „Zrušit termín“ nezměnilo velikost.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { selected = null }) { Text("Zavřít") }
+                        TextButton(onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) { container.appointments.cancel(a) }
+                                selected = null
+                            }
+                        }) { Text("Ano, zrušit") }
+                    }
                 } else {
-                    Row {
-                        TextButton(onClick = {
-                            selected = null
-                            onEdit(a)
-                        }) { Text("Upravit") }
-                        TextButton(onClick = {
+                    AppointmentActions(
+                        onChemistry = {
                             selected = null
                             onChemistry(
                                 ChemTarget.of(a.phone, a.clientName, a.start, a.servicesLabel, decodeItems(a.items).map { it.serviceId }, null),
                             )
-                        }) { Text("Chemie") }
-                        TextButton(onClick = {
+                        },
+                        onSms = {
                             smsFor = a
                             selected = null
-                        }) { Text("SMS") }
-                    }
-                }
-            },
-            dismissButton = {
-                Row {
-                    if (!confirmCancel) TextButton(onClick = { confirmCancel = true }) { Text("Zrušit termín") }
-                    TextButton(onClick = { selected = null }) { Text("Zavřít") }
+                        },
+                        onEdit = {
+                            selected = null
+                            onEdit(a)
+                        },
+                        onCancel = { confirmCancel = true },
+                        onClose = { selected = null },
+                    )
                 }
             },
         )
@@ -254,6 +263,34 @@ fun HomeScreen(
             onDismiss = { smsFor = null },
         )
     }
+}
+
+/** Tlačítka v detailu termínu, zleva doprava. Při velkém písmu se zalomí na další řádek ve stejném pořadí. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AppointmentActions(
+    onChemistry: () -> Unit,
+    onSms: () -> Unit,
+    onEdit: () -> Unit,
+    onCancel: () -> Unit,
+    onClose: () -> Unit,
+) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        ActionButton("Chemie", onChemistry)
+        ActionButton("SMS", onSms)
+        ActionButton("Upravit", onEdit)
+        ActionButton("Zrušit termín", onCancel)
+        ActionButton("Zavřít", onClose)
+    }
+}
+
+@Composable
+private fun ActionButton(text: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.widthIn(min = 48.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+    ) { Text(text, maxLines = 1) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
