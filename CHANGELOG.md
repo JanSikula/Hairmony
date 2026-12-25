@@ -3,6 +3,14 @@
 Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
 Text pod číslem verze se při vydání použije jako popis v Releases.
 
+## 1.2.0 (25. 12. 2026)
+
+- **Smazání klienta z kartotéky:** ikona koše na kartě klienta. Provedené návštěvy, chemie a tržby zůstanou uložené, budoucí
+  termíny se zruší i v kalendáři a SMS připomínka nepřijde. Kontakt v Google kontaktech zůstane.
+- Smazaného klienta nevrátí druhý telefon ani nové načtení historie. Vrátit ho jde ručně: *Klienti* → dole *Smazaní klienti*.
+
+Kdo má dva telefony, ať aktualizuje oba.
+
 ## 1.1.0 (25. 12. 2026)
 
 Evidence tržeb EET 2.0, **zatím jen zkušebně**. Tržby jdou na testovací server Finanční správy a neplatí, ostrý provoz je

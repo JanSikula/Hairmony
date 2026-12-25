@@ -105,4 +105,14 @@ class ChemistryTest {
         assertEquals(listOf("10/00", "10/7"), d.rows.map { it.code })
         assertEquals(listOf(20.0, 20.0), d.rows.map { it.amountG })
     }
+
+    @Test
+    fun `stejna osoba podle jmena i telefonu`() {
+        assertTrue(ChemKeys.samePerson("+420 600 000 001", "Nováková Jana", "600000001", "novakova jana"))
+        assertTrue(ChemKeys.samePerson("", "Nováková Jana", "", " Nováková Jana"))
+        // Rodina se stejným číslem a jmenovkyně bez telefonu jsou někdo jiný.
+        assertFalse(ChemKeys.samePerson("600000001", "Novák Jan", "600000001", "Nováková Jana"))
+        assertFalse(ChemKeys.samePerson("600000001", "Nováková Jana", "", "Nováková Jana"))
+        assertFalse(ChemKeys.samePerson("600000001", "Nováková Jana", "600000002", "Nováková Jana"))
+    }
 }

@@ -260,13 +260,28 @@ F Foukaná komplet), jinak barva/melír/trvalá → mytí (+ maska) → střih �
 další písmeno S = další člověk (mytí, střih, foukaná). Délka vlasů polodlouhé. Převzatá návštěva se
 z historie smaže a termín se stejným začátkem a jménem se nevytvoří dvakrát.
 
+### Smazání klienta
+
+`ClientCards.delete` kartu jen označí (`Client.deletedAt`, DB verze 9, `MIGRATION_8_9`) a zruší budoucí termíny přes
+`AppointmentRepository.cancel`. Testy `DeleteClientTest`.
+
+- Dotazy v `ClientDao` vracejí jen živé karty, kromě `byId`, `withPhone`, `count` a `deleted`. Budoucí statistiky mají smazané
+  klienty počítat: jejich návštěvy jsou dál v `history_visits` a minulé termíny v `appointments`.
+- Kdo je kdo, určuje `ChemKeys.samePerson` (jméno i telefon). Samotný telefon nestačí, sdílí ho rodina.
+- **Synchronizace:** smazaný klient je vlastní druh záznamu `smazanyKlient` s celou kartou, záznam `klientka` zmizí. Verze před
+  1.2.0 tak kartu prostě smaže a historii převezme po aktualizaci. `SyncData.dropReturned` odstraní kartu, kterou poslal telefon,
+  jenž o smazání ještě nevěděl.
+- **Import:** `ClientDao.replaceAll` smazané karty nechá a stejné klienty ze souboru přeskočí (`ImportReport.skippedDeleted`).
+- **Google kontakty** aplikace sama nečte a má do nich jen právo zápisu, kontakt proto zůstává.
+- Nový termín nebo karta pod stejným jménem a číslem smazaného klienta vrátí (`ClientDao.ensureClient`).
+
 ### Synchronizace s kalendářem a mazání
 
 Zdrojem pravdy je aplikace, kalendář je její kopie. `AppointmentRepository.syncCalendar` (při otevření
 přehledu a tlačítkem v Nastavení) projde budoucí termíny: chybějící událost zapíše, událost v jiném
 kalendáři smaže a zapíše do vybraného. Chyba zápisu (`insertEvent` hlásí důvod: chybí povolení, není
 vybraný kalendář, kalendář zápis odmítl) se ukáže v Nastavení. `deleteAll` smaže termíny i jejich události,
-navíc všechny události se značkou aplikace ve vybraném kalendáři. `ClientDao.clearAll` smaže kartotéku.
+navíc všechny události se značkou aplikace ve vybraném kalendáři. `ClientDao.clearAll` smaže kartotéku i se smazanými klienty.
 
 ### Termíny zapsané v kalendáři mimo aplikaci
 

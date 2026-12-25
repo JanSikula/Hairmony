@@ -95,6 +95,16 @@ a nastavení (ozubené kolečko).
   Pro takové číslo jde rovnou založit novou kartu (jméno z kontaktů se předvyplní). Načtení v *Nastavení → Historie klientek*.
   Místo dvou souborů z Googlu jde načíst i připravený soubor kartotéky (`.json`, formát `hairmony-kartoteka`)
   s už zkontrolovaným párováním klientek a návštěv.
+- **Smazání klienta:** karta klienta → ikona koše vpravo nahoře. Aplikace napřed ukáže, co se stane:
+  - Karta zmizí ze seznamu, z nabídky u nového termínu i z hledání podle hovoru.
+  - Provedené návštěvy, chemie a poznámky zůstanou uložené pro pozdější statistiky, tržby se nemění.
+  - Budoucí termíny se zruší i v kalendáři, takže nepřijde ani SMS připomínka. Zůstanou termíny už zaplacené a termíny
+    někoho jiného na stejném čísle (třeba manželky), okno je vypíše.
+  - Kontakt v Google kontaktech zůstane, smazat ho jde jen tam. Do kartotéky se z něj klient sám nevrátí.
+
+  Smaže se i v druhém telefonu a nevrátí ho ani nové načtení historie ze souborů. **Vrácení zpět:** *Klienti* → úplně dole
+  *Smazaní klienti* → karta → *Vrátit do kartotéky* (zrušené termíny se neobnoví). Klient se vrátí i sám, když mu zapíšete nový
+  termín pod stejným jménem a číslem.
 - **Převzetí naplánovaných termínů:** po načtení historie nabídne *Nastavení → Historie klientek* převzít
   budoucí termíny ze starého kalendáře. Stanou se z nich běžné termíny aplikace (začátek a úkony zůstanou,
   konec a cena podle ceníku, SMS připomínka) a aplikace je zapíše do svého kalendáře. Soubor kartotéky
@@ -188,7 +198,7 @@ nic nečeká na odeslání.
   termínu je pod *Přidat další úkon*; použitý se nemaže, jen se přestane nabízet. Změna platí pro nové termíny a pro
   termíny, které se upraví. Ostatní objednané mají dál cenu i délku, s jakou byly uložené.
 - **Pro testování:** *Nastavení → Údržba a testování* umí smazat všechny termíny (i jejich události
-  v kalendáři) a smazat kartotéku.
+  v kalendáři) a smazat kartotéku, tu i s dřív smazanými klienty.
 
 ## Záloha, druhý telefon a obnova
 

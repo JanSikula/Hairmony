@@ -15,7 +15,7 @@ připomínky a vede kartotéku klientek s recepturami. Běží v telefonu kadeř
 - **Využití působení:** během působení barvy nabídne čas pro další klientku.
 - **SMS:** připomínka den předem v 16:00, potvrzení objednání a vlastní texty.
 - **Google Kalendář:** termíny se do něj zapisují a ostatní události v něm blokují čas.
-- **Kartotéka:** historie návštěv, receptury a chemie, načtení z Google Kalendáře a kontaktů.
+- **Kartotéka:** historie návštěv, receptury a chemie, načtení z Google Kalendáře a kontaktů, smazání klienta se zachováním historie.
 - **Hovory:** během hovoru najde klientku podle čísla a převezme úkony z minula.
 - **Chemie na období:** kolik které barvy a oxidantu bude potřeba na týden až 3 měsíce.
 - **Pracovní doba, svátky a ceník** se mění přímo v aplikaci.

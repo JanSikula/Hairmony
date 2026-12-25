@@ -15,6 +15,9 @@ Aplikace pracuje s osobními údaji klientek. Tady je, kde jsou a kdo se k nim d
 | Záloha telefonu u Googlu | data aplikace, pokud ji má telefon zapnutou | majitel Google účtu |
 | Soubor se zálohou | celá data, **nešifrovaná** | každý, kdo soubor má |
 
+Klient smazaný z kartotéky se jen skryje: jméno, telefon, poznámky a provedené návštěvy v datech aplikace i v zálohách zůstávají.
+Úplně je odstraní jen *Nastavení → Údržba a testování → Smazat kartotéku*, a to u všech klientů.
+
 Aplikace nemá vlastní server, reklamy ani měření používání. Vývojáři žádná data nechodí.
 Finanční správě nejde jméno klientky ani úkony. Export pro účetní obsahuje popis z účtenky, jména ne.
 Heslo k certifikátu se neukládá nikam.

@@ -1,6 +1,7 @@
 package cz.hairmony.data
 
 import cz.hairmony.core.Catalog
+import cz.hairmony.core.ChemKeys
 import cz.hairmony.core.HairLength
 import cz.hairmony.core.HistoryBuilder
 import cz.hairmony.core.Phones
@@ -32,8 +33,11 @@ class CallerLookup(
     private val catalogNow: () -> Catalog,
 ) {
     suspend fun find(number: String, now: LocalDateTime = LocalDateTime.now()): Caller {
-        val booked = appointments.forPhone(number)
-        val inFile = clients.withPhone().filter { Phones.classify(it.phone).normalized == number }
+        val (deleted, inFile) = clients.withPhone().filter { Phones.classify(it.phone).normalized == number }.partition { it.deletedAt != null }
+        // Termíny smazaného klienta nepatří nikomu jinému s tímto číslem a samotné se nenabízejí.
+        val booked = appointments.forPhone(number).filter { a ->
+            inFile.any { sameName(it.name, a.clientName) } || deleted.none { sameName(it.name, a.clientName) }
+        }
         val found = if (inFile.isNotEmpty()) {
             inFile.map { c ->
                 // Víc klientek se stejným číslem: termíny se rozdělí podle jména.
@@ -59,7 +63,7 @@ class CallerLookup(
         )
     }
 
-    private fun sameName(a: String, b: String) = HistoryBuilder.norm(a) == HistoryBuilder.norm(b)
+    private fun sameName(a: String, b: String) = ChemKeys.sameName(a, b)
 
     private fun fromApp(a: Appointment) = VisitSource(
         start = a.start,

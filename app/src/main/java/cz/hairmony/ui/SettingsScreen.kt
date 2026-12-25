@@ -258,7 +258,7 @@ internal fun ConfirmDialog(title: String, text: String, confirm: String, onDismi
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(text) },
+        text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()

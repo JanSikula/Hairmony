@@ -8,6 +8,7 @@ import cz.hairmony.data.Appointment
 import cz.hairmony.data.AppointmentRepository
 import cz.hairmony.data.CalendarRepository
 import cz.hairmony.data.CatalogStore
+import cz.hairmony.data.ClientCards
 import cz.hairmony.data.WorkHoursStore
 import cz.hairmony.eet.EetStore
 import java.io.IOException
@@ -110,6 +111,7 @@ class FakePhone(context: Context, name: String, val cloud: FakeCloud, google: Fa
     val eetStore = EetStore(context, "eet-$name")
     val calendar = FakeCalendar(context, google, offset)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings, db.sync(), device)
+    val cards = ClientCards(db, appointments)
     val data = SyncData(db, settings, hours, catalog, device, eetStore)
     val sync = SyncManager(db, data, device, cloud, { appointments.syncCalendar() }, clock).also { it.watchDatabase { } }
 
