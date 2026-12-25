@@ -28,6 +28,7 @@
 | `app/src/main/java/cz/hairmony/data/` | databáze termínů (Room), nastavení, kalendář, záloha |
 | `app/src/main/java/cz/hairmony/sync/` | záloha a synchronizace přes Google Disk |
 | `app/src/main/java/cz/hairmony/eet/` | evidence tržeb: databáze, certifikát, odesílání |
+| `app/src/main/java/cz/hairmony/print/` | přímý tisk na Bluetooth tiskárně |
 | `app/src/main/java/cz/hairmony/calls/` | číslo probíhajícího hovoru |
 | `app/src/main/java/cz/hairmony/sms/` | odesílání SMS a plánování připomínek (WorkManager) |
 | `app/src/main/java/cz/hairmony/ui/` | obrazovky: přehled, nový termín, výběr termínu, nastavení |
@@ -152,6 +153,7 @@ Obrazovka: `ui/WorkHoursScreen.kt`. Uložení doby shodné s obvyklou výjimku z
   nastavení), aplikace ukáže návod a otevře nastavení aplikace:
   ⋮ → Povolit omezená nastavení → Oprávnění → SMS → Povolit.
 - Oznámení (`POST_NOTIFICATIONS`) slouží jen pro neodeslané tržby, žádá se v *Nastavení → Tržby (EET)*.
+- Zařízení v okolí (`BLUETOOTH_CONNECT`, od Androidu 12) slouží jen pro tisk, žádá se v *Nastavení → Tiskárna účtenek*.
 - Stav oprávnění se načte znovu po každém návratu do aplikace.
 
 ## Historie klientek (import z Googlu)
@@ -325,6 +327,23 @@ Kód: `core/.../QrPayment.kt` (číslo účtu, text platby, matice QR kódu, tes
   jako hotovost. Uskutečněná je už vydáním příkazu, když předchází přijetí peněz (§ 16 odst. 2 písm. b). Způsob platby
   se úřadu neposílá (§ 17), datová zpráva je stejná.
 - Knihovna ZXing (`com.google.zxing:core`) jen vytváří matici, v testech ji i čte zpátky.
+
+## Tisk na Bluetooth tiskárně
+
+Kód: `core/.../EscPos.kt` (příkazy a posílání, testy `EscPosTest`), `app/.../print/ReceiptImage.kt` (kreslení lístků),
+`ReceiptPrinter.kt` (spojení, výběr, hlášky, testy `ReceiptPrinterTest`), `ui/PrinterSettings.kt`. Cílová tiskárna je GOOJPRT PT-210:
+384 bodů na řádek, 203 DPI, ESC/POS. **Na skutečném kuse zatím neověřeno.**
+
+- **Obsah účtenky** je společný v `Receipt.content`, používá ho HTML pro tisk systému i obrázek pro tiskárnu. Nový údaj přidejte tam
+  a do obou vzhledů.
+- **Všechno se tiskne jako obrázek** (`GS v 0`, pruhy po 64 řádcích), i text a QR kód. Nezáleží tak na znakové sadě tiskárny.
+- **Tempo:** 256 bajtů a 20 ms pauza, tedy pomaleji, než tiskárna tiskne. Tiskárna neumí posílání zastavit, při zaplněné paměti by
+  kus chyběl. Když na papíru části chybí, zvyšte `EscPosSender.CHUNK_MS`.
+- **Papír** se zjišťuje dotazem `DLE EOT 4`. Když tiskárna do 0,4 s neodpoví, tiskne se dál.
+- **Spojení** je klasické Bluetooth, profil SPP, nejdřív šifrované a pak bez šifrování. Páruje se v nastavení telefonu, aplikace
+  zařízení nehledá, proto nepotřebuje polohu ani `BLUETOOTH_SCAN`. BLE se nepoužívá.
+- **Vybraná tiskárna** je v předvolbách `printer`, které se nezálohují ani nesynchronizují.
+- Náhledy lístků uloží `NAHLEDY=/složka ./gradlew :app:testDebugUnitTest --tests '*ReceiptPrinterTest'`.
 
 ## Záloha a synchronizace mezi telefony
 

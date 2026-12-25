@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import cz.hairmony.core.CzechAccount
 import cz.hairmony.core.Money
 import cz.hairmony.core.QrCode
 import cz.hairmony.core.QrPayment
+import cz.hairmony.print.ReceiptImage
 import java.time.LocalDate
 
 /** Tlačítko u částky: ukáže klientovi QR kód. [amount] je v haléřích, null = částka ještě není zadaná. */
@@ -63,6 +65,8 @@ internal fun QrPaymentButton(amount: Long?, modifier: Modifier = Modifier) {
 
 @Composable
 private fun QrPaymentDialog(account: CzechAccount?, amount: Long, onDismiss: () -> Unit) {
+    val printer by (LocalContext.current.applicationContext as HairmonyApp).container.printer.chosen.collectAsState()
+    val print = rememberPrintJob()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (account == null) "Chybí číslo účtu" else "K zaplacení ${Money.format(amount)}") },
@@ -71,10 +75,21 @@ private fun QrPaymentDialog(account: CzechAccount?, amount: Long, onDismiss: () 
                 Text("Zadejte ho v Nastavení → QR platba. Pak tu půjde ukázat kód.")
             } else {
                 BrightWindow()
-                QrPaymentContent(account, amount)
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PrintMessage(print)
+                    QrPaymentContent(account, amount)
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Zavřít") } },
+        dismissButton = {
+            if (account != null && printer != null) {
+                TextButton(enabled = !print.busy, onClick = {
+                    val today = LocalDate.now()
+                    print.print { ReceiptImage.payment(QrPayment.code(account, amount, today), amount, account.label, today) }
+                }) { Text(if (print.busy) "Tisknu…" else "Vytisknout") }
+            }
+        },
     )
 }
 
@@ -83,7 +98,7 @@ private fun QrPaymentDialog(account: CzechAccount?, amount: Long, onDismiss: () 
 private fun QrPaymentContent(account: CzechAccount, amount: Long, today: LocalDate = LocalDate.now()) {
     val code = remember(account, amount, today) { QrPayment.code(account, amount, today) }
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
