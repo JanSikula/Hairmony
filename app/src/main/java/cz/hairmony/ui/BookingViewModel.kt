@@ -362,8 +362,71 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     fun nearest(rows: List<GridRow>): List<Slot> =
         visibleRows(rows).flatMap { row -> row.cells.mapNotNull { it.first } }.take(3)
 
+    // --- Zaplacení termínu ---
+
+    /** Úkony, délka vlasů a náročnost, se kterými je termín uložený. Podle nich se pozná, jestli se něco změnilo. */
+    private var savedServices: Triple<List<VisitItem>, HairLength, Boolean>? = null
+    var paying by mutableStateOf(false)
+        private set
+    var payError by mutableStateOf<String?>(null)
+        private set
+
+    /** Tržba zapsaná na obrazovce zaplacení. */
+    var paidSale by mutableStateOf<String?>(null)
+        private set
+
+    /** Načte termín k zaplacení. Úkony jdou před zapsáním tržby opravit podle skutečnosti. */
+    fun startPay(a: Appointment) {
+        startEdit(a)
+        savedServices = Triple(items, length, lowDemand)
+        payError = null
+        paidSale = null
+    }
+
+    val servicesChanged: Boolean get() = savedServices != Triple(items, length, lowDemand)
+
+    /** Cena k zaplacení v korunách. Dokud se úkony nezmění, platí cena domluvená v termínu, i když se ceník mezitím změnil. */
+    val payPrice: Int? get() = if (servicesChanged) plan.getOrNull()?.totalPrice else editing?.price
+    val payLabel: String get() = if (servicesChanged) servicesLabel else editing?.servicesLabel.orEmpty()
+
+    /** Opraví termín podle skutečných úkonů (čas začátku zůstane) a zapíše tržbu. [amount] je v haléřích. */
+    fun pay(amount: Long, label: String) {
+        val planned = editing ?: return
+        if (paying || paidSale != null) return
+        val actual = if (servicesChanged) appointment(keepTimeSlot() ?: return) else null
+        val services = Triple(items, length, lowDemand)
+        paying = true
+        payError = null
+        viewModelScope.launch {
+            val result = runCatching { container.payment.pay(planned, actual, amount, label) }
+            result.onSuccess { (saved, sale) ->
+                if (saved !== planned) {
+                    editing = saved
+                    savedServices = services
+                }
+                paidSale = sale.getOrNull()?.uid
+            }
+            payError = (result.exceptionOrNull() ?: result.getOrNull()?.second?.exceptionOrNull())?.let { it.message ?: "Tržbu se nepodařilo zapsat" }
+            paying = false
+        }
+    }
+
     /** Uloží nový termín, nebo úpravu termínu. Vrací uložený termín. */
     suspend fun book(slot: Slot): Appointment {
+        val a = appointment(slot)
+        val old = editing
+        return withContext(Dispatchers.IO) {
+            if (old != null) {
+                container.appointments.reschedule(old, a)
+            } else {
+                runCatching { container.clientCards.ensure(a.clientName, a.phone) }
+                container.appointments.create(a)
+            }
+        }
+    }
+
+    /** Termín sestavený z výběru na obrazovce. */
+    private fun appointment(slot: Slot): Appointment {
         val p = plan.getOrThrow()
         val normalizedPhone = Phones.classify(phone).normalized.ifEmpty { phone.trim() }
         val status = when {
@@ -372,7 +435,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
             else -> editing?.reminderStatus?.takeIf { it != ReminderStatus.DISABLED && it != ReminderStatus.NO_MOBILE }
                 ?: ReminderStatus.PENDING
         }
-        val a = Appointment(
+        return Appointment(
             clientName = clientName.trim(),
             phone = normalizedPhone,
             contactLookupKey = lookupKey,
@@ -388,15 +451,6 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
             reminderStatus = status,
             reminderSentAt = editing?.reminderSentAt,
         )
-        val old = editing
-        return withContext(Dispatchers.IO) {
-            if (old != null) {
-                container.appointments.reschedule(old, a)
-            } else {
-                runCatching { container.clientCards.ensure(a.clientName, a.phone) }
-                container.appointments.create(a)
-            }
-        }
     }
 
     /** Uloží novou klientku do Google Kontaktů (účet vybraného kalendáře). Vrací chybu nebo null. */

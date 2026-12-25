@@ -30,6 +30,7 @@ import cz.hairmony.eet.EetService
 import cz.hairmony.eet.EetStore
 import cz.hairmony.eet.EetWorker
 import cz.hairmony.eet.MIGRATION_7_8
+import cz.hairmony.eet.VisitPayment
 import cz.hairmony.sms.ReminderService
 import cz.hairmony.sms.ReminderWorker
 import cz.hairmony.sms.SmsSender
@@ -87,6 +88,7 @@ class AppContainer(context: Context) {
     val holidays = HolidayStore(calendar)
     val sms = SmsSender(context)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings, db.sync(), device)
+    val payment = VisitPayment(appointments, eet)
     val sync = SyncManager(
         db,
         SyncData(db, settings, workHours, catalog, device, eetStore),

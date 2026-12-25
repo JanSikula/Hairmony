@@ -45,23 +45,22 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Zaplacení termínu v jeho detailu: tlačítko, nebo stav už zapsané tržby. */
+/** Zaplacení termínu v jeho detailu: tlačítko na [PaymentScreen], nebo stav už zapsané tržby. */
 @Composable
-internal fun AppointmentPayment(a: Appointment) {
+internal fun AppointmentPayment(a: Appointment, onPay: () -> Unit) {
     val container = (LocalContext.current.applicationContext as HairmonyApp).container
     val profile by container.eetStore.flow.collectAsState()
     val environment = profile.environment
     val sales by remember(a.uid, environment) {
         container.db.eet().watchAppointment(a.uid, environment.id).map { rows -> rows.map { it.toSale() } }
     }.collectAsState(initial = null)
-    var paying by rememberSaveable(a.id) { mutableStateOf(false) }
     var shown by rememberSaveable(a.id) { mutableStateOf<String?>(null) }
 
     val list = sales ?: return
     val paid = EetSales.paidFor(a.uid, environment, list)
     // Po stornu celé částky jde termín zaplatit znovu.
     if (paid == 0L) {
-        Button(onClick = { paying = true }, modifier = Modifier.fillMaxWidth()) { Text("Zaplaceno") }
+        Button(onClick = onPay, modifier = Modifier.fillMaxWidth()) { Text("Zaplaceno") }
     } else {
         val waiting = list.any { !it.sent }
         Text(
@@ -70,23 +69,11 @@ internal fun AppointmentPayment(a: Appointment) {
         )
         TextButton(onClick = { shown = list.last { it.stornoOf == null }.uid }) { Text("Účtenka a storno") }
     }
-    if (paying) {
-        SaleDialog(
-            title = "Zaplaceno",
-            amount = Money.ofCrowns(a.price),
-            label = a.servicesLabel,
-            appointmentUid = a.uid,
-            onDismiss = { paying = false },
-        ) {
-            paying = false
-            shown = it.uid
-        }
-    }
     shown?.let { SaleDetailDialog(it) { shown = null } }
 }
 
 @Composable
-private fun AmountField(text: String, error: String?, enabled: Boolean, onChange: (String) -> Unit) {
+internal fun AmountField(text: String, error: String?, enabled: Boolean, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = text,
         onValueChange = onChange,
@@ -111,21 +98,17 @@ internal fun TestModeNote(environment: EetEnvironment) {
     }
 }
 
-/** Zapsání tržby, k termínu i bez něj. Částku jde před odesláním změnit. */
+/** Tržba bez termínu, například prodaný šampon. Termín se platí na [PaymentScreen]. */
 @Composable
 internal fun SaleDialog(
-    title: String,
-    amount: Long?,
-    label: String,
-    appointmentUid: String?,
     onDismiss: () -> Unit,
     onSaved: (EetSale) -> Unit,
 ) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     val scope = rememberCoroutineScope()
-    var text by rememberSaveable { mutableStateOf(amount?.let { Money.plain(it).removeSuffix(",00") }.orEmpty()) }
-    var note by rememberSaveable { mutableStateOf(label) }
+    var text by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("Kadeřnické služby") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // null = ještě se zjišťuje, prázdné = jde zapisovat
@@ -134,7 +117,7 @@ internal fun SaleDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(title) },
+        title = { Text("Tržba bez termínu") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val reason = blocked
@@ -164,7 +147,7 @@ internal fun SaleDialog(
                     onClick = {
                         busy = true
                         scope.launch {
-                            runCatching { container.eet.sell(value!!, note, appointmentUid) }
+                            runCatching { container.eet.sell(value!!, note) }
                                 .onSuccess(onSaved)
                                 .onFailure { error = it.message }
                             busy = false

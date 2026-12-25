@@ -92,6 +92,7 @@ Přehled *Chemie na období* je také `HorizontalPager`. Stránky určuje `ChemP
 - **Ceník** drží `CatalogStore`: základ ze `sluzby.json` a přes něj úpravy z Nastavení (`CatalogEdits` v core, testy
   `CatalogEditsTest`). Ukládají se jen upravené položky, klíč `ukon:<id>` (celý úkon jako JSON) a `doba:<1–7>` (den v týdnu).
   Změna v `sluzby.json` se tak v telefonu projeví jen u položek, které v Nastavení nikdo nezměnil.
+- Klávesnici řeší `imePadding` jednou v kořeni aplikace (`MainActivity`), na obrazovkách ho nepřidávejte.
 - Ceník se za běhu mění, proto se nikde nesmí držet kopie: `container.catalog.current`, na obrazovkách `flow`.
 - Vlastní úkony mají ID `vlastni_…`. Nejdou smazat, jen skrýt (`Service.hidden`), protože na ně odkazují uložené termíny.
   Do součtů chemie se nepočítají, druh chemie se určuje podle ID úkonů ze `sluzby.json`.
@@ -291,6 +292,10 @@ Podklady: [dokumenty pro vývojáře](https://eet.gov.cz/cs/pro-vyvojare/dokumen
 - **Limit:** odeslat bezodkladně, nejpozději do 48 hodin od tržby; povinnost trvá i potom. Při opakování se mění UUID a čas odeslání,
   `prvni_zaslani` je `false`, data zůstávají stejná. `HttpURLConnection` by po výpadku zprávu tiše zopakoval sám, proto
   `setFixedLengthStreamingMode`.
+- **Zaplacení termínu:** `PaymentScreen` používá stejný výběr úkonů jako nový termín (`ServicesPicker`, `BookingViewModel.startPay`).
+  `VisitPayment` při změně úkonů nejdřív opraví termín (`reschedule` na stejný čas), pak zapíše tržbu. Když tržbu zapsat nejde
+  (chybí certifikát, eviduje jiný telefon), termín se nemění. Beze změny úkonů se termín neukládá a platí jeho původní cena.
+- **Účtenka** (`Receipt.html`) má nejvýš 48 mm, tolik potiskne tiskárna s papírem 58 mm. Velikost papíru určuje tisková služba telefonu.
 - **Storno** je samostatná záporná tržba s vlastním číslem, vazbu na původní zná jen aplikace (`stornoOf`).
 - **Číslo tržby** `T2026-00001`, ostrá řada je bez `T`. Číslo jednotky má aspoň 2 číslice a končí 1 až 4, jinak úřad pošle varování 6.
 - **Databáze:** `eet_sales` (DB verze 8, `MIGRATION_7_8`). DAO schválně nemá mazání. Slučování (`EetSales.merge`) jde jen dopředu,

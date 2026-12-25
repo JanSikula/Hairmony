@@ -116,12 +116,18 @@ class EetSalesTest {
 
     @Test
     fun `uctenka`() {
-        val header = ReceiptHeader("Salon <U & Z>", "Dlouhá 1\nPraha", "00000019")
+        val header = ReceiptHeader("Zkušební Jana\nSalon <U & Z>\n", "Dlouhá 1\nPraha", "00000019")
         val test = Receipt.html(sale().sent(), header, null)
         assertTrue("NEPLATNÝ DOKLAD" in test)
-        assertTrue("Salon &lt;U &amp; Z&gt;" in test && "Dlouhá 1<br>Praha" in test && "660 Kč" in test && "Střih komplet" in test)
+        assertTrue("<h1>Zkušební Jana<br>Salon &lt;U &amp; Z&gt;</h1>" in test && "Dlouhá 1<br>Praha" in test && "660 Kč" in test && "Střih komplet" in test)
         val live = Receipt.html(sale().copy(environment = EetEnvironment.LIVE), header, null)
         assertFalse("NEPLATNÝ" in live)
+    }
+
+    @Test
+    fun `ICO ma osm cislic a rodne cislo se odmitne`() {
+        assertEquals(null, EetRules.icoError("00000019"))
+        listOf("0000000019", "123", "CZ00000019").forEach { assertTrue(EetRules.icoError(it) != null) }
     }
 
     @Test

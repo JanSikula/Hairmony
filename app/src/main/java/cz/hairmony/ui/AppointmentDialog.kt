@@ -43,6 +43,7 @@ fun AppointmentDialog(
     a: Appointment,
     onChemistry: (ChemTarget) -> Unit,
     onEdit: (Appointment) -> Unit,
+    onPay: (Appointment) -> Unit,
     onDismiss: () -> Unit,
     /** Termín byl zrušený (okno se pak zavře samo). */
     onCancelled: () -> Unit = {},
@@ -73,7 +74,10 @@ fun AppointmentDialog(
                 if (a.phone.isNotBlank()) Text("Tel.: ${a.phone}")
                 if (a.note.isNotBlank()) Text(a.note)
                 Text(smsStatusText(a), style = MaterialTheme.typography.bodySmall)
-                AppointmentPayment(a)
+                AppointmentPayment(a) {
+                    onDismiss()
+                    onPay(a)
+                }
                 if (confirmCancel) {
                     Text("Opravdu zrušit? Termín se smaže i z kalendáře. Zapsaná tržba zůstane, vrácené peníze zapište jako storno.", color = MaterialTheme.colorScheme.error)
                 }

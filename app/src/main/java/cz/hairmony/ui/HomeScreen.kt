@@ -69,6 +69,7 @@ fun HomeScreen(
     onSettings: (SettingsSection?) -> Unit,
     onClients: () -> Unit,
     onEdit: (Appointment) -> Unit,
+    onPay: (Appointment) -> Unit,
     onChemistry: (ChemTarget) -> Unit,
     onChemPlan: () -> Unit,
     onWorkHours: () -> Unit,
@@ -221,7 +222,7 @@ fun HomeScreen(
     }
 
     selected?.let { a ->
-        AppointmentDialog(a, onChemistry = onChemistry, onEdit = onEdit, onDismiss = { selected = null })
+        AppointmentDialog(a, onChemistry = onChemistry, onEdit = onEdit, onPay = onPay, onDismiss = { selected = null })
     }
 
     selectedEntry?.let { e ->

@@ -136,7 +136,9 @@ Povinnost evidovat tržby se touto verzí splnit nedá. Přepínač na ostrý pr
 
 ![Tržby](obrazky/trzby.png)
 
-- **Zaplaceno:** klepněte na termín → *Zaplaceno*. Částka je předvyplněná z termínu a jde upravit, stejně jako popis na účtenku.
+- **Zaplaceno:** klepněte na termín → *Zaplaceno*. V části *Co se dělalo* opravte úkony podle skutečnosti, cena se spočítá
+  znovu. Dokud se úkony nezmění, platí cena domluvená v termínu. Částku i popis na účtenku jde ještě přepsat, pak *Zaevidovat*.
+  Podle skutečných úkonů se opraví i termín a událost v kalendáři (úkony, délka a cena), čas začátku zůstane.
   Úřadu odejde jen částka, čas a číslo tržby, nikdy jméno klientky ani úkony.
 - **Tržba bez termínu:** ikona účtenky na přehledu → *Tržba bez termínu*, třeba za prodaný šampon.
 - **Storno:** klepněte na tržbu (nebo v termínu na *Účtenka a storno*) → *Storno*. Jde vrátit celou částku i její část. Původní
@@ -144,6 +146,7 @@ Povinnost evidovat tržby se touto verzí splnit nedá. Přepínač na ostrý pr
 - **Přehled:** ikona účtenky ukáže tržby za den nebo měsíc a součet. *Export* uloží do telefonu soubor `.csv` pro
   účetní, otevře se v Excelu. Jména klientek v něm nejsou.
 - **Účtenka:** v detailu tržby *Účtenka*. Otevře se tisk telefonu, kde jde vybrat tiskárna nebo *Uložit jako PDF*.
+  Účtenka je připravená na papír široký 58 mm.
 - **Bez internetu:** tržba se uloží a pošle sama, jakmile to jde. Podle zákona musí odejít do 48 hodin, telefon proto upozorní
   po 24 a 42 hodinách. Když ji úřad odmítne (třeba kvůli certifikátu), upozorní hned.
 - **Tržby nejdou smazat.** Zůstanou i po zrušení termínu, smazání termínů a obnově starší zálohy.
@@ -155,6 +158,8 @@ Povinnost evidovat tržby se touto verzí splnit nedá. Přepínač na ostrý pr
    a textový soubor s heslem. Jsou veřejné, jen na zkoušení.
 2. V aplikaci otevřete **Nastavení → Tržby (EET) → Načíst certifikát .p12**, vyberte jeden ze souborů `.p12` a opište heslo.
 3. Do **Čísla evidenční jednotky** napište pro zkoušení `11` a doplňte název, adresu a IČO na účtenku.
+   Název a adresu jde klávesou Enter rozdělit na víc řádků, třeba jméno ze živnostenského listu a pod ním název salonu.
+   IČO má 8 číslic.
 4. Klepněte na **Vyzkoušet spojení** a povolte **oznámení**.
 
 Certifikát zůstává jen v tomto telefonu. Do zálohy ani na Google Disk se neukládá, heslo si aplikace nepamatuje. V novém telefonu

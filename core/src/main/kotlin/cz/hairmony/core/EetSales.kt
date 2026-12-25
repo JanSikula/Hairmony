@@ -174,35 +174,44 @@ object EetOverview {
 data class ReceiptHeader(val name: String, val address: String, val ico: String)
 
 object Receipt {
-    /** Účtenka jako HTML pro tisk. POK na ní být nemusí, uvádí se dobrovolně. */
+    /**
+     * Účtenka jako HTML pro tisk. Obsah má nejvýš 48 mm, tolik potiskne tiskárna s papírem 58 mm. Na širším papíru je uprostřed.
+     * POK na ní být nemusí, uvádí se dobrovolně; na jeden řádek se nevejde, proto má vlastní pod popiskem.
+     */
     fun html(sale: EetSale, header: ReceiptHeader, stornoNumber: String?): String {
         val test = sale.environment == EetEnvironment.TEST
         val rows = buildList {
             add("Číslo" to sale.data.number)
-            stornoNumber?.let { add("Storno k účtence" to it) }
+            stornoNumber?.let { add("Storno k" to it) }
             add("Datum" to "${sale.date.cz()} ${sale.time.clock()}")
             add("Provozovna" to sale.data.unitId)
             add("Pokladna" to sale.data.registerId)
-            sale.pok?.let { add("POK" to it) }
         }
         return buildString {
-            append("<!DOCTYPE html><html lang=\"cs\"><head><meta charset=\"utf-8\"><style>")
-            append("body{font-family:sans-serif;font-size:12pt;max-width:80mm;margin:0 auto}h1{font-size:14pt;margin:0}")
-            append("p{margin:4px 0}table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:2px 0;word-break:break-word}")
-            append("td+td{text-align:right}.line{border-top:1px solid #000;margin:8px 0}.total{font-size:15pt;font-weight:bold}")
-            append(".test{border:2px solid #000;padding:4px;text-align:center;font-weight:bold}</style></head><body>")
+            append("<!DOCTYPE html><html lang=\"cs\"><head><meta charset=\"utf-8\">")
+            append("<meta name=\"viewport\" content=\"width=device-width\"><style>@page{margin:0}")
+            append("body{font-family:sans-serif;font-size:9pt;max-width:48mm;margin:0 auto;padding:2mm 0;overflow-wrap:anywhere}")
+            append("h1{font-size:11pt;margin:0}p{margin:1mm 0}table{width:100%;border-collapse:collapse}td{vertical-align:top;padding:0.5mm 0}")
+            // Popisky a částky se nikdy nelámou, zalomit se smí jen popis úkonů.
+            append("td+td{text-align:right;padding-left:2mm}.fixed td,.price{white-space:nowrap}")
+            append(".line{border-top:1px solid #000;margin:1.5mm 0}.total{font-size:12pt;font-weight:bold}")
+            append(".test{border:2px solid #000;padding:1mm;text-align:center;font-weight:bold}.pok{font-size:8pt}</style></head><body>")
             if (test) append("<p class=\"test\">TEST – NEPLATNÝ DOKLAD</p>")
-            append("<h1>").append(esc(header.name)).append("</h1>")
-            if (header.address.isNotBlank()) append("<p>").append(esc(header.address).replace("\n", "<br>")).append("</p>")
+            append("<h1>").append(lines(header.name)).append("</h1>")
+            if (header.address.isNotBlank()) append("<p>").append(lines(header.address)).append("</p>")
             if (header.ico.isNotBlank()) append("<p>IČO: ").append(esc(header.ico)).append("</p>")
-            append("<div class=\"line\"></div><table><tr><td>").append(esc(sale.label)).append("</td><td>")
+            append("<div class=\"line\"></div><table><tr><td>").append(esc(sale.label)).append("</td><td class=\"price\">")
             append(Money.format(sale.data.amount)).append("</td></tr></table><div class=\"line\"></div>")
-            append("<table class=\"total\"><tr><td>").append(if (sale.stornoOf != null) "Vráceno" else "Celkem").append("</td><td>")
-            append(Money.format(sale.data.amount)).append("</td></tr></table><div class=\"line\"></div><table>")
+            append("<table class=\"total fixed\"><tr><td>").append(if (sale.stornoOf != null) "Vráceno" else "Celkem").append("</td><td>")
+            append(Money.format(sale.data.amount)).append("</td></tr></table><div class=\"line\"></div><table class=\"fixed\">")
             rows.forEach { (k, v) -> append("<tr><td>").append(k).append("</td><td>").append(esc(v)).append("</td></tr>") }
-            append("</table></body></html>")
+            append("</table>")
+            sale.pok?.let { append("<p class=\"pok\">POK<br>").append(esc(it)).append("</p>") }
+            append("</body></html>")
         }
     }
+
+    private fun lines(t: String) = esc(t.trim()).replace("\n", "<br>")
 
     private fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }

@@ -168,7 +168,13 @@ private data class ClientDetail(
 /** Karta klientky: návštěvy z kalendáře, receptury z kontaktu a termíny z aplikace. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTarget) -> Unit, onEdit: (Appointment) -> Unit) {
+fun ClientDetailScreen(
+    clientId: Long,
+    onBack: () -> Unit,
+    onChemistry: (ChemTarget) -> Unit,
+    onEdit: (Appointment) -> Unit,
+    onPay: (Appointment) -> Unit,
+) {
     val context = LocalContext.current
     val container = (context.applicationContext as HairmonyApp).container
     var detail by remember { mutableStateOf<ClientDetail?>(null) }
@@ -284,6 +290,7 @@ fun ClientDetailScreen(clientId: Long, onBack: () -> Unit, onChemistry: (ChemTar
             a,
             onChemistry = onChemistry,
             onEdit = onEdit,
+            onPay = onPay,
             onDismiss = { selected = null },
             onCancelled = { reloads++ },
         )

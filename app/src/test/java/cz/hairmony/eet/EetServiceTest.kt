@@ -167,6 +167,41 @@ class EetServiceTest {
     }
 
     @Test
+    fun `pri zaplaceni se termin opravi podle skutecnych ukonu a zustane na svem case`() = runBlocking {
+        val payment = VisitPayment(a.phone.appointments, a.eet)
+        val planned = a.phone.appointments.create(appointment())
+        a.phone.calendar.googleSync()
+        val actual = planned.copy(phases = "W45", durationMin = 45, items = "strih:1:,foukana:1:", servicesLabel = "Střih, foukaná", price = 450)
+        val (saved, sale) = payment.pay(planned, actual, 45_000, "Střih, foukaná")
+
+        val stored = a.phone.all().single()
+        assertEquals(planned.uid, stored.uid)
+        assertEquals(planned.startKey, stored.startKey)
+        assertEquals("strih:1:,foukana:1:" to 450, stored.items to stored.price)
+        assertEquals(stored.uid, saved.uid)
+        a.phone.calendar.googleSync()
+        assertTrue("V kalendáři musí být jen opravená událost", google.events.values.single().title.endsWith("Střih, foukaná"))
+        assertEquals(planned.uid, sale.getOrThrow().appointmentUid)
+        assertEquals("450.00", office.messages.single().value("celk_trzba"))
+
+        // Podruhé už zaplatit nejde.
+        assertTrue(payment.pay(saved, null, 45_000, "Střih").second.isFailure)
+        assertEquals(1, a.sales().size)
+    }
+
+    @Test
+    fun `kdyz trzbu nejde zapsat, termin se nezmeni`() = runBlocking {
+        val payment = VisitPayment(a.phone.appointments, a.eet)
+        val planned = a.phone.appointments.create(appointment())
+        a.keys.remove(EetEnvironment.TEST)
+        val (saved, sale) = payment.pay(planned, planned.copy(price = 999), 99_900, "Střih")
+        assertTrue(sale.isFailure)
+        assertEquals(300, saved.price)
+        assertEquals(300, a.phone.all().single().price)
+        assertTrue(a.sales().isEmpty())
+    }
+
+    @Test
     fun `zaplaceny termin se zaeviduje a uradu nejde jmeno ani ukony`() = runBlocking {
         val visit = a.phone.appointments.create(appointment())
         val sale = a.eet.sell(30_050, "Střih", visit.uid)

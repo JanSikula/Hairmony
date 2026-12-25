@@ -225,9 +225,10 @@ internal fun EetSettingsContent(
     }
     Text("Přidělí ho portál MOJE daně. Pro zkoušení stačí 11.", style = small)
     ProfileField("Označení pokladny", profile.registerId, EetRules::registerError) { onProfile(profile.copy(registerId = it.trim())) }
-    ProfileField("Název nebo jméno na účtenku", profile.name) { onProfile(profile.copy(name = it)) }
-    ProfileField("Adresa na účtenku", profile.address) { onProfile(profile.copy(address = it)) }
-    ProfileField("IČO na účtenku", profile.ico, keyboard = KeyboardType.Number) { onProfile(profile.copy(ico = it)) }
+    ProfileField("Název nebo jméno na účtenku", profile.name, lines = 3) { onProfile(profile.copy(name = it)) }
+    ProfileField("Adresa na účtenku", profile.address, lines = 3) { onProfile(profile.copy(address = it)) }
+    ProfileField("IČO na účtenku", profile.ico, EetRules::icoError, KeyboardType.Number) { onProfile(profile.copy(ico = it.trim())) }
+    Text("Název i adresu jde klávesou Enter rozdělit na víc řádků.", style = small)
     OutlinedButton(enabled = !busy && here && certificate != null, onClick = onCheck) {
         Text(if (busy) "Pracuji…" else "Vyzkoušet spojení")
     }
@@ -249,6 +250,8 @@ private fun ProfileField(
     value: String,
     error: (String) -> String? = { null },
     keyboard: KeyboardType = KeyboardType.Text,
+    /** Víc než 1 = Enter udělá nový řádek a políčko roste. */
+    lines: Int = 1,
     onChange: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf(value) }
@@ -260,7 +263,8 @@ private fun ProfileField(
             onChange(it)
         },
         label = { Text(label) },
-        singleLine = true,
+        singleLine = lines == 1,
+        maxLines = lines,
         isError = problem != null,
         supportingText = problem?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),

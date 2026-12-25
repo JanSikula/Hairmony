@@ -103,7 +103,7 @@ fun EetScreen(onBack: () -> Unit) {
         onBack = onBack,
     )
     if (adding) {
-        SaleDialog("Tržba bez termínu", amount = null, label = "Kadeřnické služby", appointmentUid = null, onDismiss = { adding = false }) {
+        SaleDialog(onDismiss = { adding = false }) {
             adding = false
             shown = it.uid
         }

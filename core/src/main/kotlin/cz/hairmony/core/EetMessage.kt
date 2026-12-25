@@ -85,6 +85,8 @@ object EetRules {
     fun registerError(text: String): String? =
         if (REGISTER.matches(text)) null else "Označení pokladny: 1 až 20 znaků, písmena bez diakritiky a číslice"
 
+    fun icoError(text: String): String? = if (Regex("\\d{8}").matches(text)) null else "IČO má 8 číslic. Rodné číslo na účtenku nepište"
+
     internal fun check(eic: String, unitId: String, registerId: String, number: String, amount: Long) {
         require(isEic(eic)) { "Neplatné EIČ v certifikátu: $eic" }
         require(UNIT.matches(unitId)) { "Neplatné číslo provozovny" }
