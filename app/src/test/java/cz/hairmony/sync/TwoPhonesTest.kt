@@ -334,6 +334,20 @@ class TwoPhonesTest {
     }
 
     @Test
+    fun `ucet pro qr platby se prenese a telefon bez nej ho nesmaze`() = runBlocking {
+        a.settings.paymentAccount = "1265098001/5500"
+        assertTrue("paymentAccount" !in b.settings.toMap())
+        connect()
+        assertEquals("1265098001/5500", a.settings.paymentAccount)
+        assertEquals("1265098001/5500", b.settings.paymentAccount)
+
+        // Vymazání se přenese taky.
+        b.settings.paymentAccount = ""
+        settle()
+        assertEquals("", a.settings.paymentAccount)
+    }
+
+    @Test
     fun `novy telefon prevezme cenik a obnova vrati starsi`() = runBlocking {
         a.appointments.create(appointment("Nováková"))
         setPrice(a, "strih", 290)

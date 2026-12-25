@@ -3,8 +3,13 @@
 Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
 Text pod číslem verze se při vydání použije jako popis v Releases.
 
-## 1.2.0 (25. 12. 2026)
+## 1.3.0 (25. 12. 2026)
 
+- **QR platba:** při placení termínu i u tržby bez termínu jde klientovi ukázat QR kód na přesnou částku. Číslo účtu se
+  zadává v *Nastavení → QR platba*. Kód žádá o okamžitou platbu. Zapsat tržbu je potřeba stejně jako u hotovosti.
+- **Tisk na Bluetooth tiskárně:** účtenka i QR kód k platbě jdou vytisknout rovnou na malé tiskárně s papírem 58 mm (GOOJPRT PT-210
+  a podobné s příkazy ESC/POS). Tiskárna se vybírá v *Nastavení → Tiskárna účtenek*, kde je i zkušební lístek. Tisk přes telefon
+  a uložení do PDF zůstává.
 - **Smazání klienta z kartotéky:** ikona koše na kartě klienta. Provedené návštěvy, chemie a tržby zůstanou uložené, budoucí
   termíny se zruší i v kalendáři a SMS připomínka nepřijde. Kontakt v Google kontaktech zůstane.
 - Smazaného klienta nevrátí druhý telefon ani nové načtení historie. Vrátit ho jde ručně: *Klienti* → dole *Smazaní klienti*.

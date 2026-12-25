@@ -21,6 +21,7 @@ Klient smazaný z kartotéky se jen skryje: jméno, telefon, poznámky a provede
 Aplikace nemá vlastní server, reklamy ani měření používání. Vývojáři žádná data nechodí.
 Finanční správě nejde jméno klientky ani úkony. Export pro účetní obsahuje popis z účtenky, jména ne.
 Heslo k certifikátu se neukládá nikam.
+QR kód k platbě obsahuje číslo účtu, částku a zprávu s datem, ne jméno klientky. Vytváří se v telefonu a nikam se neposílá.
 SMS odcházejí přes operátora z čísla telefonu.
 
 ## Oprávnění
@@ -33,9 +34,10 @@ SMS odcházejí přes operátora z čísla telefonu.
 | Telefon a Seznamy hovorů | poznání klientky podle čísla; čísla ze seznamu hovorů se nikam neposílají |
 | Internet | záloha a synchronizace přes Google Disk, odesílání tržeb |
 | Oznámení | upozornění na neodeslané tržby |
+| Zařízení v okolí | tisk na spárované Bluetooth tiskárně |
 | Běh na pozadí | včasné odeslání připomínek |
 
-Aplikace funguje i bez povolení hovorů a kontaktů, jen bez příslušné funkce.
+Aplikace funguje i bez povolení hovorů, kontaktů a zařízení v okolí, jen bez příslušné funkce.
 
 ## Doporučení
 

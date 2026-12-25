@@ -28,6 +28,7 @@
 | `app/src/main/java/cz/hairmony/data/` | databáze termínů (Room), nastavení, kalendář, záloha |
 | `app/src/main/java/cz/hairmony/sync/` | záloha a synchronizace přes Google Disk |
 | `app/src/main/java/cz/hairmony/eet/` | evidence tržeb: databáze, certifikát, odesílání |
+| `app/src/main/java/cz/hairmony/print/` | přímý tisk na Bluetooth tiskárně |
 | `app/src/main/java/cz/hairmony/calls/` | číslo probíhajícího hovoru |
 | `app/src/main/java/cz/hairmony/sms/` | odesílání SMS a plánování připomínek (WorkManager) |
 | `app/src/main/java/cz/hairmony/ui/` | obrazovky: přehled, nový termín, výběr termínu, nastavení |
@@ -152,6 +153,7 @@ Obrazovka: `ui/WorkHoursScreen.kt`. Uložení doby shodné s obvyklou výjimku z
   nastavení), aplikace ukáže návod a otevře nastavení aplikace:
   ⋮ → Povolit omezená nastavení → Oprávnění → SMS → Povolit.
 - Oznámení (`POST_NOTIFICATIONS`) slouží jen pro neodeslané tržby, žádá se v *Nastavení → Tržby (EET)*.
+- Zařízení v okolí (`BLUETOOTH_CONNECT`, od Androidu 12) slouží jen pro tisk, žádá se v *Nastavení → Tiskárna účtenek*.
 - Stav oprávnění se načte znovu po každém návratu do aplikace.
 
 ## Historie klientek (import z Googlu)
@@ -274,7 +276,7 @@ klienta i souhrny v seznamu (`ClientCards.summaries`). Interval návštěv poč�
   klienty počítat: jejich návštěvy jsou dál v `history_visits` a minulé termíny v `appointments`.
 - Kdo je kdo, určuje `ChemKeys.samePerson` (jméno i telefon). Samotný telefon nestačí, sdílí ho rodina.
 - **Synchronizace:** smazaný klient je vlastní druh záznamu `smazanyKlient` s celou kartou, záznam `klientka` zmizí. Verze před
-  1.2.0 tak kartu prostě smaže a historii převezme po aktualizaci. `SyncData.dropReturned` odstraní kartu, kterou poslal telefon,
+  1.3.0 tak kartu prostě smaže a historii převezme po aktualizaci. `SyncData.dropReturned` odstraní kartu, kterou poslal telefon,
   jenž o smazání ještě nevěděl.
 - **Import:** `ClientDao.replaceAll` smazané karty nechá a stejné klienty ze souboru přeskočí (`ImportReport.skippedDeleted`).
 - **Google kontakty** aplikace sama nečte a má do nich jen právo zápisu, kontakt proto zůstává.
@@ -328,6 +330,40 @@ Podklady: [dokumenty pro vývojáře](https://eet.gov.cz/cs/pro-vyvojare/dokumen
   Chyby -1 a 8 jsou dočasné, ostatní znamenají odmítnutí a zkusí se znovu až po 6 hodinách nebo ručně. Meze upozornění má `EetDeadline`.
 - **Zkoušení:** veřejné testovací certifikáty jsou v `CAEET_Playground_2026_v1.zip` na webu EET. Do repozitáře nepatří, testy si
   vyrábějí vlastní přes `keytool`. Testovací server má odstávku ve čtvrtek 20:00 až pátek 6:00.
+
+## QR platba
+
+Kód: `core/.../QrPayment.kt` (číslo účtu, text platby, matice QR kódu, testy `QrPaymentTest`), `ui/QrPaymentUi.kt`
+(tlačítko, okno s kódem, nastavení).
+
+- **Formát:** SPD 1.0 podle [standardu ČBA 1.2](https://qr-platba.cz/wp-content/uploads/1645-standard-qr-v1-2-cerven-2021.pdf).
+  Posílá se `ACC`, `AM`, `CC`, `PT:IP` (žádost o okamžitou platbu, když ji banka plátce umí) a `MSG` s datem. Text je bez
+  diakritiky a velkými písmeny, kód je pak menší. Jméno klientky v něm schválně není.
+- **Číslo účtu** (`AppSettings.paymentAccount`) se ukládá jen celé a s platnými kontrolními číslicemi (modulo 11, u IBAN mod 97).
+  Do zálohy jde až po prvním zadání (`toMap`), aby ho druhý telefon po aktualizaci nepřepsal prázdným.
+- **Tlačítko `QrPaymentButton`** bere částku v haléřích z políčka na `PaymentScreen` a v `SaleDialog`, takže platí konečná částka.
+  Funguje i v telefonu, který tržby neeviduje. Aplikace nepozná, jestli peníze přišly.
+- **EET:** zákon č. 180/2026 Sb. bere platbu převodem při osobním kontaktu nebo v provozovně jako kontaktní (§ 6), eviduje se tedy
+  jako hotovost. Uskutečněná je už vydáním příkazu, když předchází přijetí peněz (§ 16 odst. 2 písm. b). Způsob platby
+  se úřadu neposílá (§ 17), datová zpráva je stejná.
+- Knihovna ZXing (`com.google.zxing:core`) jen vytváří matici, v testech ji i čte zpátky.
+
+## Tisk na Bluetooth tiskárně
+
+Kód: `core/.../EscPos.kt` (příkazy a posílání, testy `EscPosTest`), `app/.../print/ReceiptImage.kt` (kreslení lístků),
+`ReceiptPrinter.kt` (spojení, výběr, hlášky, testy `ReceiptPrinterTest`), `ui/PrinterSettings.kt`. Cílová tiskárna je GOOJPRT PT-210:
+384 bodů na řádek, 203 DPI, ESC/POS. **Na skutečném kuse zatím neověřeno.**
+
+- **Obsah účtenky** je společný v `Receipt.content`, používá ho HTML pro tisk systému i obrázek pro tiskárnu. Nový údaj přidejte tam
+  a do obou vzhledů.
+- **Všechno se tiskne jako obrázek** (`GS v 0`, pruhy po 64 řádcích), i text a QR kód. Nezáleží tak na znakové sadě tiskárny.
+- **Tempo:** 256 bajtů a 20 ms pauza, tedy pomaleji, než tiskárna tiskne. Tiskárna neumí posílání zastavit, při zaplněné paměti by
+  kus chyběl. Když na papíru části chybí, zvyšte `EscPosSender.CHUNK_MS`.
+- **Papír** se zjišťuje dotazem `DLE EOT 4`. Když tiskárna do 0,4 s neodpoví, tiskne se dál.
+- **Spojení** je klasické Bluetooth, profil SPP, nejdřív šifrované a pak bez šifrování. Páruje se v nastavení telefonu, aplikace
+  zařízení nehledá, proto nepotřebuje polohu ani `BLUETOOTH_SCAN`. BLE se nepoužívá.
+- **Vybraná tiskárna** je v předvolbách `printer`, které se nezálohují ani nesynchronizují.
+- Náhledy lístků uloží `NAHLEDY=/složka ./gradlew :app:testDebugUnitTest --tests '*ReceiptPrinterTest'`.
 
 ## Záloha a synchronizace mezi telefony
 
@@ -387,7 +423,7 @@ přes které nepůjde další aktualizace.
 - V aplikaci nejde měnit pravidla (překryv v působení, koeficient barvení s melírem, čas připomínky, balíčky), jsou v `sluzby.json`.
 - Karta klientky jde založit a jde u ní zapsat chemie. Upravit v ní jméno, poznámky nebo starší návštěvy zatím nejde.
 - Tržby (EET) běží jen proti testovacímu prostředí.
-- Nápady ze zadání, které hotové nejsou: QR platba, statistiky, sklad s fotkou regálu.
+- Nápady ze zadání, které hotové nejsou: statistiky, sklad s fotkou regálu.
 
 ## Barvení s melírem a pořadí úkonů
 

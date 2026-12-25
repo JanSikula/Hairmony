@@ -32,6 +32,7 @@ import cz.hairmony.eet.EetStore
 import cz.hairmony.eet.EetWorker
 import cz.hairmony.eet.MIGRATION_7_8
 import cz.hairmony.eet.VisitPayment
+import cz.hairmony.print.ReceiptPrinter
 import cz.hairmony.sms.ReminderService
 import cz.hairmony.sms.ReminderWorker
 import cz.hairmony.sms.SmsSender
@@ -85,6 +86,7 @@ class AppContainer(context: Context) {
     val eetStore = EetStore(context)
     val eetKeys: EetKeys = AndroidEetKeys()
     val eet = EetService(db, eetStore, eetKeys, device, EetClient(), retryLater = { EetWorker.whenOnline(context) })
+    val printer = ReceiptPrinter(context)
     val calendar = CalendarRepository(context)
     val holidays = HolidayStore(calendar)
     val sms = SmsSender(context)

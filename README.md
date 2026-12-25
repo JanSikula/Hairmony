@@ -21,6 +21,8 @@ připomínky a vede kartotéku klientek s recepturami. Běží v telefonu kadeř
 - **Pracovní doba, svátky a ceník** se mění přímo v aplikaci.
 - **Tržby (EET 2.0), zatím jen zkušebně:** zaplacení termínu, storno, přehledy, export pro účetní a účtenka. Ostrý provoz je
   vypnutý, tržby jdou na testovací server Finanční správy.
+- **QR platba:** kód na přesnou částku pro bankovní aplikaci klienta, s žádostí o okamžitou platbu.
+- **Tisk účtenek** a QR kódů na Bluetooth tiskárně s papírem 58 mm, nebo přes tisk telefonu a do PDF.
 - **Záloha a synchronizace** dvou telefonů přes Google Disk, návrat ke staršímu stavu.
 
 Podrobně je vše popsané v [příručce](docs/PRIRUCKA.md).

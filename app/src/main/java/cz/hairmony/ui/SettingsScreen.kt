@@ -69,6 +69,8 @@ enum class SettingsSection(val title: String) {
     CALENDARS("Kalendáře"),
     SMS("SMS připomínky a texty"),
     EET("Tržby (EET)"),
+    QR("QR platba"),
+    PRINTER("Tiskárna účtenek"),
     CALLS("Klientka podle hovoru"),
     BACKUP("Záloha a synchronizace"),
     HISTORY("Historie klientek"),
@@ -91,6 +93,8 @@ fun SettingsScreen(initial: SettingsSection?, onBack: () -> Unit) {
         SettingsSection.CALENDARS -> SettingsPage(section, ::back) { CalendarSettings() }
         SettingsSection.SMS -> SettingsPage(section, ::back) { SmsSettings() }
         SettingsSection.EET -> SettingsPage(section, ::back) { EetSettings() }
+        SettingsSection.QR -> SettingsPage(section, ::back) { QrPaymentSettings() }
+        SettingsSection.PRINTER -> SettingsPage(section, ::back) { PrinterSettings() }
         SettingsSection.CALLS -> SettingsPage(section, ::back) { CallSettings() }
         SettingsSection.BACKUP -> SettingsPage(section, ::back) { BackupSettings() }
         SettingsSection.HISTORY -> SettingsPage(section, ::back) { HistorySettings() }
@@ -147,6 +151,7 @@ private fun SettingsMenu(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) 
         runCatching { container.calendar.writableCalendars().firstOrNull { it.id == settings.calendarId }?.name }.getOrNull()
     }
 
+    val printer by container.printer.chosen.collectAsState()
     val eetDevice by container.device.eetDeviceFlow.collectAsState()
     val eetProfile by container.eetStore.flow.collectAsState()
     val eetProblem by produceState<String?>(null, eetDevice, eetProfile) { value = withContext(Dispatchers.IO) { container.eet.notReady() } }
@@ -171,6 +176,12 @@ private fun SettingsMenu(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) 
             eetDevice.isEmpty() -> "Nenastaveno" to false
             eetDevice != container.device.id -> "Eviduje telefon ${container.device.eetDeviceName}" to false
             else -> eetProblem?.let { it to true } ?: ("${eetProfile.environment.label} provoz" to false)
+        }
+        SettingsSection.QR -> settings.paymentAccount.ifEmpty { "Číslo účtu není zadané" } to false
+        SettingsSection.PRINTER -> when {
+            printer == null -> "Žádná, účtenky přes tisk telefonu" to false
+            !container.printer.permitted -> "Chybí povolení Zařízení v okolí" to true
+            else -> printer?.name.orEmpty() to false
         }
         SettingsSection.CALLS -> (if (callsOk) "Povoleno" else "Nepovoleno") to false
         SettingsSection.BACKUP -> when {
@@ -210,14 +221,21 @@ private fun SettingsSection.icon(): Painter {
         SettingsSection.WEEK_HOURS -> null
         SettingsSection.CALENDARS -> Icons.Default.DateRange
         SettingsSection.SMS -> Icons.Default.Email
-        SettingsSection.EET -> null
+        SettingsSection.EET, SettingsSection.QR, SettingsSection.PRINTER -> null
         SettingsSection.CALLS -> Icons.Default.Call
         SettingsSection.BACKUP -> Icons.Default.Refresh
         SettingsSection.HISTORY -> Icons.Default.Person
         SettingsSection.MAINTENANCE -> Icons.Default.Build
     }
     return vector()?.let { rememberVectorPainter(it) }
-        ?: painterResource(if (this == SettingsSection.EET) R.drawable.ic_receipt else R.drawable.ic_clock)
+        ?: painterResource(
+            when (this) {
+                SettingsSection.EET -> R.drawable.ic_receipt
+                SettingsSection.QR -> R.drawable.ic_qr
+                SettingsSection.PRINTER -> R.drawable.ic_print
+                else -> R.drawable.ic_clock
+            },
+        )
 }
 
 // --- Společné části ---
