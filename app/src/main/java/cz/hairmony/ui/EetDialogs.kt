@@ -123,10 +123,13 @@ internal fun SaleDialog(
                 val reason = blocked
                 if (reason == null) {
                     Text("Moment…")
-                } else if (reason.isNotEmpty()) {
-                    Text(reason, color = MaterialTheme.colorScheme.error)
                 } else {
+                    // QR kód jde ukázat i z telefonu, který tržby neeviduje.
+                    if (reason.isNotEmpty()) Text(reason, color = MaterialTheme.colorScheme.error)
                     AmountField(text, if (value == null && text.isNotBlank()) "Zadejte částku, např. 660 nebo 81,60" else null, !busy) { text = it }
+                    QrPaymentButton(value, Modifier.fillMaxWidth())
+                }
+                if (reason?.isEmpty() == true) {
                     OutlinedTextField(
                         value = note,
                         onValueChange = { note = it.take(100) },

@@ -309,6 +309,23 @@ Podklady: [dokumenty pro vývojáře](https://eet.gov.cz/cs/pro-vyvojare/dokumen
 - **Zkoušení:** veřejné testovací certifikáty jsou v `CAEET_Playground_2026_v1.zip` na webu EET. Do repozitáře nepatří, testy si
   vyrábějí vlastní přes `keytool`. Testovací server má odstávku ve čtvrtek 20:00 až pátek 6:00.
 
+## QR platba
+
+Kód: `core/.../QrPayment.kt` (číslo účtu, text platby, matice QR kódu, testy `QrPaymentTest`), `ui/QrPaymentUi.kt`
+(tlačítko, okno s kódem, nastavení).
+
+- **Formát:** SPD 1.0 podle [standardu ČBA 1.2](https://qr-platba.cz/wp-content/uploads/1645-standard-qr-v1-2-cerven-2021.pdf).
+  Posílá se `ACC`, `AM`, `CC`, `PT:IP` (žádost o okamžitou platbu, když ji banka plátce umí) a `MSG` s datem. Text je bez
+  diakritiky a velkými písmeny, kód je pak menší. Jméno klientky v něm schválně není.
+- **Číslo účtu** (`AppSettings.paymentAccount`) se ukládá jen celé a s platnými kontrolními číslicemi (modulo 11, u IBAN mod 97).
+  Do zálohy jde až po prvním zadání (`toMap`), aby ho druhý telefon po aktualizaci nepřepsal prázdným.
+- **Tlačítko `QrPaymentButton`** bere částku v haléřích z políčka na `PaymentScreen` a v `SaleDialog`, takže platí konečná částka.
+  Funguje i v telefonu, který tržby neeviduje. Aplikace nepozná, jestli peníze přišly.
+- **EET:** zákon č. 180/2026 Sb. bere platbu převodem při osobním kontaktu nebo v provozovně jako kontaktní (§ 6), eviduje se tedy
+  jako hotovost. Uskutečněná je už vydáním příkazu, když předchází přijetí peněz (§ 16 odst. 2 písm. b). Způsob platby
+  se úřadu neposílá (§ 17), datová zpráva je stejná.
+- Knihovna ZXing (`com.google.zxing:core`) jen vytváří matici, v testech ji i čte zpátky.
+
 ## Záloha a synchronizace mezi telefony
 
 Kód: `core/.../Sync.kt` (slučování, testy `SyncTest`), `app/.../sync/` (testy v `app/src/test/.../sync/`,
@@ -367,7 +384,7 @@ přes které nepůjde další aktualizace.
 - V aplikaci nejde měnit pravidla (překryv v působení, koeficient barvení s melírem, čas připomínky, balíčky), jsou v `sluzby.json`.
 - Karta klientky jde založit a jde u ní zapsat chemie. Upravit v ní jméno, poznámky nebo starší návštěvy zatím nejde.
 - Tržby (EET) běží jen proti testovacímu prostředí.
-- Nápady ze zadání, které hotové nejsou: QR platba, statistiky, sklad s fotkou regálu.
+- Nápady ze zadání, které hotové nejsou: statistiky, sklad s fotkou regálu.
 
 ## Barvení s melírem a pořadí úkonů
 

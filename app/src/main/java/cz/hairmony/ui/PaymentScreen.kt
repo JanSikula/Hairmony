@@ -91,6 +91,7 @@ fun PaymentScreen(vm: BookingViewModel, onDone: () -> Unit) {
             }
 
             AmountField(text, if (value == null && text.isNotBlank()) "Zadejte částku, např. 660 nebo 81,60" else null, !vm.paying) { text = it }
+            QrPaymentButton(value, Modifier.fillMaxWidth())
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it.take(100) },
