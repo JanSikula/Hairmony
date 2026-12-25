@@ -44,7 +44,7 @@ internal fun HistorySettings() {
             "už spárované klientky a návštěvy), nebo najednou dva soubory: kalendář (.ics, " +
             "calendar.google.com → Nastavení → Import a export → Exportovat) a kontakty (.csv, " +
             "contacts.google.com → Exportovat → Google CSV). " +
-            "Kartotéka se při každém načtení nahradí, termíny z aplikace zůstanou.",
+            "Kartotéka se při každém načtení nahradí, termíny z aplikace zůstanou. Smazaní klienti se nevrátí.",
         style = MaterialTheme.typography.bodySmall,
     )
     OutlinedButton(enabled = !job.busy, onClick = { launcher.launch(arrayOf("*/*")) }) {
@@ -135,8 +135,8 @@ internal fun MaintenanceSettings() {
         ConfirmDialog(
             title = if (appointmentsToo) "Smazat všechny termíny?" else "Smazat kartotéku?",
             text = if (appointmentsToo) "Smažou se všechny termíny v aplikaci a jejich události ve vybraném kalendáři$everywhere. $undo"
-            else "Smažou se všechny klientky, historie návštěv a receptury$everywhere. Termíny zůstanou. " +
-                if (synced) undo else "Kartotéku jde znovu načíst ze souborů.",
+            else "Smažou se všechny klientky, historie návštěv a receptury, i u dřív smazaných klientů$everywhere. Termíny zůstanou. " +
+                if (synced) undo else "Kartotéku jde znovu načíst ze souborů, vrátí se tím ale i dřív smazaní klienti.",
             confirm = "Smazat",
             onDismiss = { confirmDelete = null },
         ) {
@@ -167,6 +167,7 @@ private fun historyReportText(r: ImportReport): String = buildString {
     appendLine("Klientek: ${r.clients}, z toho s kontaktem ${r.clientsFromContacts}")
     appendLine("Návštěv přiřazených ke kontaktu: ${r.visitsMatchedToContact}")
     appendLine("Receptur přiřazených k návštěvě: ${r.recipesMatchedToVisit} z ${r.recipesTotal}")
+    if (r.skippedDeleted > 0) appendLine("Smazaní klienti, kteří se nevrátili: ${r.skippedDeleted}")
     if (r.ambiguousNames.isNotEmpty()) {
         appendLine()
         appendLine("Jméno sedí na víc kontaktů (zůstává pod jménem z kalendáře):")

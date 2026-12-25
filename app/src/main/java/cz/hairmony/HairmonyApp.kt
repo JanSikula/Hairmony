@@ -22,6 +22,7 @@ import cz.hairmony.data.MIGRATION_2_3
 import cz.hairmony.data.MIGRATION_3_4
 import cz.hairmony.data.MIGRATION_4_5
 import cz.hairmony.data.MIGRATION_5_6
+import cz.hairmony.data.MIGRATION_8_9
 import cz.hairmony.data.WorkHoursStore
 import cz.hairmony.eet.AndroidEetKeys
 import cz.hairmony.eet.EetClient
@@ -31,6 +32,7 @@ import cz.hairmony.eet.EetStore
 import cz.hairmony.eet.EetWorker
 import cz.hairmony.eet.MIGRATION_7_8
 import cz.hairmony.eet.VisitPayment
+import cz.hairmony.print.ReceiptPrinter
 import cz.hairmony.sms.ReminderService
 import cz.hairmony.sms.ReminderWorker
 import cz.hairmony.sms.SmsSender
@@ -77,13 +79,14 @@ class AppContainer(context: Context) {
     val device = DeviceStore(context)
     val catalog = CatalogStore(context)
     val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "hairmony.db")
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, migration6to7(device.id), MIGRATION_7_8)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, migration6to7(device.id), MIGRATION_7_8, MIGRATION_8_9)
         .build()
     val settings = AppSettings(context)
     val workHours = WorkHoursStore(context)
     val eetStore = EetStore(context)
     val eetKeys: EetKeys = AndroidEetKeys()
     val eet = EetService(db, eetStore, eetKeys, device, EetClient(), retryLater = { EetWorker.whenOnline(context) })
+    val printer = ReceiptPrinter(context)
     val calendar = CalendarRepository(context)
     val holidays = HolidayStore(calendar)
     val sms = SmsSender(context)
@@ -99,7 +102,7 @@ class AppContainer(context: Context) {
     val reminders = ReminderService(db.appointments(), settings, sms, catalog.base.rules.reminderTime, device) { sync.sync() }
     val backup = Backup(db.appointments(), db.chemistry(), settings, workHours, sync, device)
     val history = HistoryImporter(db.clients(), db.chemistry())
-    val clientCards = ClientCards(db)
+    val clientCards = ClientCards(db, appointments)
     val contacts = ContactsWriter(context)
     val calls = CallMonitor(context)
     val callLog = CallLogReader(context, calls)

@@ -81,7 +81,7 @@ fun ClientPickScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> U
     val scope = rememberCoroutineScope()
     val slot = vm.pickedSlot
     val nowKey = remember { LocalDateTime.now().toKey() }
-    val clients by remember { container.history.dao.summaries(nowKey) }.collectAsState(initial = emptyList())
+    val clients by remember { container.clientCards.summaries(nowKey) }.collectAsState(initial = emptyList())
     // Neznámé číslo z hovoru: rovnou nová klientka s předvyplněným telefonem.
     var tab by rememberSaveable { mutableIntStateOf(if (vm.chosenCaller?.name?.isBlank() == true) 1 else 0) }
     var query by rememberSaveable { mutableStateOf("") }

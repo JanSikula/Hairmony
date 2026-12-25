@@ -16,15 +16,15 @@ class HistoryImporter(val dao: ClientDao, private val chemistry: ChemistryDao) {
 
     /**
      * [files] jsou obsahy vybraných souborů. Který je kalendář a který kontakty, se pozná z obsahu.
-     * Celá dosavadní kartotéka se nahradí. Termíny z aplikace zůstávají beze změny.
+     * Celá dosavadní kartotéka se nahradí, jen smazaní klienti zůstanou smazaní. Termíny z aplikace zůstávají beze změny.
      */
     suspend fun import(files: List<String>): ImportReport {
         files.firstOrNull { KartotekaFile.matches(it) }?.let { json ->
             require(files.size == 1) { "Soubor kartotéky (.json) vyberte samostatně, bez kalendáře a kontaktů" }
             val history = KartotekaFile.parse(json)
-            dao.replaceAll(history)
+            val skipped = dao.replaceAll(history)
             chemistry.replaceVisits(history.chemistry)
-            return history.report
+            return history.report.copy(skippedDeleted = skipped)
         }
         val events = mutableListOf<CalendarEvent>()
         val contacts = mutableListOf<ContactRecord>()
@@ -38,7 +38,6 @@ class HistoryImporter(val dao: ClientDao, private val chemistry: ChemistryDao) {
         }
         require(events.isNotEmpty()) { "Chybí kalendář (.ics) nebo v něm nejsou události" }
         val history = HistoryBuilder.build(events, contacts)
-        dao.replaceAll(history)
-        return history.report
+        return history.report.copy(skippedDeleted = dao.replaceAll(history))
     }
 }

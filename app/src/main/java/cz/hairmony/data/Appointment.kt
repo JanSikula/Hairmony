@@ -89,6 +89,10 @@ interface AppointmentDao {
     @Query("SELECT * FROM appointments WHERE startKey >= :fromKey ORDER BY startKey")
     fun upcoming(fromKey: Long): Flow<List<Appointment>>
 
+    /** Termíny, které už začaly. */
+    @Query("SELECT * FROM appointments WHERE startKey < :toKey")
+    fun before(toKey: Long): Flow<List<Appointment>>
+
     @Query("SELECT * FROM appointments WHERE startKey >= :fromKey AND startKey < :toKey ORDER BY startKey")
     suspend fun inRange(fromKey: Long, toKey: Long): List<Appointment>
 
@@ -141,7 +145,7 @@ interface AppointmentDao {
         Appointment::class, Client::class, HistoryVisit::class, ClientNote::class, ChemistryRow::class,
         SyncMarkRow::class, SyncMeta::class, PendingEventDelete::class, EetSaleRow::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

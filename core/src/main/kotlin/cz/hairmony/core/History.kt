@@ -93,6 +93,8 @@ data class ImportReport(
     val names: List<NameMatch> = emptyList(),
     /** Totéž jen pro návštěvy od [HistoryBuilder.FULL_MATCHING_FROM]. */
     val recentNames: List<NameMatch> = emptyList(),
+    /** Klienti ze souboru, kteří jsou v kartotéce smazaní, takže se nevrátili. */
+    val skippedDeleted: Int = 0,
 )
 
 /** Jak se jméno z kalendáře spárovalo s kontaktem. */
