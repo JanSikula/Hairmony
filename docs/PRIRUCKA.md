@@ -1,6 +1,6 @@
 # Příručka k aplikaci Hairmony
 
-Popis všech funkcí verze 1.0. Instalace a první nastavení jsou v [README](../README.md#instalace-do-telefonu).
+Popis všech funkcí verze 1.1. Instalace a první nastavení jsou v [README](../README.md#instalace-do-telefonu).
 Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 
 - [Přehled termínů](#přehled-termínů)
@@ -10,6 +10,7 @@ Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 - [Chemie](#chemie)
 - [Pracovní doba](#pracovní-doba)
 - [SMS](#sms)
+- [Tržby (EET)](#tržby-eet)
 - [Google Kalendář](#google-kalendář)
 - [Nastavení a ceník](#nastavení-a-ceník)
 - [Záloha, druhý telefon a obnova](#záloha-druhý-telefon-a-obnova)
@@ -18,8 +19,8 @@ Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 
 ## Přehled termínů
 
-Hlavní obrazovka. Nahoře jsou ikony: kalendář navíc, chemie (štětec), pracovní doba (hodiny), klienti (osoba) a nastavení
-(ozubené kolečko).
+Hlavní obrazovka. Nahoře jsou ikony: kalendář navíc, chemie (štětec), pracovní doba (hodiny), tržby (účtenka), klienti (osoba)
+a nastavení (ozubené kolečko).
 
 ![Přehled po týdnech](obrazky/prehled.png)
 
@@ -56,7 +57,7 @@ Hlavní obrazovka. Nahoře jsou ikony: kalendář navíc, chemie (štětec), pra
   složí samy, každý jednou. Dobarvení odrostů jde přepnout na barvení / přeliv, melír blond na
   dobarvení melíru, u barevného melíru (melír spolu s barvením) se nastaví počet alobalů (výchozí 6).
 - **Mazání úkonů z tlačítek:** mytí, foukanou a regeneraci / masku / styling jde v seznamu smazat.
-  Další klepnutí na tlačítko (barvení, melír…) výběr obnoví a smazané úkony se vrátí.
+  Když tlačítko (barvení, melír…) vypnete a znovu zapnete, jeho smazané úkony se vrátí.
 - **Regenerace / maska / styling** je jeden úkon.
 - **Nízká náročnost:** zaškrtávátko u nového termínu, zkrátí čas úkonů podle ceníku, cena zůstane.
 - **Barvení s melírem:** když jdou barvení a melír v termínu za sebou, práce se sečte a vynásobí 0,7
@@ -71,8 +72,10 @@ Hlavní obrazovka. Nahoře jsou ikony: kalendář navíc, chemie (štětec), pra
   kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
   (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
 - **Úprava termínu:** klepnutím na termín → *Upravit*: změna úkonů a nový čas (nebo ponechat původní).
+  Tlačítka úkonů, které termín má, jsou rozsvícená. Vypnou se klepnutím, stejně jako u nového termínu.
   Událost v kalendáři se nahradí, při změně času se připomínka pošle znovu.
 - **Zrušení termínu:** klepnutím na termín → *Zrušit termín*. Smaže se i z Google Kalendáře.
+  Zapsaná tržba zůstane, vrácené peníze se zapisují jako [storno](#tržby-eet).
 
 ## Klientka podle hovoru
 
@@ -127,6 +130,48 @@ Hlavní obrazovka. Nahoře jsou ikony: kalendář navíc, chemie (štětec), pra
   Výchozí připomínka telefon salonu neobsahuje, jde přidat značkou `{telefon}`.
   Pevné linky a klientky s vypnutými SMS se přeskočí. Texty jdou upravit v Nastavení.
 
+## Tržby (EET)
+
+**Zatím jen zkušebně.** Tržby jdou na testovací server Finanční správy, nikde se neevidují a účtenka neplatí.
+Povinnost evidovat tržby se touto verzí splnit nedá. Přepínač na ostrý provoz je v aplikaci vypnutý.
+
+![Tržby](obrazky/trzby.png)
+
+- **Zaevidování tržby:** klepněte na termín → *Zaevidovat tržbu*. V části *Co se dělalo* opravte úkony podle skutečnosti, cena se spočítá
+  znovu. Dokud se úkony nezmění, platí cena domluvená v termínu. Částku i popis na účtenku jde ještě přepsat.
+  Pak dole podržte *Zaevidovat*, dokud se tlačítko celé nevybarví. Když ho pustíte dřív, nic se nezapíše.
+  Podle skutečných úkonů se opraví i termín a událost v kalendáři (úkony, délka a cena), čas začátku zůstane.
+  Úřadu odejde jen částka, čas a číslo tržby, nikdy jméno klientky ani úkony.
+- **Tržba bez termínu:** ikona účtenky na přehledu → *Tržba bez termínu*, třeba za prodaný šampon.
+  I tady se *Zaevidovat* drží, dokud se tlačítko nevybarví.
+- **Storno:** klepněte na tržbu (nebo v termínu na *Účtenka a storno*) → *Storno*. Jde vrátit celou částku i její část. Původní
+  tržba zůstane a přibude k ní záporná. Po stornu celé částky jde termín zaplatit znovu.
+- **Přehled:** ikona účtenky ukáže tržby za den nebo měsíc a součet. *Export* uloží do telefonu soubor `.csv` pro
+  účetní, otevře se v Excelu. Jména klientek v něm nejsou.
+- **Účtenka:** v detailu tržby *Účtenka*. Otevře se tisk telefonu, kde jde vybrat tiskárna nebo *Uložit jako PDF*.
+  Účtenka je připravená na papír široký 58 mm.
+- **Bez internetu:** tržba se uloží a pošle sama, jakmile to jde. Podle zákona musí odejít do 48 hodin, telefon proto upozorní
+  po 24 a 42 hodinách. Když ji úřad odmítne (třeba kvůli certifikátu), upozorní hned.
+- **Tržby nejdou smazat.** Zůstanou i po zrušení termínu, smazání termínů a obnově starší zálohy.
+
+### První nastavení
+
+1. Z webu Finanční správy [stáhněte testovací certifikáty](https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-stazeni)
+   (soubor `CAEET_Playground_2026_v1.zip`) a v telefonu ho rozbalte. Je v něm několik souborů `.p12`
+   a textový soubor s heslem. Jsou veřejné, jen na zkoušení.
+2. V aplikaci otevřete **Nastavení → Tržby (EET) → Načíst certifikát .p12**, vyberte jeden ze souborů `.p12` a opište heslo.
+3. Do **Čísla evidenční jednotky** napište pro zkoušení `11` a doplňte název, adresu a IČO na účtenku.
+   Název a adresu jde klávesou Enter rozdělit na víc řádků, třeba jméno ze živnostenského listu a pod ním název salonu.
+   IČO má 8 číslic.
+4. Klepněte na **Vyzkoušet spojení** a povolte **oznámení**.
+
+Certifikát zůstává jen v tomto telefonu. Do zálohy ani na Google Disk se neukládá, heslo si aplikace nepamatuje. V novém telefonu
+ho načtěte znovu.
+
+**Dva telefony:** tržby zapisuje a odesílá jen jeden, aby neodešly dvakrát. Je to ten, kde se certifikát načetl první. Druhý je jen
+ukazuje. Přepíná se v *Nastavení → Tržby (EET) → Evidovat z tohoto telefonu*, předtím ale zkontrolujte, že v původním telefonu
+nic nečeká na odeslání.
+
 ## Google Kalendář
 
 - **Zápis do kalendáře:** termín se uloží v aplikaci a zároveň do vybraného Google Kalendáře.
@@ -139,7 +184,7 @@ Hlavní obrazovka. Nahoře jsou ikony: kalendář navíc, chemie (štětec), pra
 
 ![Nastavení a ceník](obrazky/nastaveni.png)
 
-- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, hovory, záloha, historie, údržba).
+- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, tržby, hovory, záloha, historie, údržba).
   U každé je vidět, jak je nastavená; co potřebuje pozornost, je červeně.
 - **Ceník a časy úkonů v aplikaci:** *Nastavení → Ceník a časy úkonů*. U každého úkonu jde změnit název, cenu, čas práce
   (běžný i při nízké náročnosti) podle délky vlasů a působení, nebo vrátit původní hodnoty. Jde přidat i vlastní úkon, v novém
@@ -151,19 +196,20 @@ Hlavní obrazovka. Nahoře jsou ikony: kalendář navíc, chemie (štětec), pra
 ## Záloha, druhý telefon a obnova
 
 - **Záloha a synchronizace:** *Nastavení → Záloha a synchronizace → Zapnout přes Google účet*. Každá změna (termíny, kartotéka,
-  chemie, ceník, pracovní doba, nastavení SMS) se do pár vteřin uloží do skryté složky aplikace na Google Disku, bez internetu hned po
+  chemie, ceník, pracovní doba, nastavení SMS, tržby) se do pár vteřin uloží do skryté složky aplikace na Google Disku, bez internetu hned po
   připojení. Druhý telefon se stejným Google účtem změny převezme: v otevřené aplikaci zhruba do minuty, na pozadí asi do
   15 minut. SMS připomínky posílá jen jeden telefon (jde přepnout) a do kalendáře se termín zapíše jen jednou.
   Zálohují se i vybrané kalendáře: nový telefon si je po povolení kalendáře vybere sám, pokud je má.
   Na obou telefonech vyberte stejný pracovní kalendář. Upraví-li se tentýž termín na obou telefonech naráz, platí pozdější změna.
 - **Obnova:** jednou denně se uloží kopie stavu (drží se 30 posledních), *Obnovit starší stav* k ní data vrátí v obou telefonech.
+  Tržby obnova nesmaže ani nevrátí zpět.
   Kromě toho jde celá data uložit do souboru a zase z něj obnovit.
 - **Potvrzení přihlášení:** Google zhruba jednou za 7 dní chce přihlášení potvrdit znovu. Na přehledu se ukáže upozornění,
   stačí *Nastavení → Záloha a synchronizace → Potvrdit přihlášení*, a to na každém telefonu zvlášť.
   Do té doby se data ukládají jen v telefonu, nic se neztratí.
 - **Nový telefon:** nainstalujte aplikaci, zapněte zálohu se stejným Google účtem a zvolte **Převzít z účtu**.
   Starý telefon pak v aplikaci odpojte (*Odpojit tento telefon*) a na novém zkontrolujte, že je u SMS
-  *Posílat z tohoto telefonu*.
+  *Posílat z tohoto telefonu*. Kdo eviduje tržby, načte v novém telefonu i certifikát a zvolí *Evidovat z tohoto telefonu*.
 
 ## Pravidla plánování
 
@@ -184,4 +230,7 @@ Hlavní obrazovka. Nahoře jsou ikony: kalendář navíc, chemie (štětec), pra
 | Termín chybí v Google Kalendáři | *Nastavení → Údržba a testování → Zapsat chybějící termíny do kalendáře*. Při chybě se ukáže důvod. |
 | Druhý telefon neukazuje změny | Na obou telefonech *Nastavení → Záloha a synchronizace → Synchronizovat teď*. Když chce Google potvrdit přihlášení, potvrďte ho. |
 | Data se omylem smazala nebo změnila | *Nastavení → Záloha a synchronizace → Obnovit starší stav*. |
+| Tržba čeká na odeslání | Zkontrolujte internet a v detailu tržby klepněte na *Poslat znovu*. Testovací server mívá odstávku ve čtvrtek od 20:00 do pátku 6:00. |
+| Tržba je odmítnutá | V detailu tržby je důvod. Zkontrolujte *Nastavení → Tržby (EET)* (certifikát, číslo provozovny) a klepněte na *Poslat znovu*. |
+| Certifikát nejde načíst | Zkontrolujte heslo (záleží na velkých písmenech) a že jste vybrali soubor `.p12`, ne celý `.zip`. |
 | Aktualizace nejde nainstalovat | **Aplikaci neodinstalovávejte**, dokud nemáte zapnutou zálohu nebo uložený soubor se zálohou. Odinstalace smaže data v telefonu. |

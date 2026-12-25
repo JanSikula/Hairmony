@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalTime
@@ -62,7 +63,7 @@ class SyncManager(
     /** Zavolá [onChange] po každé změně dat aplikace. */
     fun watchDatabase(onChange: () -> Unit) {
         db.invalidationTracker.addObserver(
-            object : InvalidationTracker.Observer(arrayOf("appointments", "clients", "history_visits", "client_notes", "chemistry")) {
+            object : InvalidationTracker.Observer(arrayOf("appointments", "clients", "history_visits", "client_notes", "chemistry", "eet_sales")) {
                 override fun onInvalidated(tables: Set<String>) = changed(onChange)
             },
         )
@@ -112,6 +113,13 @@ class SyncManager(
     /** Připomínky bude posílat tento telefon. */
     suspend fun takeSms() {
         mutex.withLock { device.claimSms() }
+        dirty.set(true)
+        sync()
+    }
+
+    /** Tržby (EET) bude evidovat tento telefon. */
+    suspend fun takeEet() {
+        mutex.withLock { device.setEetDevice(device.id, device.name) }
         dirty.set(true)
         sync()
     }
@@ -193,8 +201,8 @@ class SyncManager(
             state[key] = when {
                 key in failed -> mine[key] ?: return@forEach
                 received == null -> mine[key] ?: SyncRecord(SyncVersion(now, device.id), body)
-                // Zápis si něco ponechal z telefonu (odeslaná SMS): to je nová změna i pro ostatní.
-                body != null && received.body != null && keptSms(key, body, received) ->
+                // Zápis si něco ponechal z telefonu (odeslaná SMS, zaevidovaná tržba): to je nová změna i pro ostatní.
+                body != null && keptLocal(key, body, received) ->
                     SyncRecord(SyncVersion(maxOf(now, received.version.at + 1), device.id), body)
                 else -> SyncRecord(received.version, body)
             }
@@ -205,8 +213,11 @@ class SyncManager(
         return state to incoming.isNotEmpty()
     }
 
-    private fun keptSms(key: SyncKey, body: Map<String, *>, received: SyncRecord) =
-        key.kind == SyncData.APPOINTMENT && body["sms"] != received.body?.get("sms")
+    private fun keptLocal(key: SyncKey, body: JsonObject, received: SyncRecord): Boolean = when (key.kind) {
+        SyncData.APPOINTMENT -> received.body != null && body["sms"] != received.body?.get("sms")
+        SyncData.SALE -> received.body?.let(SyncEngine::hash) != SyncEngine.hash(body)
+        else -> false
+    }
 
     private suspend fun marks(): Map<SyncKey, SyncMark> =
         db.sync().marks().associate { SyncKey(it.kind, it.uid) to SyncMark(SyncVersion(it.changedAt, it.changedBy), it.hash) }

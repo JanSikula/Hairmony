@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import cz.hairmony.HairmonyApp
 import cz.hairmony.R
 import cz.hairmony.core.DaySchedule
+import cz.hairmony.core.EetDeadline
 import cz.hairmony.core.TitleParser
 import cz.hairmony.core.Weeks
 import cz.hairmony.data.Appointment
@@ -56,6 +58,7 @@ import cz.hairmony.data.ExtraEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,9 +69,11 @@ fun HomeScreen(
     onSettings: (SettingsSection?) -> Unit,
     onClients: () -> Unit,
     onEdit: (Appointment) -> Unit,
+    onPay: (Appointment) -> Unit,
     onChemistry: (ChemTarget) -> Unit,
     onChemPlan: () -> Unit,
     onWorkHours: () -> Unit,
+    onSales: () -> Unit,
     /** Stav drží hlavní obrazovka aplikace, aby se po návratu (úprava, chemie) neztratil týden ani odscrollování. */
     home: HomeState,
 ) {
@@ -133,7 +138,8 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Hairmony", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                // Vedle šesti ikon se větší nadpis nevejde.
+                title = { Text("Hairmony", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
                 actions = {
                     IconButton(onClick = {
                         if (extraId < 0) {
@@ -152,6 +158,7 @@ fun HomeScreen(
                     }
                     IconButton(onClick = onChemPlan) { Icon(painterResource(R.drawable.ic_brush), contentDescription = "Chemie") }
                     IconButton(onClick = onWorkHours) { Icon(painterResource(R.drawable.ic_clock), contentDescription = "Pracovní doba") }
+                    IconButton(onClick = onSales) { Icon(painterResource(R.drawable.ic_receipt), contentDescription = "Tržby") }
                     IconButton(onClick = onClients) { Icon(Icons.Default.Person, contentDescription = "Klienti") }
                     IconButton(onClick = { onSettings(null) }) { Icon(Icons.Default.Settings, contentDescription = "Nastavení") }
                 },
@@ -196,6 +203,7 @@ fun HomeScreen(
                         "Otevřít nastavení",
                     ) { onSettings(SettingsSection.BACKUP) }
                 }
+                EetWarnings(home, onSales) { onSettings(SettingsSection.EET) }
             }
             WeekHeader(home)
             HorizontalPager(state = home.pager, modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { p ->
@@ -214,7 +222,7 @@ fun HomeScreen(
     }
 
     selected?.let { a ->
-        AppointmentDialog(a, onChemistry = onChemistry, onEdit = onEdit, onDismiss = { selected = null })
+        AppointmentDialog(a, onChemistry = onChemistry, onEdit = onEdit, onPay = onPay, onDismiss = { selected = null })
     }
 
     selectedEntry?.let { e ->
@@ -238,6 +246,22 @@ fun HomeScreen(
             onDismiss = { selectedExtra = null },
         )
     }
+}
+
+/** Neodeslané tržby a končící certifikát. Přepočítá se při každém návratu do aplikace a po změně tržeb. Karty patří do sloupce s ostatními. */
+@Composable
+private fun EetWarnings(home: HomeState, onSales: () -> Unit, onSettings: () -> Unit) {
+    val container = (LocalContext.current.applicationContext as HairmonyApp).container
+    val unsent by remember { container.db.eet().watchUnsent() }.collectAsState(initial = emptyList())
+    val device by container.device.eetDeviceFlow.collectAsState()
+    val warning = remember(unsent, home.resumes) { EetDeadline.warning(unsent.map { it.toSale() }, Instant.now()) }
+    val certificateEnds by produceState(false, home.resumes, device) {
+        value = withContext(Dispatchers.IO) {
+            container.device.registersSales && container.eetKeys.info(container.eet.environment)?.expiresSoon(Instant.now()) == true
+        }
+    }
+    warning?.let { (_, text) -> WarningCard(text, "Otevřít tržby", onSales) }
+    if (certificateEnds) WarningCard("Certifikátu pro tržby končí platnost.", "Otevřít nastavení", onSettings)
 }
 
 /** Zobrazený týden, šipky na sousední týdny a návrat na dnešek. */

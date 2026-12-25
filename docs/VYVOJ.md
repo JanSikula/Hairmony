@@ -27,6 +27,7 @@
 | `core/src/test/` | testy, běží při každé změně |
 | `app/src/main/java/cz/hairmony/data/` | databáze termínů (Room), nastavení, kalendář, záloha |
 | `app/src/main/java/cz/hairmony/sync/` | záloha a synchronizace přes Google Disk |
+| `app/src/main/java/cz/hairmony/eet/` | evidence tržeb: databáze, certifikát, odesílání |
 | `app/src/main/java/cz/hairmony/calls/` | číslo probíhajícího hovoru |
 | `app/src/main/java/cz/hairmony/sms/` | odesílání SMS a plánování připomínek (WorkManager) |
 | `app/src/main/java/cz/hairmony/ui/` | obrazovky: přehled, nový termín, výběr termínu, nastavení |
@@ -42,7 +43,8 @@ Přehled kreslí `DayTimeline`: fáze práce a působení v měřítku 1,6 dp za
 Popis za jménem dělá `ShortLabel` (core, test `ShortLabelTest`): jen barvení / melír / střih.
 Mřížka termínů (`SlotsScreen`) je `HorizontalPager` po měsících (`GRID_MONTHS` = 6), v každém měsíci `LazyColumn`.
 Výběr úkonů: `BookingViewModel.removedFromCombo` drží smazané úkony z tlačítek (mytí, foukaná, RMS),
-`toggle` ho vynuluje.
+`toggle` při zapnutí tlačítka vrátí jeho úkony. Uložený termín (úprava, zaevidování tržby, převzetí úkonů) rozloží na tlačítka
+`ComboBuilder.detect`; co tlačítka neumí (víc kusů, balayage), zůstane v `extras`.
 
 ## Klientka podle hovoru
 
@@ -91,6 +93,7 @@ Přehled *Chemie na období* je také `HorizontalPager`. Stránky určuje `ChemP
 - **Ceník** drží `CatalogStore`: základ ze `sluzby.json` a přes něj úpravy z Nastavení (`CatalogEdits` v core, testy
   `CatalogEditsTest`). Ukládají se jen upravené položky, klíč `ukon:<id>` (celý úkon jako JSON) a `doba:<1–7>` (den v týdnu).
   Změna v `sluzby.json` se tak v telefonu projeví jen u položek, které v Nastavení nikdo nezměnil.
+- Klávesnici řeší `imePadding` jednou v kořeni aplikace (`MainActivity`), na obrazovkách ho nepřidávejte.
 - Ceník se za běhu mění, proto se nikde nesmí držet kopie: `container.catalog.current`, na obrazovkách `flow`.
 - Vlastní úkony mají ID `vlastni_…`. Nejdou smazat, jen skrýt (`Service.hidden`), protože na ně odkazují uložené termíny.
   Do součtů chemie se nepočítají, druh chemie se určuje podle ID úkonů ze `sluzby.json`.
@@ -149,6 +152,7 @@ Obrazovka: `ui/WorkHoursScreen.kt`. Uložení doby shodné s obvyklou výjimku z
   a systémový dotaz jen zablokuje. Když se Android už nezeptá (zamítnuto natrvalo nebo omezené
   nastavení), aplikace ukáže návod a otevře nastavení aplikace:
   ⋮ → Povolit omezená nastavení → Oprávnění → SMS → Povolit.
+- Oznámení (`POST_NOTIFICATIONS`) slouží jen pro neodeslané tržby, žádá se v *Nastavení → Tržby (EET)*.
 - Stav oprávnění se načte znovu po každém návratu do aplikace.
 
 ## Historie klientek (import z Googlu)
@@ -272,6 +276,42 @@ z nich ukáže ty, které `TitleParser` pozná jako návštěvu, osobní událos
 Nemají SMS připomínku ani cenu, mění se jen v Google Kalendáři. Takto se do aplikace dostaly
 termíny naplánované ve starém kalendáři (import souboru .ics do nového kalendáře).
 
+## Tržby (EET 2.0)
+
+Kód: `core/.../EetMessage.kt` (zpráva a podpis), `EetResponse.kt`, `EetSales.kt` (storna, limity, přehledy, CSV, účtenka),
+`EetCertificate.kt`; `app/.../eet/` a obrazovky `ui/EetScreen.kt`, `EetDialogs.kt`, `EetSettings.kt`. Testy `EetMessageTest`,
+`EetSalesTest`, `EetServiceTest`, `TwoPhonesTest`.
+
+Podklady: [dokumenty pro vývojáře](https://eet.gov.cz/cs/pro-vyvojare/dokumenty-ke-stazeni), popis rozhraní v1.2b
+(16. 12. 2026), XSD a WSDL 4.1. XSD je i v `core/src/test/resources/eet/` a testy proti němu zprávu kontrolují.
+
+- **Ostrý provoz je vypnutý** konstantou `EetEnvironment.LIVE_ALLOWED = false`. Přepínač je pak zašedlý, `EetProfile.environment` vrací
+  vždy test a `EetClient` ostrou adresu odmítne. Zapnutí je samostatná změna, rozhoduje o ní Honza. Předtím je potřeba vyzkoušet
+  aplikaci na skutečném telefonu a mít ostrý certifikát a číslo provozovny z portálu MOJE daně.
+- **Zpráva:** SOAP podepsaný podle WS-Security (jen `Body`, exc-c14n, RSA-SHA256). Data jsou `eic_popl`, `id_jednotky`, `id_pokl`,
+  `porad_cis`, `dat_trzby`, `celk_trzba`. BKP a PKP ze staré EET už neexistují, dokladem o přijetí je POK (z testu končí `-ff`).
+- **Limit:** odeslat bezodkladně, nejpozději do 48 hodin od tržby; povinnost trvá i potom. Při opakování se mění UUID a čas odeslání,
+  `prvni_zaslani` je `false`, data zůstávají stejná. `HttpURLConnection` by po výpadku zprávu tiše zopakoval sám, proto
+  `setFixedLengthStreamingMode`.
+- **Zaplacení termínu:** `PaymentScreen` používá stejný výběr úkonů jako nový termín (`ServicesPicker`, `BookingViewModel.startPay`).
+  `VisitPayment` při změně úkonů nejdřív opraví termín (`reschedule` na stejný čas), pak zapíše tržbu. Když tržbu zapsat nejde
+  (chybí certifikát, eviduje jiný telefon), termín se nemění. Beze změny úkonů se termín neukládá a platí jeho původní cena.
+- **Zaevidovat** je `HoldButton`: tržba nejde smazat, proto se tlačítko drží 1,2 s. Čas se měří přímo, ne animací, kterou jde
+  v telefonu vypnout (`HoldButtonTest`).
+- **Účtenka** (`Receipt.html`) má nejvýš 48 mm, tolik potiskne tiskárna s papírem 58 mm. Velikost papíru určuje tisková služba telefonu.
+- **Storno** je samostatná záporná tržba s vlastním číslem, vazbu na původní zná jen aplikace (`stornoOf`).
+- **Číslo tržby** `T2026-00001`, ostrá řada je bez `T`. Číslo jednotky má aspoň 2 číslice a končí 1 až 4, jinak úřad pošle varování 6.
+- **Databáze:** `eet_sales` (DB verze 8, `MIGRATION_7_8`). DAO schválně nemá mazání. Slučování (`EetSales.merge`) jde jen dopředu,
+  takže zaevidovaná tržba se synchronizací ani obnovou nevrátí mezi neodeslané.
+- **Synchronizace:** druhy `trzba` a `eet` (`telefon`, `provozovna`). Telefon pro tržby schválně není druh `telefon`, verze 1.0 by
+  ho vzala jako telefon pro SMS. Tržby zapisuje i odesílá jen `DeviceStore.eetDevice`, i bez synchronizace.
+- **Certifikát:** `AndroidEetKeys` uloží klíč do AndroidKeyStore, odkud nejde vyčíst a systém ho nezálohuje. Soubor `.p12` ani heslo
+  se neukládají, heslo nesmí ani do `rememberSaveable`. **Nikdy je nepřidávejte do `SyncData`.**
+- **Odesílání:** hned po zápisu, pak `EetWorker` po připojení a pojistně každou hodinu (bez podmínky internetu, aby upozornil i offline).
+  Chyby -1 a 8 jsou dočasné, ostatní znamenají odmítnutí a zkusí se znovu až po 6 hodinách nebo ručně. Meze upozornění má `EetDeadline`.
+- **Zkoušení:** veřejné testovací certifikáty jsou v `CAEET_Playground_2026_v1.zip` na webu EET. Do repozitáře nepatří, testy si
+  vyrábějí vlastní přes `keytool`. Testovací server má odstávku ve čtvrtek 20:00 až pátek 6:00.
+
 ## Záloha a synchronizace mezi telefony
 
 Kód: `core/.../Sync.kt` (slučování, testy `SyncTest`), `app/.../sync/` (testy v `app/src/test/.../sync/`,
@@ -329,6 +369,7 @@ přes které nepůjde další aktualizace.
 
 - V aplikaci nejde měnit pravidla (překryv v působení, koeficient barvení s melírem, čas připomínky, balíčky), jsou v `sluzby.json`.
 - Karta klientky jde založit a jde u ní zapsat chemie. Upravit v ní jméno, poznámky nebo starší návštěvy zatím nejde.
+- Tržby (EET) běží jen proti testovacímu prostředí.
 - Nápady ze zadání, které hotové nejsou: QR platba, statistiky, sklad s fotkou regálu.
 
 ## Barvení s melírem a pořadí úkonů
@@ -360,7 +401,7 @@ přes které nepůjde další aktualizace.
   - Melír: s barvením melír barevný (6 alobalů), jinak melír blond (přepnout na dobarvení melíru);
     mytí, regenerace / maska / styling, foukaná
   - Stříhání: střih · Foukaná: foukaná, RMS · Trvalá: mytí, trvalá, RMS · Komplet: mytí, foukaná, RMS
-  Další úkony jdou přidat ručně. Upravovaný termín má své úkony jako ruční výběr.
+  Další úkony jdou přidat ručně. Upravovaný termín má rozsvícená tlačítka podle svých úkonů.
 - Regenerace, maska a styling jsou jeden úkon `regenerace_maska_styling`. Starší ID převádí `Catalog.normalize`
   (pole `drive` v ceníku), víc starých úkonů se sloučí do jednoho.
 - Nízká náročnost (`Appointment.lowDemand`, DB verze 6, `MIGRATION_5_6`): práce podle

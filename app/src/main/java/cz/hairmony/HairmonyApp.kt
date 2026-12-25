@@ -23,6 +23,14 @@ import cz.hairmony.data.MIGRATION_3_4
 import cz.hairmony.data.MIGRATION_4_5
 import cz.hairmony.data.MIGRATION_5_6
 import cz.hairmony.data.WorkHoursStore
+import cz.hairmony.eet.AndroidEetKeys
+import cz.hairmony.eet.EetClient
+import cz.hairmony.eet.EetKeys
+import cz.hairmony.eet.EetService
+import cz.hairmony.eet.EetStore
+import cz.hairmony.eet.EetWorker
+import cz.hairmony.eet.MIGRATION_7_8
+import cz.hairmony.eet.VisitPayment
 import cz.hairmony.sms.ReminderService
 import cz.hairmony.sms.ReminderWorker
 import cz.hairmony.sms.SmsSender
@@ -47,6 +55,7 @@ class HairmonyApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         ReminderWorker.ensureScheduled(this, container.reminders.reminderTime)
+        EetWorker.ensureScheduled(this)
         startSync()
     }
 
@@ -58,6 +67,7 @@ class HairmonyApp : Application() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         scope.launch { container.workHours.exceptions.drop(1).collect { container.sync.changed(soon) } }
         scope.launch { container.catalog.flow.drop(1).collect { container.sync.changed(soon) } }
+        scope.launch { container.eetStore.flow.drop(1).collect { container.sync.changed(soon) } }
         scope.launch { container.device.enabledFlow.collect { SyncWorker.schedule(this@HairmonyApp, it) } }
     }
 }
@@ -67,17 +77,21 @@ class AppContainer(context: Context) {
     val device = DeviceStore(context)
     val catalog = CatalogStore(context)
     val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "hairmony.db")
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, migration6to7(device.id))
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, migration6to7(device.id), MIGRATION_7_8)
         .build()
     val settings = AppSettings(context)
     val workHours = WorkHoursStore(context)
+    val eetStore = EetStore(context)
+    val eetKeys: EetKeys = AndroidEetKeys()
+    val eet = EetService(db, eetStore, eetKeys, device, EetClient(), retryLater = { EetWorker.whenOnline(context) })
     val calendar = CalendarRepository(context)
     val holidays = HolidayStore(calendar)
     val sms = SmsSender(context)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings, db.sync(), device)
+    val payment = VisitPayment(appointments, eet)
     val sync = SyncManager(
         db,
-        SyncData(db, settings, workHours, catalog, device),
+        SyncData(db, settings, workHours, catalog, device, eetStore),
         device,
         DriveStore(GoogleAuth(context, device)),
         syncCalendar = { appointments.syncCalendar() },
