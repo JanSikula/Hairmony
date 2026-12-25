@@ -12,6 +12,7 @@ Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 - [SMS](#sms)
 - [Tržby (EET)](#tržby-eet)
 - [QR platba](#qr-platba)
+- [Tiskárna účtenek](#tiskárna-účtenek)
 - [Google Kalendář](#google-kalendář)
 - [Nastavení a ceník](#nastavení-a-ceník)
 - [Záloha, druhý telefon a obnova](#záloha-druhý-telefon-a-obnova)
@@ -147,7 +148,8 @@ Povinnost evidovat tržby se touto verzí splnit nedá. Přepínač na ostrý pr
 - **Přehled:** ikona účtenky ukáže tržby za den nebo měsíc a součet. *Export* uloží do telefonu soubor `.csv` pro
   účetní, otevře se v Excelu. Jména klientek v něm nejsou.
 - **Účtenka:** v detailu tržby *Účtenka*. Otevře se tisk telefonu, kde jde vybrat tiskárna nebo *Uložit jako PDF*.
-  Účtenka je připravená na papír široký 58 mm.
+  Účtenka je připravená na papír široký 58 mm. S vybranou Bluetooth tiskárnou je tu tlačítko *Vytisknout účtenku*,
+  viz [Tiskárna účtenek](#tiskárna-účtenek).
 - **Bez internetu:** tržba se uloží a pošle sama, jakmile to jde. Podle zákona musí odejít do 48 hodin, telefon proto upozorní
   po 24 a 42 hodinách. Když ji úřad odmítne (třeba kvůli certifikátu), upozorní hned.
 - **Tržby nejdou smazat.** Zůstanou i po zrušení termínu, smazání termínů a obnově starší zálohy.
@@ -188,6 +190,26 @@ nic nečeká na odeslání.
 - Kód jde ukázat i v telefonu, který tržby neeviduje.
 - Číslo účtu je součástí zálohy a přenese se i do druhého telefonu. Jméno klientky v kódu není.
 
+## Tiskárna účtenek
+
+Účtenky jdou tisknout přímo na malé Bluetooth tiskárně s papírem 58 mm, která umí příkazy ESC/POS. Připravené je to pro
+GOOJPRT PT-210. **Na skutečné tiskárně to zatím nikdo nezkoušel**, proto začněte zkušebním lístkem.
+
+1. Nabijte tiskárnu, vložte papír a zapněte ji. Termopapír tiskne jen z jedné strany; když vyjede prázdný, otočte ho.
+2. V aplikaci otevřete **Nastavení → Tiskárna účtenek** a povolte *Zařízení v okolí*.
+3. Klepněte na **Spárovat tiskárnu** a v nastavení telefonu ji vyberte (bývá pod názvem *PT-210*). PIN bývá `0000` nebo `1234`.
+4. Vraťte se do aplikace, vyberte tiskárnu v seznamu a klepněte na **Vytisknout zkoušku**.
+
+Na lístku zkontrolujte, že sedí háčky a čárky, rámeček je vidět celý, nic nechybí a QR kód jde načíst fotoaparátem.
+
+- **Účtenka:** v detailu tržby *Vytisknout účtenku*. Tlačítko *PDF a jiná tiskárna* otevře tisk telefonu jako dřív.
+- **QR platba:** v okně s kódem *Vytisknout*. Je to jen lístek k zaplacení, ne účtenka.
+- **Když tisk nejde,** aplikace napíše proč: tiskárna je vypnutá nebo daleko, je vypnuté Bluetooth, chybí povolení. Došlý papír
+  pozná jen u tiskárny, která ho umí ohlásit.
+- „Odesláno do tiskárny“ znamená, že tiskárna data převzala. Jestli je lístek celý, zkontrolujte na papíru. Tisknout jde znovu,
+  tržba se tím podruhé nezapíše.
+- Výběr platí jen pro tento telefon, na druhém telefonu ji spárujte a vyberte zvlášť.
+
 ## Google Kalendář
 
 - **Zápis do kalendáře:** termín se uloží v aplikaci a zároveň do vybraného Google Kalendáře.
@@ -200,7 +222,7 @@ nic nečeká na odeslání.
 
 ![Nastavení a ceník](obrazky/nastaveni.png)
 
-- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, tržby, QR platba, hovory, záloha, historie, údržba).
+- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, tržby, QR platba, tiskárna, hovory, záloha, historie, údržba).
   U každé je vidět, jak je nastavená; co potřebuje pozornost, je červeně.
 - **Ceník a časy úkonů v aplikaci:** *Nastavení → Ceník a časy úkonů*. U každého úkonu jde změnit název, cenu, čas práce
   (běžný i při nízké náročnosti) podle délky vlasů a působení, nebo vrátit původní hodnoty. Jde přidat i vlastní úkon, v novém
