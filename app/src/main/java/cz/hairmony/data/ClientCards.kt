@@ -1,7 +1,14 @@
 package cz.hairmony.data
 
 import androidx.room.withTransaction
+import cz.hairmony.core.CardMatcher
+import cz.hairmony.core.CardRef
 import cz.hairmony.core.ChemKeys
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -35,17 +42,35 @@ class ClientCards(private val db: AppDatabase, private val appointments: Appoint
         id
     }
 
-    /**
-     * Termíny z aplikace na kartu klienta. Má-li stejné číslo víc karet, termín se jménem jiné karty na ni nepatří
-     * (třeba po smazání jednoho z manželů).
-     */
+    /** Termíny z aplikace na kartu klienta, nejnovější první ([CardMatcher]). */
     suspend fun appointmentsOf(c: Client): List<Appointment> {
-        if (c.phone.isBlank()) return emptyList()
-        val key = ChemKeys.clientKey(c.phone, c.name)
-        val others = db.clients().withPhone().filter { it.id != c.id && ChemKeys.clientKey(it.phone, it.name) == key }
-        return db.appointments().forPhone(c.phone).filter { a ->
-            ChemKeys.sameName(a.clientName, c.name) || others.none { ChemKeys.sameName(it.name, a.clientName) }
-        }
+        val cards = CardMatcher(db.sync().clients().map { CardRef(it.id, it.name, it.phone) })
+        return db.appointments().all().filter { a -> cards.cardsOf(a.clientName, a.phone).any { it.id == c.id } }.sortedByDescending { it.startKey }
+    }
+
+    /** Klienti v kartotéce s počtem a poslední návštěvou z načtené historie i z termínů aplikace. */
+    fun summaries(nowKey: Long): Flow<List<ClientSummary>> = withAppointments(nowKey).map { it.first }.flowOn(Dispatchers.Default)
+
+    /** Totéž pro smazané klienty. */
+    fun deletedSummaries(nowKey: Long): Flow<List<ClientSummary>> = withAppointments(nowKey).map { it.second }.flowOn(Dispatchers.Default)
+
+    private fun withAppointments(nowKey: Long) = combine(
+        db.clients().summaries(nowKey), db.clients().deletedSummaries(nowKey), db.appointments().before(nowKey),
+    ) { live, deleted, booked ->
+        val cards = CardMatcher((live + deleted).map { CardRef(it.id, it.name, it.phone) })
+        val own = HashMap<Long, MutableList<Appointment>>()
+        booked.forEach { a -> cards.cardsOf(a.clientName, a.phone).forEach { own.getOrPut(it.id, ::mutableListOf) += a } }
+        fun List<ClientSummary>.merged() = map { c ->
+            val list = own[c.id] ?: return@map c
+            val last = list.maxBy { it.startKey }
+            val newer = last.startKey >= (c.lastKey ?: Long.MIN_VALUE)
+            c.copy(
+                visits = c.visits + list.size,
+                lastKey = if (newer) last.startKey else c.lastKey,
+                lastLabel = if (newer) last.servicesLabel else c.lastLabel,
+            )
+        }.sortedWith(compareBy(nullsLast(reverseOrder<Long>())) { it.lastKey })
+        live.merged() to deleted.merged()
     }
 
     suspend fun deletePlan(c: Client, now: LocalDateTime = LocalDateTime.now()): ClientDeletePlan {

@@ -89,7 +89,8 @@ a nastavení (ozubené kolečko).
 
 - **Kartotéka klientek (zkušebně):** historie návštěv načtená z Google Kalendáře a receptury z poznámek
   v Google Kontaktech. Ikona osoby na hlavní obrazovce → seznam klientek s hledáním → karta klientky
-  (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Klepnutí na naplánovaný termín otevře stejné
+  (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí; počítá se samo z historie i z proběhlých termínů).
+  Klepnutí na naplánovaný termín otevře stejné
   okno jako v přehledu (chemie, SMS, úprava, zrušení). Nahoře v seznamu je klientka podle posledního hovoru,
   přetažením doleva se listuje na starší hovory (každé číslo jednou, nejvýš 50), i na čísla, která v kartotéce nejsou.
   Pro takové číslo jde rovnou založit novou kartu (jméno z kontaktů se předvyplní). Načtení v *Nastavení → Historie klientek*.

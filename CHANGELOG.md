@@ -8,6 +8,8 @@ Text pod číslem verze se při vydání použije jako popis v Releases.
 - **Smazání klienta z kartotéky:** ikona koše na kartě klienta. Provedené návštěvy, chemie a tržby zůstanou uložené, budoucí
   termíny se zruší i v kalendáři a SMS připomínka nepřijde. Kontakt v Google kontaktech zůstane.
 - Smazaného klienta nevrátí druhý telefon ani nové načtení historie. Vrátit ho jde ručně: *Klienti* → dole *Smazaní klienti*.
+- **Oprava:** karta klienta bez telefonu ukáže i jeho termíny zapsané v aplikaci.
+- Počet návštěv, *nejčastěji*, *chodí zhruba každých…* a *naposledy* počítají i termíny z aplikace, ne jen načtenou historii.
 
 Kdo má dva telefony, ať aktualizuje oba.
 

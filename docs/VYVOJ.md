@@ -260,6 +260,11 @@ F Foukaná komplet), jinak barva/melír/trvalá → mytí (+ maska) → střih �
 další písmeno S = další člověk (mytí, střih, foukaná). Délka vlasů polodlouhé. Převzatá návštěva se
 z historie smaže a termín se stejným začátkem a jménem se nevytvoří dvakrát.
 
+### Termíny aplikace na kartě klienta
+
+Termín nemá číslo karty, jen jméno a telefon. Kartu k němu najde `CardMatcher` (core, testy `ClientVisitsTest`), používá ho karta
+klienta i souhrny v seznamu (`ClientCards.summaries`). Interval návštěv počítá `VisitStats` z posledních 8 návštěv.
+
 ### Smazání klienta
 
 `ClientCards.delete` kartu jen označí (`Client.deletedAt`, DB verze 9, `MIGRATION_8_9`) a zruší budoucí termíny přes

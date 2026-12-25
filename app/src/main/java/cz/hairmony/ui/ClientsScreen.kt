@@ -47,6 +47,7 @@ import cz.hairmony.HairmonyApp
 import cz.hairmony.core.ChemKeys
 import cz.hairmony.core.ChemRow
 import cz.hairmony.core.HistoryBuilder
+import cz.hairmony.core.VisitStats
 import cz.hairmony.core.formatMinutes
 import cz.hairmony.data.Appointment
 import cz.hairmony.data.Client
@@ -75,8 +76,8 @@ fun LocalDate.fullDate(): String = "$dayOfMonth. $monthValue. $year"
 fun ClientsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
     val container = (LocalContext.current.applicationContext as HairmonyApp).container
     val nowKey = remember { LocalDateTime.now().toKey() }
-    val all by remember { container.history.dao.summaries(nowKey) }.collectAsState(initial = null)
-    val deleted by remember { container.history.dao.deletedSummaries(nowKey) }.collectAsState(initial = emptyList())
+    val all by remember { container.clientCards.summaries(nowKey) }.collectAsState(initial = null)
+    val deleted by remember { container.clientCards.deletedSummaries(nowKey) }.collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
     var showDeleted by rememberSaveable { mutableStateOf(false) }
 
@@ -161,7 +162,7 @@ private fun ClientRow(c: ClientSummary, onClick: () -> Unit) {
             Text(
                 listOfNotNull(
                     c.phone.ifBlank { null },
-                    if (c.visits > 0) "${c.visits}× návštěva" else "bez návštěvy v kalendáři",
+                    if (c.visits > 0) "${c.visits}× návštěva" else "zatím bez návštěvy",
                     last?.let { "naposledy $it" + (c.lastLabel?.let { l -> " ($l)" } ?: "") },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
@@ -248,6 +249,10 @@ fun ClientDetailScreen(
         val d = detail ?: return@Scaffold
         val past = d.visits.filter { it.start.toLocalDate() <= today }
         val future = d.visits.filter { it.start.toLocalDate() > today }
+        // Souhrn nahoře: návštěvy z načtené historie i termíny z aplikace, které už začaly.
+        val now = LocalDateTime.now()
+        val done = past.map { it.start.toLocalDate() to it.servicesLabel } +
+            d.appointments.filter { it.start <= now }.map { it.start.toLocalDate() to it.servicesLabel }
         // Receptury, které už jsou u návštěvy, se v poznámkách znovu neukazují.
         val shownRecipes = d.visits.mapNotNull { it.recipe }.toSet()
         val otherNotes = d.notes.filter { it.text.isNotBlank() && it.text !in shownRecipes }
@@ -274,14 +279,14 @@ fun ClientDetailScreen(
                             runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${d.client.phone}"))) }
                         }) { Text(d.client.phone) }
                     }
-                    if (past.isNotEmpty()) {
-                        val counts = past.groupingBy { it.servicesLabel }.eachCount().entries.sortedByDescending { it.value }.take(3)
+                    if (done.isNotEmpty()) {
+                        val counts = done.groupingBy { it.second }.eachCount().entries.sortedByDescending { it.value }.take(3)
                         Text(
-                            "${past.size}× v salonu od ${past.last().start.toLocalDate().fullDate()}. " +
+                            "${done.size}× v salonu od ${done.minOf { it.first }.fullDate()}. " +
                                 "Nejčastěji: " + counts.joinToString(", ") { "${it.key.lowercase()} (${it.value}×)" },
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        intervalText(past)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        VisitStats.interval(done.map { it.first })?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                     if (!d.client.fromContact) {
                         Text(
@@ -292,7 +297,7 @@ fun ClientDetailScreen(
                     }
                 }
             }
-            if (d.appointments.isNotEmpty() || future.isNotEmpty()) {
+            if (d.appointments.any { it.start.toLocalDate() >= today } || future.isNotEmpty()) {
                 item { Section("Naplánováno") }
                 items(d.appointments.filter { it.start.toLocalDate() >= today }, key = { "a${it.id}" }) { a ->
                     VisitCard(a.start, a.durationMin, a.servicesLabel, a.note.ifBlank { null }, null, d.chemistryAt(a.start), planned = true) {
@@ -459,13 +464,4 @@ private fun VisitCard(
             }
         }
     }
-}
-
-/** „Chodí zhruba každých 6 týdnů“ z posledních návštěv. */
-private fun intervalText(past: List<HistoryVisit>): String? {
-    val days = past.take(8).map { it.start.toLocalDate().toEpochDay() }.distinct()
-    if (days.size < 3) return null
-    val gaps = days.zipWithNext { a, b -> a - b }.sorted()
-    val median = gaps[gaps.size / 2]
-    return if (median < 14) "Chodí zhruba každých $median dní." else "Chodí zhruba každých ${(median + 3) / 7} týdnů."
 }

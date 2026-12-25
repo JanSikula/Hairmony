@@ -115,6 +115,24 @@ class DeleteClientTest {
     }
 
     @Test
+    fun `terminy z aplikace jsou na karte i v souhrnu`() = runBlocking {
+        a.db.clients().replaceAll(history())
+        // Klient založený jen se jménem, bez telefonu a kontaktu.
+        a.cards.ensure("Jen Jméno", "")
+        a.appointments.create(appointment("Jen Jméno", 5, ""))
+        assertEquals(1, a.cards.appointmentsOf(card(a, "Jen Jméno")).size)
+        suspend fun row(name: String) = a.cards.summaries(now.toKey()).first().first { it.name == name }
+        assertEquals(0, row("Jen Jméno").visits)
+
+        a.appointments.create(appointment("Malá Eva", -5, ""))
+        a.appointments.create(appointment("Novák Jan", -40))
+        assertEquals(2 to now.plusDays(-5).toKey(), row("Malá Eva").let { it.visits to it.lastKey })
+        assertEquals(2 to now.plusDays(-30).toKey(), row("Novák Jan").let { it.visits to it.lastKey })
+        assertEquals(1, row("Nováková Jana").visits)
+        assertEquals("Malá Eva", a.cards.summaries(now.toKey()).first().first().name)
+    }
+
+    @Test
     fun `volajici cislo smazaneho klienta nenabidne`() = runBlocking {
         val lookup = CallerLookup(a.db.clients(), a.db.appointments(), { a.catalog.current })
         a.db.clients().replaceAll(history())

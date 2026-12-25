@@ -89,6 +89,10 @@ interface AppointmentDao {
     @Query("SELECT * FROM appointments WHERE startKey >= :fromKey ORDER BY startKey")
     fun upcoming(fromKey: Long): Flow<List<Appointment>>
 
+    /** Termíny, které už začaly. */
+    @Query("SELECT * FROM appointments WHERE startKey < :toKey")
+    fun before(toKey: Long): Flow<List<Appointment>>
+
     @Query("SELECT * FROM appointments WHERE startKey >= :fromKey AND startKey < :toKey ORDER BY startKey")
     suspend fun inRange(fromKey: Long, toKey: Long): List<Appointment>
 
