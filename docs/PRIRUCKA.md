@@ -151,10 +151,12 @@ Povinnost evidovat tržby se touto verzí splnit nedá. Přepínač na ostrý pr
 ![Tržby](obrazky/trzby.png)
 
 - **Zaevidování tržby:** klepněte na termín → *Zaevidovat tržbu*. V části *Co se dělalo* opravte úkony podle skutečnosti, cena se spočítá
-  znovu. Dokud se úkony nezmění, platí cena domluvená v termínu. Částku i popis na účtenku jde ještě přepsat, pak dole *Zaevidovat*.
+  znovu. Dokud se úkony nezmění, platí cena domluvená v termínu. Částku i popis na účtenku jde ještě přepsat.
+  Pak dole podržte *Zaevidovat*, dokud se tlačítko celé nevybarví. Když ho pustíte dřív, nic se nezapíše.
   Podle skutečných úkonů se opraví i termín a událost v kalendáři (úkony, délka a cena), čas začátku zůstane.
   Úřadu odejde jen částka, čas a číslo tržby, nikdy jméno klientky ani úkony.
 - **Tržba bez termínu:** ikona účtenky na přehledu → *Tržba bez termínu*, třeba za prodaný šampon.
+  I tady se *Zaevidovat* drží, dokud se tlačítko nevybarví.
 - **Storno:** klepněte na tržbu (nebo v termínu na *Účtenka a storno*) → *Storno*. Jde vrátit celou částku i její část. Původní
   tržba zůstane a přibude k ní záporná. Po stornu celé částky jde termín zaplatit znovu.
 - **Přehled:** ikona účtenky ukáže tržby za den nebo měsíc a součet. *Export* uloží do telefonu soubor `.csv` pro
