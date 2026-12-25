@@ -190,7 +190,7 @@ nic nečeká na odeslání.
 
 1. V **Nastavení → QR platba** zadejte číslo účtu i s kódem banky (třeba `123456789/0800`) nebo český IBAN. Překlep aplikace
    většinou pozná a číslo neuloží. Tlačítkem *QR platba* tam jde ukázat zkušební kód na 1 Kč, načtěte si ho svou bankovní aplikací.
-2. Při placení klepněte na termín → *Zaplaceno*, zkontrolujte částku a klepněte na **QR platba**. Stejné tlačítko má i
+2. Při placení klepněte na termín → *Zaevidovat tržbu*, zkontrolujte částku a klepněte na **QR platba**. Stejné tlačítko má i
    *Tržba bez termínu*.
 3. Klient kód načte ve své bankovní aplikaci a platbu potvrdí. Částka, účet a zpráva s datem se mu vyplní samy.
 4. Zavřete kód a klepněte na **Zaevidovat**.
