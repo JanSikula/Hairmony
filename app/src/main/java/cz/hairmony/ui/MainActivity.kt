@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Screen { HOME, NEW, SLOTS, PICK_CLIENT, SETTINGS, CLIENTS, CLIENT, CHEM_EDIT, CHEM_PLAN, WORK_HOURS }
+enum class Screen { HOME, NEW, SLOTS, PICK_CLIENT, SETTINGS, CLIENTS, CLIENT, CHEM_EDIT, CHEM_PLAN, WORK_HOURS, SALES }
 
 @Composable
 fun HairmonyRoot() {
@@ -109,6 +109,7 @@ fun HairmonyRoot() {
                 screen = Screen.CHEM_PLAN
             },
             onWorkHours = { screen = Screen.WORK_HOURS },
+            onSales = { screen = Screen.SALES },
             home = home,
         )
         Screen.NEW -> NewBookingScreen(
@@ -153,5 +154,6 @@ fun HairmonyRoot() {
         }
         Screen.CHEM_PLAN -> ChemistryPlanScreen(chemPlan, onBack = { screen = Screen.HOME }, onOpen = ::openChemistry)
         Screen.WORK_HOURS -> WorkHoursScreen(onBack = { screen = Screen.HOME })
+        Screen.SALES -> EetScreen(onBack = { screen = Screen.HOME })
     }
 }

@@ -120,7 +120,7 @@ internal fun MaintenanceSettings() {
     HorizontalDivider()
     Text("Mazání dat", style = MaterialTheme.typography.titleMedium)
     Text(
-        "Pro testování. Termíny se smažou z aplikace i z vybraného kalendáře.",
+        "Pro testování. Termíny se smažou z aplikace i z vybraného kalendáře. Zapsané tržby zůstanou.",
         style = MaterialTheme.typography.bodySmall,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

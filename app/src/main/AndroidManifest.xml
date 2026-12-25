@@ -3,8 +3,10 @@
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
-    <!-- Záloha a synchronizace přes Google Disk. -->
+    <!-- Záloha a synchronizace přes Google Disk, odesílání tržeb (EET). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Upozornění na neodeslané tržby před limitem 48 hodin. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />

@@ -73,8 +73,9 @@ fun AppointmentDialog(
                 if (a.phone.isNotBlank()) Text("Tel.: ${a.phone}")
                 if (a.note.isNotBlank()) Text(a.note)
                 Text(smsStatusText(a), style = MaterialTheme.typography.bodySmall)
+                AppointmentPayment(a)
                 if (confirmCancel) {
-                    Text("Opravdu zrušit? Termín se smaže i z kalendáře.", color = MaterialTheme.colorScheme.error)
+                    Text("Opravdu zrušit? Termín se smaže i z kalendáře. Zapsaná tržba zůstane, vrácené peníze zapište jako storno.", color = MaterialTheme.colorScheme.error)
                 }
             }
         },

@@ -3,6 +3,19 @@
 Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
 Text pod číslem verze se při vydání použije jako popis v Releases.
 
+## 1.1.0 (25. 12. 2026)
+
+Evidence tržeb EET 2.0, **zatím jen zkušebně**. Tržby jdou na testovací server Finanční správy a neplatí, ostrý provoz je
+vypnutý. Kdo má dva telefony, ať aktualizuje oba.
+
+- **Zaplaceno** v detailu termínu, částku jde před odesláním upravit. Tržba jde zapsat i bez termínu.
+- **Storno** celé částky nebo její části. Zapsaná tržba se nemaže, ani při zrušení termínu nebo obnově zálohy.
+- **Tržby** (nová ikona účtenky na přehledu): denní a měsíční přehled, export pro účetní, účtenka k tisku nebo uložení do PDF.
+- **Bez internetu** se tržba uloží a pošle sama později. Před limitem 48 hodin telefon upozorní.
+- **Nastavení → Tržby (EET):** certifikát, údaje o provozovně, který telefon tržby eviduje.
+
+Certifikát se do zálohy ani na Google Disk neukládá, v novém telefonu se načítá znovu.
+
 ## 1.0.0 (22. 12. 2026)
 
 První ostrá verze. Navazuje na testovací verze 0.1.x a instaluje se přes ně, data zůstanou.
