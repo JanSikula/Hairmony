@@ -10,6 +10,7 @@ vypnutý. Kdo má dva telefony, ať aktualizuje oba.
 
 - **Zaevidovat tržbu** v detailu termínu: naklikají se skutečně provedené úkony, spočítá se cena a termín se podle nich opraví.
   Částku jde ještě přepsat. Tržba jde zapsat i bez termínu.
+- **Zaevidovat** se musí podržet, dokud se tlačítko celé nevybarví. Nechtěné klepnutí nic nezapíše.
 - **Storno** celé částky nebo její části. Zapsaná tržba se nemaže, ani při zrušení termínu nebo obnově zálohy.
 - **Tržby** (nová ikona účtenky na přehledu): denní a měsíční přehled, export pro účetní, účtenka k tisku nebo uložení do PDF.
 - **Bez internetu** se tržba uloží a pošle sama později. Před limitem 48 hodin telefon upozorní.

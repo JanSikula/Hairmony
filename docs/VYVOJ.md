@@ -296,6 +296,8 @@ Podklady: [dokumenty pro vývojáře](https://eet.gov.cz/cs/pro-vyvojare/dokumen
 - **Zaplacení termínu:** `PaymentScreen` používá stejný výběr úkonů jako nový termín (`ServicesPicker`, `BookingViewModel.startPay`).
   `VisitPayment` při změně úkonů nejdřív opraví termín (`reschedule` na stejný čas), pak zapíše tržbu. Když tržbu zapsat nejde
   (chybí certifikát, eviduje jiný telefon), termín se nemění. Beze změny úkonů se termín neukládá a platí jeho původní cena.
+- **Zaevidovat** je `HoldButton`: tržba nejde smazat, proto se tlačítko drží 1,2 s. Čas se měří přímo, ne animací, kterou jde
+  v telefonu vypnout (`HoldButtonTest`).
 - **Účtenka** (`Receipt.html`) má nejvýš 48 mm, tolik potiskne tiskárna s papírem 58 mm. Velikost papíru určuje tisková služba telefonu.
 - **Storno** je samostatná záporná tržba s vlastním číslem, vazbu na původní zná jen aplikace (`stornoOf`).
 - **Číslo tržby** `T2026-00001`, ostrá řada je bez `T`. Číslo jednotky má aspoň 2 číslice a končí 1 až 4, jinak úřad pošle varování 6.

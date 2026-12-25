@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -141,22 +142,27 @@ internal fun SaleDialog(
             }
         },
         confirmButton = {
-            if (blocked?.isEmpty() == true) {
-                TextButton(
-                    enabled = !busy && value != null && note.isNotBlank(),
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            runCatching { container.eet.sell(value!!, note) }
-                                .onSuccess(onSaved)
-                                .onFailure { error = it.message }
-                            busy = false
-                        }
-                    },
-                ) { Text(if (busy) "Odesílám…" else if (value == null) "Zaevidovat" else "Zaevidovat ${Money.format(value)}") }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                if (blocked?.isEmpty() == true) {
+                    HoldButton(
+                        if (busy) "Odesílám…" else if (value == null) "Zaevidovat" else "Zaevidovat ${Money.format(value)}",
+                        enabled = !busy && value != null && note.isNotBlank(),
+                        onHeld = {
+                            if (value != null && !busy) {
+                                busy = true
+                                scope.launch {
+                                    runCatching { container.eet.sell(value, note) }
+                                        .onSuccess(onSaved)
+                                        .onFailure { error = it.message }
+                                    busy = false
+                                }
+                            }
+                        },
+                    )
+                }
+                TextButton(enabled = !busy, onClick = onDismiss) { Text("Zavřít") }
             }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Zavřít") } },
     )
 }
 
