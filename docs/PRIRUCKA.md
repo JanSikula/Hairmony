@@ -11,6 +11,7 @@ Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 - [Pracovní doba](#pracovní-doba)
 - [SMS](#sms)
 - [Tržby (EET)](#tržby-eet)
+- [QR platba](#qr-platba)
 - [Google Kalendář](#google-kalendář)
 - [Nastavení a ceník](#nastavení-a-ceník)
 - [Záloha, druhý telefon a obnova](#záloha-druhý-telefon-a-obnova)
@@ -169,6 +170,24 @@ ho načtěte znovu.
 ukazuje. Přepíná se v *Nastavení → Tržby (EET) → Evidovat z tohoto telefonu*, předtím ale zkontrolujte, že v původním telefonu
 nic nečeká na odeslání.
 
+## QR platba
+
+![QR platba](obrazky/qr-platba.png)
+
+1. V **Nastavení → QR platba** zadejte číslo účtu i s kódem banky (třeba `123456789/0800`) nebo český IBAN. Překlep aplikace
+   většinou pozná a číslo neuloží. Tlačítkem *QR platba* tam jde ukázat zkušební kód na 1 Kč, načtěte si ho svou bankovní aplikací.
+2. Při placení klepněte na termín → *Zaplaceno*, zkontrolujte částku a klepněte na **QR platba**. Stejné tlačítko má i
+   *Tržba bez termínu*.
+3. Klient kód načte ve své bankovní aplikaci a platbu potvrdí. Částka, účet a zpráva s datem se mu vyplní samy.
+4. Zavřete kód a klepněte na **Zaevidovat**.
+
+- **Aplikace nepozná, jestli peníze přišly.** Ověřte si to ve své bance, třeba zapnutým upozorněním na příchozí platby.
+- **Okamžitá platba** dorazí během několika sekund, když ji umí obě banky. Jinak se pošle běžný převod.
+- **EET:** platba přes QR kód v salonu se eviduje stejně jako hotovost, nejpozději ve chvíli, kdy ji klient ve svém telefonu
+  potvrdí. Nečeká se, až peníze dorazí na účet. Platba na dálku (klient ji pošle až z domova) se neeviduje.
+- Kód jde ukázat i v telefonu, který tržby neeviduje.
+- Číslo účtu je součástí zálohy a přenese se i do druhého telefonu. Jméno klientky v kódu není.
+
 ## Google Kalendář
 
 - **Zápis do kalendáře:** termín se uloží v aplikaci a zároveň do vybraného Google Kalendáře.
@@ -181,7 +200,7 @@ nic nečeká na odeslání.
 
 ![Nastavení a ceník](obrazky/nastaveni.png)
 
-- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, tržby, hovory, záloha, historie, údržba).
+- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, tržby, QR platba, hovory, záloha, historie, údržba).
   U každé je vidět, jak je nastavená; co potřebuje pozornost, je červeně.
 - **Ceník a časy úkonů v aplikaci:** *Nastavení → Ceník a časy úkonů*. U každého úkonu jde změnit název, cenu, čas práce
   (běžný i při nízké náročnosti) podle délky vlasů a působení, nebo vrátit původní hodnoty. Jde přidat i vlastní úkon, v novém

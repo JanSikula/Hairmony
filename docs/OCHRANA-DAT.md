@@ -18,6 +18,7 @@ Aplikace pracuje s osobními údaji klientek. Tady je, kde jsou a kdo se k nim d
 Aplikace nemá vlastní server, reklamy ani měření používání. Vývojáři žádná data nechodí.
 Finanční správě nejde jméno klientky ani úkony. Export pro účetní obsahuje popis z účtenky, jména ne.
 Heslo k certifikátu se neukládá nikam.
+QR kód k platbě obsahuje číslo účtu, částku a zprávu s datem, ne jméno klientky. Vytváří se v telefonu a nikam se neposílá.
 SMS odcházejí přes operátora z čísla telefonu.
 
 ## Oprávnění

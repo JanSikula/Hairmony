@@ -3,6 +3,11 @@
 Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
 Text pod číslem verze se při vydání použije jako popis v Releases.
 
+## 1.2.0 (25. 12. 2026)
+
+**QR platba:** při placení termínu i u tržby bez termínu jde klientovi ukázat QR kód na přesnou částku. Číslo účtu se
+zadává v *Nastavení → QR platba*. Kód žádá o okamžitou platbu. Zapsat tržbu je potřeba stejně jako u hotovosti.
+
 ## 1.1.0 (25. 12. 2026)
 
 Evidence tržeb EET 2.0, **zatím jen zkušebně**. Tržby jdou na testovací server Finanční správy a neplatí, ostrý provoz je
