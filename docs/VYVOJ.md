@@ -44,7 +44,8 @@ Přehled kreslí `DayTimeline`: fáze práce a působení v měřítku 1,6 dp za
 Popis za jménem dělá `ShortLabel` (core, test `ShortLabelTest`): jen barvení / melír / střih.
 Mřížka termínů (`SlotsScreen`) je `HorizontalPager` po měsících (`GRID_MONTHS` = 6), v každém měsíci `LazyColumn`.
 Výběr úkonů: `BookingViewModel.removedFromCombo` drží smazané úkony z tlačítek (mytí, foukaná, RMS),
-`toggle` ho vynuluje.
+`toggle` při zapnutí tlačítka vrátí jeho úkony. Uložený termín (úprava, zaevidování tržby, převzetí úkonů) rozloží na tlačítka
+`ComboBuilder.detect`; co tlačítka neumí (víc kusů, balayage), zůstane v `extras`.
 
 ## Klientka podle hovoru
 
@@ -454,7 +455,7 @@ přes které nepůjde další aktualizace.
   - Melír: s barvením melír barevný (6 alobalů), jinak melír blond (přepnout na dobarvení melíru);
     mytí, regenerace / maska / styling, foukaná
   - Stříhání: střih · Foukaná: foukaná, RMS · Trvalá: mytí, trvalá, RMS · Komplet: mytí, foukaná, RMS
-  Další úkony jdou přidat ručně. Upravovaný termín má své úkony jako ruční výběr.
+  Další úkony jdou přidat ručně. Upravovaný termín má rozsvícená tlačítka podle svých úkonů.
 - Regenerace, maska a styling jsou jeden úkon `regenerace_maska_styling`. Starší ID převádí `Catalog.normalize`
   (pole `drive` v ceníku), víc starých úkonů se sloučí do jednoho.
 - Nízká náročnost (`Appointment.lowDemand`, DB verze 6, `MIGRATION_5_6`): práce podle
