@@ -179,10 +179,17 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         length = a.length
         lowDemand = a.lowDemand
         note = a.note
-        // Úkony termínu jako ruční výběr, tlačítka jde přidat.
-        choice = ComboChoice(combos = emptySet())
-        extras.addAll(catalog.normalize(cz.hairmony.data.decodeItems(a.items)))
+        select(cz.hairmony.data.decodeItems(a.items))
         fromDate = maxOf(LocalDate.now(), a.start.toLocalDate().minusDays(3))
+    }
+
+    /** Vybere uložené úkony: co odpovídá tlačítkům, je rozsvícené, ostatní je přidané ručně. */
+    private fun select(items: List<VisitItem>) {
+        val s = ComboBuilder.detect(items, catalog)
+        choice = s.choice
+        removedFromCombo = s.removed
+        extras.clear()
+        extras.addAll(s.extras)
     }
 
     /** Najde klientky podle aktuálního hovoru. */
@@ -220,10 +227,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Převezme úkony, délku vlasů a náročnost z minulé návštěvy místo dosavadního výběru. */
     fun takeOver(t: Takeover) {
-        choice = ComboChoice(combos = emptySet())
-        removedFromCombo = emptySet()
-        extras.clear()
-        extras.addAll(t.items)
+        select(t.items)
         t.length?.let { length = it }
         lowDemand = t.lowDemand
         takenOver = t.start
@@ -251,8 +255,13 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggle(combo: Combo) {
-        choice = choice.copy(combos = if (combo in choice.combos) choice.combos - combo else choice.combos + combo)
-        removedFromCombo = emptySet()
+        if (combo in choice.combos) {
+            choice = choice.copy(combos = choice.combos - combo)
+        } else {
+            choice = choice.copy(combos = choice.combos + combo)
+            // Vrátí se jen smazané úkony tohoto tlačítka, ne ty, které termín nemá kvůli jinému.
+            removedFromCombo = removedFromCombo - ComboBuilder.items(choice.copy(combos = setOf(combo)), catalog).map { it.serviceId }.toSet()
+        }
     }
 
     /** Smaže úkon z tlačítek (jen mytí, foukaná, regenerace / maska / styling). */
@@ -277,7 +286,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         if (isFromCombo(serviceId)) {
             choice = when (serviceId) {
                 ComboChoice.COLOR_DEFAULT, ComboChoice.COLOR_FULL -> choice.copy(colorVariant = other)
-                else -> choice.copy(melirVariant = other)
+                else -> choice.withMelir(other)
             }
         } else {
             val i = extras.indexOfFirst { it.serviceId == serviceId }
@@ -287,8 +296,8 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addService(id: String) {
         if (id in removedFromCombo) {
+            // Když ho pořád dává některé tlačítko, tím se vrátil. Jinak se přidá ručně.
             removedFromCombo = removedFromCombo - id
-            return
         }
         if (items.any { it.serviceId == id }) return
         val s = catalog.service(id)

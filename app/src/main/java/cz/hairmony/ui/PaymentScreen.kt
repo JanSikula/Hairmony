@@ -58,7 +58,7 @@ fun PaymentScreen(vm: BookingViewModel, onDone: () -> Unit) {
     var note by rememberSaveable(label) { mutableStateOf(label.take(100)) }
     val value = Money.parse(text)
 
-    SettingsScaffold("Zaplaceno", onBack = { if (!vm.paying) onDone() }) { padding ->
+    SettingsScaffold("Zaevidovat tržbu", onBack = { if (!vm.paying) onDone() }) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

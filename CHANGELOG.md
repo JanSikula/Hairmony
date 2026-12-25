@@ -8,13 +8,14 @@ Text pod číslem verze se při vydání použije jako popis v Releases.
 Evidence tržeb EET 2.0, **zatím jen zkušebně**. Tržby jdou na testovací server Finanční správy a neplatí, ostrý provoz je
 vypnutý. Kdo má dva telefony, ať aktualizuje oba.
 
-- **Zaplaceno** v detailu termínu: naklikají se skutečně provedené úkony, spočítá se cena a termín se podle nich opraví.
+- **Zaevidovat tržbu** v detailu termínu: naklikají se skutečně provedené úkony, spočítá se cena a termín se podle nich opraví.
   Částku jde ještě přepsat. Tržba jde zapsat i bez termínu.
 - **Storno** celé částky nebo její části. Zapsaná tržba se nemaže, ani při zrušení termínu nebo obnově zálohy.
 - **Tržby** (nová ikona účtenky na přehledu): denní a měsíční přehled, export pro účetní, účtenka k tisku nebo uložení do PDF.
 - **Bez internetu** se tržba uloží a pošle sama později. Před limitem 48 hodin telefon upozorní.
 - **Nastavení → Tržby (EET):** certifikát, údaje o provozovně, který telefon tržby eviduje.
 
+Při úpravě termínu svítí tlačítka úkonů, které termín má, a vypínají se klepnutím jako u nového termínu.
 Klávesnice už nezakrývá políčko, do kterého se píše, v nastavení ani jinde.
 
 Certifikát se do zálohy ani na Google Disk neukládá, v novém telefonu se načítá znovu.

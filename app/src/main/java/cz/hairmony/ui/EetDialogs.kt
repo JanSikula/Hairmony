@@ -60,7 +60,7 @@ internal fun AppointmentPayment(a: Appointment, onPay: () -> Unit) {
     val paid = EetSales.paidFor(a.uid, environment, list)
     // Po stornu celé částky jde termín zaplatit znovu.
     if (paid == 0L) {
-        Button(onClick = onPay, modifier = Modifier.fillMaxWidth()) { Text("Zaplaceno") }
+        Button(onClick = onPay, modifier = Modifier.fillMaxWidth()) { Text("Zaevidovat tržbu") }
     } else {
         val waiting = list.any { !it.sent }
         Text(

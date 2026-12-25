@@ -57,7 +57,7 @@ a nastavení (ozubené kolečko).
   složí samy, každý jednou. Dobarvení odrostů jde přepnout na barvení / přeliv, melír blond na
   dobarvení melíru, u barevného melíru (melír spolu s barvením) se nastaví počet alobalů (výchozí 6).
 - **Mazání úkonů z tlačítek:** mytí, foukanou a regeneraci / masku / styling jde v seznamu smazat.
-  Další klepnutí na tlačítko (barvení, melír…) výběr obnoví a smazané úkony se vrátí.
+  Když tlačítko (barvení, melír…) vypnete a znovu zapnete, jeho smazané úkony se vrátí.
 - **Regenerace / maska / styling** je jeden úkon.
 - **Nízká náročnost:** zaškrtávátko u nového termínu, zkrátí čas úkonů podle ceníku, cena zůstane.
 - **Barvení s melírem:** když jdou barvení a melír v termínu za sebou, práce se sečte a vynásobí 0,7
@@ -72,6 +72,7 @@ a nastavení (ozubené kolečko).
   kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
   (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
 - **Úprava termínu:** klepnutím na termín → *Upravit*: změna úkonů a nový čas (nebo ponechat původní).
+  Tlačítka úkonů, které termín má, jsou rozsvícená. Vypnou se klepnutím, stejně jako u nového termínu.
   Událost v kalendáři se nahradí, při změně času se připomínka pošle znovu.
 - **Zrušení termínu:** klepnutím na termín → *Zrušit termín*. Smaže se i z Google Kalendáře.
   Zapsaná tržba zůstane, vrácené peníze se zapisují jako [storno](#tržby-eet).
@@ -136,8 +137,8 @@ Povinnost evidovat tržby se touto verzí splnit nedá. Přepínač na ostrý pr
 
 ![Tržby](obrazky/trzby.png)
 
-- **Zaplaceno:** klepněte na termín → *Zaplaceno*. V části *Co se dělalo* opravte úkony podle skutečnosti, cena se spočítá
-  znovu. Dokud se úkony nezmění, platí cena domluvená v termínu. Částku i popis na účtenku jde ještě přepsat, pak *Zaevidovat*.
+- **Zaevidování tržby:** klepněte na termín → *Zaevidovat tržbu*. V části *Co se dělalo* opravte úkony podle skutečnosti, cena se spočítá
+  znovu. Dokud se úkony nezmění, platí cena domluvená v termínu. Částku i popis na účtenku jde ještě přepsat, pak dole *Zaevidovat*.
   Podle skutečných úkonů se opraví i termín a událost v kalendáři (úkony, délka a cena), čas začátku zůstane.
   Úřadu odejde jen částka, čas a číslo tržby, nikdy jméno klientky ani úkony.
 - **Tržba bez termínu:** ikona účtenky na přehledu → *Tržba bez termínu*, třeba za prodaný šampon.
