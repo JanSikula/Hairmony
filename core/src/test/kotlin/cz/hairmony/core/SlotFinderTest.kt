@@ -220,4 +220,35 @@ class SlotFinderTest {
     fun `procento prekryvu je v ceniku`() {
         assertEquals(20, catalog.rules.waitOverlapPct)
     }
+
+    @Test
+    fun `hodina od plati v kazdem dni`() {
+        val rows = finder.grid(MONDAY, 3, zastrih, emptyList()).map { it.startingFrom(LocalTime.of(14, 0)) }
+        // Pondělí a středa odpoledne, úterý odpoledne a večer. Dopoledne z mřížky zmizí, neukáže se jako plné.
+        assertEquals(listOf(listOf("Odpoledne"), listOf("Odpoledne", "Večer"), listOf("Odpoledne")), rows.map { r -> r.cells.map { it.part.name } })
+        assertEquals(listOf(14, 14, 14), rows.map { it.cells.first().first!!.start.hour })
+        assertTrue(rows.all { r -> r.cells.all { c -> c.slots.all { it.start.hour >= 14 } } })
+    }
+
+    @Test
+    fun `hodina od uprostred casti dne vcetne presneho zacatku`() {
+        val row = finder.grid(MONDAY, 1, strihDlouhe, emptyList()).single()
+        assertEquals(LocalTime.of(10, 0), row.startingFrom(LocalTime.of(10, 0)).cells[0].first!!.start.toLocalTime())
+        // Od 11:00 se 90 minut před obědem nevejde, políčko zůstane bez termínu.
+        assertEquals(null, row.startingFrom(LocalTime.of(11, 0)).cells[0].first)
+        assertEquals(row, row.startingFrom(null))
+    }
+
+    @Test
+    fun `den, ktery skonci pred hodinou od, nema zadne policko`() {
+        val row = finder.grid(MONDAY, 1, zastrih, emptyList()).single()
+        assertTrue(row.startingFrom(LocalTime.of(18, 0)).cells.isEmpty())
+    }
+
+    @Test
+    fun `nabidka hodin podle pracovni doby`() {
+        val hours = startHourChoices(DayOfWeek.entries.flatMap { catalog.schedule.hoursFor(it) })
+        assertEquals((8..20).map { LocalTime.of(it, 0) }, hours)
+        assertTrue(startHourChoices(emptyList()).isEmpty())
+    }
 }

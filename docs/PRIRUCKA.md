@@ -1,6 +1,6 @@
 # Příručka k aplikaci Hairmony
 
-Popis všech funkcí verze 1.1. Instalace a první nastavení jsou v [README](../README.md#instalace-do-telefonu).
+Popis všech funkcí verze 1.5. Instalace a první nastavení jsou v [README](../README.md#instalace-do-telefonu).
 Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 
 - [Přehled termínů](#přehled-termínů)
@@ -13,6 +13,7 @@ Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 - [Tržby (EET)](#tržby-eet)
 - [QR platba](#qr-platba)
 - [Tiskárna účtenek](#tiskárna-účtenek)
+- [Statistiky](#statistiky)
 - [Google Kalendář](#google-kalendář)
 - [Nastavení a ceník](#nastavení-a-ceník)
 - [Záloha, druhý telefon a obnova](#záloha-druhý-telefon-a-obnova)
@@ -69,7 +70,10 @@ a nastavení (ozubené kolečko).
   na další měsíc se přejde přetažením prstem doleva / doprava nebo šipkami. V každém dni jsou políčka podle části dne
   (Po/St/Pá dopoledne a odpoledne, Út/Čt odpoledne a večer). V políčku je nejbližší volný čas,
   klepnutím se ukážou všechny možnosti po 15 minutách. Nahoře jsou 3 nejbližší volné termíny
-  a filtry (část dne, dny v týdnu, od data), vybrané jsou modré. Značka ◐ = termín se vejde do působení jiné klientky.
+  a filtry (část dne, dny v týdnu, od data, od hodiny), vybrané jsou modré. Značka ◐ = termín se vejde do působení jiné klientky.
+- **Od hodiny:** vedle data *Od* jde zvolit nejdřívější hodinu začátku. Platí pro každý den, ne jen pro první: *Od 14:00*
+  nabídne každý den jen začátky ve 14:00 a později. Části dne a dny, které do té doby skončí, se z mřížky schovají.
+  *Kdykoliv* volbu zruší, nový termín začíná vždy bez ní.
 - **Termín do působení s překryvem:** termín, který začíná v působení jiné klientky (nejdřív v okamžiku,
   kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
   (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
@@ -84,7 +88,8 @@ a nastavení (ozubené kolečko).
 - **Klientka podle hovoru:** když se *Nový termín* otevře během hovoru, aplikace podle čísla najde klientku
   v kartotéce, ukáže ji nahoře a rovnou ji k termínu vybere (*Jiná klientka* výběr zruší). *Převzít úkony* nastaví
   úkony, délku vlasů a náročnost z poslední návštěvy. Ukáže i to, že už má klientka objednaný další termín.
-  Nabízí se ještě 10 minut po zavěšení, pak se klientka vybírá klepnutím. Neznámé číslo jde použít pro novou klientku.
+  Nabízí se ještě 10 minut po zavěšení, pak se klientka vybírá klepnutím. Číslo, které aplikace nezná
+  (není v kartotéce ani u žádného termínu), se tu neukazuje. Převezme se až po výběru času na kartě *Nová klientka*.
   Funguje u příchozích i odchozích hovorů, ne u skrytých čísel a hovorů přes WhatsApp apod.
   Potřebuje povolení *Telefon* a *Seznamy hovorů* (nabídne se na obrazovce Nový termín a v Nastavení).
 
@@ -223,6 +228,23 @@ Na lístku zkontrolujte, že sedí háčky a čárky, rámeček je vidět celý,
 - „Odesláno do tiskárny“ znamená, že tiskárna data převzala. Jestli je lístek celý, zkontrolujte na papíru. Tisknout jde znovu,
   tržba se tím podruhé nezapíše.
 - Výběr platí jen pro tento telefon, na druhém telefonu ji spárujte a vyberte zvlášť.
+
+## Statistiky
+
+*Nastavení → Statistiky*. Nahoře se přepíná *Měsíc* a *Rok*, šipkami se přechází na jiné období.
+
+- **Hodiny na klientech:** čas s klienty v salonu i s působením. Když je jeden klient v působení a zároveň se pracuje na
+  druhém, počítá se ten čas jednou. *Práce bez působení* je součet samotné práce. U období s barvením nebo melírem ze starého
+  kalendáře chybí, protože v něm působení zapsané není.
+- **Návštěvy a různí klienti** za období. Smazaní klienti se počítají dál.
+- **Druhy úkonů:** kolikrát se dělal střih, barvení, melír a další, pod nimi jednotlivé úkony z ceníku. Barevný melír je jeden
+  úkon bez ohledu na počet alobalů. Starý kalendář znal jen hlavní úkony, mytí a foukaná po střihu nebo barvení v něm nejsou.
+- **Rok** má dole i jednotlivé měsíce, klepnutím se měsíc otevře.
+- **Co se počítá:** termíny z aplikace a návštěvy z kartotéky, které už začaly. Objednané termíny jsou jen v řádku
+  *Ještě objednáno*. Když klient nepřišel, termín zrušte, jinak se počítá jako návštěva. Události zapsané jen v Google Kalendáři
+  se nepočítají.
+- **Export do tabulky:** tlačítko *Export* vpravo nahoře uloží zobrazený rok jako `.xlsx` pro Excel nebo Google Tabulky.
+  Má tři listy: měsíce, úkony po měsících a srovnání všech let. Jména klientů v něm nejsou.
 
 ## Google Kalendář
 

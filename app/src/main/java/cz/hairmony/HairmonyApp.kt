@@ -23,6 +23,7 @@ import cz.hairmony.data.MIGRATION_3_4
 import cz.hairmony.data.MIGRATION_4_5
 import cz.hairmony.data.MIGRATION_5_6
 import cz.hairmony.data.MIGRATION_8_9
+import cz.hairmony.data.StatisticsLoader
 import cz.hairmony.data.WorkHoursStore
 import cz.hairmony.eet.AndroidEetKeys
 import cz.hairmony.eet.EetClient
@@ -49,7 +50,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-class HairmonyApp : Application() {
+/** Otevřená jen kvůli testům obrazovek, které si před startem připraví WorkManager. */
+open class HairmonyApp : Application() {
     lateinit var container: AppContainer
         private set
 
@@ -103,6 +105,7 @@ class AppContainer(context: Context) {
     val backup = Backup(db.appointments(), db.chemistry(), settings, workHours, sync, device)
     val history = HistoryImporter(db.clients(), db.chemistry())
     val clientCards = ClientCards(db, appointments)
+    val statistics = StatisticsLoader(db) { catalog.current }
     val contacts = ContactsWriter(context)
     val calls = CallMonitor(context)
     val callLog = CallLogReader(context, calls)

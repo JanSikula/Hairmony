@@ -64,6 +64,7 @@ import java.time.DayOfWeek
 
 /** Části nastavení v pořadí, jak jsou v nabídce. */
 enum class SettingsSection(val title: String) {
+    STATISTICS("Statistiky"),
     PRICES("Ceník a časy úkonů"),
     WEEK_HOURS("Výchozí pracovní doba"),
     CALENDARS("Kalendáře"),
@@ -87,6 +88,8 @@ fun SettingsScreen(initial: SettingsSection?, onBack: () -> Unit) {
     BackHandler(onBack = ::back)
     when (section) {
         null -> SettingsMenu(onBack = onBack, onOpen = { section = it })
+        // Statistiky mají v liště export.
+        SettingsSection.STATISTICS -> StatisticsScreen(onBack = ::back)
         // Ceník má vlastní lištu kvůli úpravě úkonu.
         SettingsSection.PRICES -> PriceListSettings(onBack = ::back)
         SettingsSection.WEEK_HOURS -> SettingsPage(section, ::back) { WeekHoursSettings() }
@@ -158,6 +161,7 @@ private fun SettingsMenu(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) 
 
     /** Text pod názvem části a jestli jde o upozornění. */
     fun state(s: SettingsSection): Pair<String, Boolean> = when (s) {
+        SettingsSection.STATISTICS -> "Hodiny a úkony po měsících a za rok, export do tabulky" to false
         SettingsSection.PRICES -> "Ceny, délka práce a působení" to false
         SettingsSection.WEEK_HOURS -> (
             DayOfWeek.entries.filter { catalog.schedule.isWorkingDay(it) }.joinToString(", ") { it.shortCz }.ifEmpty { "Zavřeno celý týden" }
@@ -221,7 +225,7 @@ private fun SettingsSection.icon(): Painter {
         SettingsSection.WEEK_HOURS -> null
         SettingsSection.CALENDARS -> Icons.Default.DateRange
         SettingsSection.SMS -> Icons.Default.Email
-        SettingsSection.EET, SettingsSection.QR, SettingsSection.PRINTER -> null
+        SettingsSection.STATISTICS, SettingsSection.EET, SettingsSection.QR, SettingsSection.PRINTER -> null
         SettingsSection.CALLS -> Icons.Default.Call
         SettingsSection.BACKUP -> Icons.Default.Refresh
         SettingsSection.HISTORY -> Icons.Default.Person
@@ -230,6 +234,7 @@ private fun SettingsSection.icon(): Painter {
     return vector()?.let { rememberVectorPainter(it) }
         ?: painterResource(
             when (this) {
+                SettingsSection.STATISTICS -> R.drawable.ic_stats
                 SettingsSection.EET -> R.drawable.ic_receipt
                 SettingsSection.QR -> R.drawable.ic_qr
                 SettingsSection.PRINTER -> R.drawable.ic_print

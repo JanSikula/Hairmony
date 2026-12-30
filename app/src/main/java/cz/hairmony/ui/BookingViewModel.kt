@@ -35,6 +35,7 @@ import cz.hairmony.data.ReminderStatus
 import cz.hairmony.data.encodeItems
 import cz.hairmony.data.toKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
@@ -108,13 +109,14 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     var pickedSlot by mutableStateOf<Slot?>(null)
     var saveToContacts by mutableStateOf(true)
 
-    /** Klientky podle probíhajícího nebo posledního hovoru. */
+    /** Známé klientky podle probíhajícího nebo posledního hovoru. Neznámé číslo se tu nenabízí, zadává se až po výběru času. */
     var callers by mutableStateOf<List<Caller>>(emptyList())
         private set
+    private var callersJob: Job? = null
     var callOngoing by mutableStateOf(false)
         private set
 
-    /** Klientka vybraná podle hovoru (prázdné jméno = nová klientka s číslem z hovoru). */
+    /** Klientka vybraná podle hovoru. */
     var chosenCaller by mutableStateOf<CallerClient?>(null)
         private set
 
@@ -132,6 +134,9 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     var hiddenParts by mutableStateOf(setOf<String>())
     var hiddenDays by mutableStateOf(setOf<DayOfWeek>())
     var fromDate by mutableStateOf(LocalDate.now())
+
+    /** Nejdřívější začátek v každém nabízeném dni, null = kdykoliv. */
+    var fromTime by mutableStateOf<LocalTime?>(null)
     var grid by mutableStateOf<GridUi>(GridUi.Loading)
         private set
 
@@ -165,6 +170,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         hiddenParts = emptySet()
         hiddenDays = emptySet()
         fromDate = LocalDate.now()
+        fromTime = null
         grid = GridUi.Loading
     }
 
@@ -195,10 +201,13 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     /** Najde klientky podle aktuálního hovoru. */
     fun loadCallers() {
         if (editing != null) return
-        viewModelScope.launch {
+        // Pomalejší dřívější hledání nesmí přepsat výsledek pro novější hovor.
+        callersJob?.cancel()
+        callersJob = viewModelScope.launch {
             val call = container.calls.current()
             val found = withContext(Dispatchers.IO) {
                 call?.numbers.orEmpty().take(2).mapNotNull { n -> runCatching { container.callers.find(n) }.getOrNull() }
+                    .filter { it.clients.isNotEmpty() }
             }
             callers = found
             callOngoing = call?.ongoing == true
@@ -214,8 +223,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
         setClient(c.name, c.phone)
         chosenCaller = c
         takenOver = null
-        // Neznámé číslo: nová klientka se nabídne i k uložení do kontaktů.
-        saveToContacts = c.name.isBlank()
+        saveToContacts = false
     }
 
     /** Termín není pro klientku z hovoru, vybere se až po čase jako obvykle. */
@@ -354,7 +362,7 @@ class BookingViewModel(app: Application) : AndroidViewModel(app) {
     /** Řádky mřížky po použití filtrů. */
     fun visibleRows(rows: List<GridRow>): List<GridRow> = rows
         .filter { it.date.dayOfWeek !in hiddenDays }
-        .map { row -> row.copy(cells = row.cells.filter { it.part.name !in hiddenParts }) }
+        .map { row -> row.startingFrom(fromTime).let { r -> r.copy(cells = r.cells.filter { it.part.name !in hiddenParts }) } }
         .filter { it.cells.isNotEmpty() }
 
     /** Měsíce mřížky (od měsíce data „od“), každý se svými řádky; mezi měsíci se listuje do stran. */
