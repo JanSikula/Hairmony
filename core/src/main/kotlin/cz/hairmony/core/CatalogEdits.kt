@@ -23,6 +23,9 @@ object CatalogEdits {
     /** Začátek ID úkonů přidaných v aplikaci. */
     const val CUSTOM_PREFIX = "vlastni_"
 
+    /** Značka mezi úpravami: ode kdy platí ceny z aplikace, na které se upravené ceny už vrátily. */
+    const val PRICES_FROM = "cenik:platiOd"
+
     fun serviceKey(id: String) = SERVICE + id
     fun hoursKey(day: DayOfWeek) = HOURS + day.value
     fun isCustom(id: String) = id.startsWith(CUSTOM_PREFIX)
@@ -45,6 +48,19 @@ object CatalogEdits {
         }
         return base.copy(services = services + custom, schedule = WeekSchedule(hours, parts))
     }
+
+    /**
+     * Změny, které upraveným úkonům vrátí ceny z aplikace. Upravené časy, názvy a vlastní úkony zůstanou, stejně tak cena
+     * pro délku vlasů, pro kterou ji aplikace nemá. Null = úprava už není potřeba.
+     */
+    fun basePrices(base: Catalog, edits: Map<String, String>): Map<String, String?> = base.services.mapNotNull { s ->
+        val key = serviceKey(s.id)
+        val edited = edits[key]?.let { runCatching { decode(it, s) }.getOrNull() } ?: return@mapNotNull null
+        val reset = if (s.priceType == PriceType.HOURLY) edited.copy(hourlyRate = s.hourlyRate) else edited.copy(
+            priceByLength = edited.priceByLength.mapValues { (len, price) -> if (price == null) null else s.priceByLength[len] ?: price },
+        )
+        key to encode(reset).takeIf { reset != s }
+    }.toMap()
 
     /** Nový prázdný úkon s pevnou cenou. */
     fun blank(id: String) = Service(

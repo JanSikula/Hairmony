@@ -29,7 +29,7 @@ class CatalogParserTest {
     fun `jedna cena pro vsechny delky`() {
         val zastrih = c.service("zastrih")
         HairLength.entries.forEach {
-            assertEquals(80, zastrih.priceByLength[it])
+            assertEquals(90, zastrih.priceByLength[it])
             assertEquals(10, zastrih.workMinByLength[it])
         }
     }
@@ -38,7 +38,7 @@ class CatalogParserTest {
     fun `hodinova sazba`() {
         val uces = c.service("spolecensky_uces")
         assertEquals(PriceType.HOURLY, uces.priceType)
-        assertEquals(480, uces.hourlyRate)
+        assertEquals(600, uces.hourlyRate)
     }
 
     @Test

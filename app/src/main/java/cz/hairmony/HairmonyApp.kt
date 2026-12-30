@@ -23,6 +23,7 @@ import cz.hairmony.data.MIGRATION_3_4
 import cz.hairmony.data.MIGRATION_4_5
 import cz.hairmony.data.MIGRATION_5_6
 import cz.hairmony.data.MIGRATION_8_9
+import cz.hairmony.data.PriceUpdate
 import cz.hairmony.data.StatisticsLoader
 import cz.hairmony.data.WorkHoursStore
 import cz.hairmony.eet.AndroidEetKeys
@@ -61,6 +62,8 @@ open class HairmonyApp : Application() {
         ReminderWorker.ensureScheduled(this, container.reminders.reminderTime)
         EetWorker.ensureScheduled(this)
         startSync()
+        // Až po startSync, aby se nové ceny rovnou synchronizovaly. Když se nepovede, zkusí se při dalším spuštění.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { runCatching { container.priceUpdate.runOnce() } }
     }
 
     /** Každá změna dat se do pár vteřin uloží na Google Disk (když je synchronizace zapnutá). */
@@ -93,6 +96,7 @@ class AppContainer(context: Context) {
     val holidays = HolidayStore(calendar)
     val sms = SmsSender(context)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings, db.sync(), device)
+    val priceUpdate = PriceUpdate(db.appointments(), db.eet(), appointments, settings, catalog)
     val payment = VisitPayment(appointments, eet)
     val sync = SyncManager(
         db,

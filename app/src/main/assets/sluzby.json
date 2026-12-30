@@ -1,7 +1,7 @@
 {
-  "verze": 9,
+  "verze": 10,
   "mena": "CZK",
-  "zdroj": "kadernictvi ukony.xlsx (aktualizovaný 20. 12. 2026): nové časy mytí, střihu, foukané a barvení",
+  "zdroj": "ceny: ceník platný od 1. 1. 2027; časy: kadernictvi ukony.xlsx (aktualizovaný 20. 12. 2026)",
   "delky_vlasu": [
     {
       "id": "kratke",
@@ -184,9 +184,9 @@
       "nazev": "Mytí",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 50,
-        "polodlouhe": 60,
-        "dlouhe": 80
+        "kratke": 60,
+        "polodlouhe": 70,
+        "dlouhe": 90
       },
       "prace_min": {
         "kratke": 5,
@@ -200,9 +200,9 @@
       "nazev": "Střih",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 200,
-        "polodlouhe": 250,
-        "dlouhe": 320
+        "kratke": 230,
+        "polodlouhe": 290,
+        "dlouhe": 370
       },
       "prace_min": {
         "kratke": 20,
@@ -222,9 +222,9 @@
       "nazev": "Foukaná",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 140,
-        "polodlouhe": 220,
-        "dlouhe": 320
+        "kratke": 160,
+        "polodlouhe": 250,
+        "dlouhe": 370
       },
       "prace_min": {
         "kratke": 20,
@@ -243,9 +243,9 @@
       "nazev": "Vodová",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 170,
-        "polodlouhe": 250,
-        "dlouhe": 320
+        "kratke": 200,
+        "polodlouhe": 300,
+        "dlouhe": 380
       },
       "prace_min": {
         "kratke": 25,
@@ -264,9 +264,9 @@
       "nazev": "Barvení, přeliv",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 300,
-        "polodlouhe": 340,
-        "dlouhe": 500
+        "kratke": 350,
+        "polodlouhe": 400,
+        "dlouhe": 580
       },
       "prace_min": {
         "kratke": 20,
@@ -285,9 +285,9 @@
       "nazev": "Dobarvení odrostů",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 300,
-        "polodlouhe": 300,
-        "dlouhe": 300
+        "kratke": 350,
+        "polodlouhe": 350,
+        "dlouhe": 350
       },
       "prace_min": {
         "kratke": 20,
@@ -308,8 +308,8 @@
       "typ_ceny": "pevna",
       "cena_kc": {
         "kratke": null,
-        "polodlouhe": 110,
-        "dlouhe": 140
+        "polodlouhe": 130,
+        "dlouhe": 160
       },
       "prace_min": {
         "kratke": null,
@@ -323,8 +323,8 @@
       "nazev": "Vysušení přes prsty",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 100,
-        "polodlouhe": 110,
+        "kratke": 120,
+        "polodlouhe": 130,
         "dlouhe": null
       },
       "prace_min": {
@@ -339,9 +339,9 @@
       "nazev": "Melír blond",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 350,
-        "polodlouhe": 400,
-        "dlouhe": 550
+        "kratke": 400,
+        "polodlouhe": 470,
+        "dlouhe": 640
       },
       "prace_min": {
         "kratke": 30,
@@ -361,9 +361,9 @@
       "nazev": "Dobarvení melíru",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 350,
-        "polodlouhe": 400,
-        "dlouhe": 400
+        "kratke": 400,
+        "polodlouhe": 470,
+        "dlouhe": 470
       },
       "prace_min": {
         "kratke": 30,
@@ -384,8 +384,8 @@
       "typ_ceny": "pevna",
       "cena_kc": {
         "kratke": null,
-        "polodlouhe": 480,
-        "dlouhe": 580
+        "polodlouhe": 600,
+        "dlouhe": 750
       },
       "prace_min": {
         "kratke": null,
@@ -404,9 +404,9 @@
       "nazev": "Melír barevný (za 1 alobal)",
       "typ_ceny": "za_kus",
       "cena_kc": {
-        "kratke": 10,
-        "polodlouhe": 20,
-        "dlouhe": 30
+        "kratke": 15,
+        "polodlouhe": 25,
+        "dlouhe": 35
       },
       "prace_min": {
         "kratke": 3,
@@ -422,9 +422,9 @@
       "nazev": "Trvalá",
       "typ_ceny": "pevna",
       "cena_kc": {
-        "kratke": 320,
-        "polodlouhe": 400,
-        "dlouhe": 500
+        "kratke": 400,
+        "polodlouhe": 500,
+        "dlouhe": 620
       },
       "prace_min": {
         "kratke": 40,
@@ -443,7 +443,7 @@
       "id": "zastrih",
       "nazev": "Zástřih (zaholení, ofina)",
       "typ_ceny": "pevna",
-      "cena_kc": 80,
+      "cena_kc": 90,
       "prace_min": 10,
       "cekani_po_min": 0,
       "poznamka": "Jedna cena a čas bez ohledu na délku vlasů."
@@ -474,7 +474,7 @@
       "nazev": "Společenský účes",
       "typ_ceny": "hodinova",
       "cena_kc": {
-        "za_hodinu": 480
+        "za_hodinu": 600
       },
       "prace_min": null,
       "cekani_po_min": 0,
@@ -485,7 +485,7 @@
       "nazev": "Zkouška účesu",
       "typ_ceny": "hodinova",
       "cena_kc": {
-        "za_hodinu": 450
+        "za_hodinu": 550
       },
       "prace_min": null,
       "cekani_po_min": 0,

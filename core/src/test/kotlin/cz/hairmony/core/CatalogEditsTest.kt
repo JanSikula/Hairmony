@@ -40,9 +40,9 @@ class CatalogEditsTest {
 
     @Test
     fun `hodinova sazba jde zmenit`() {
-        val s = form("spolecensky_uces").copy(hourlyRate = "600").toService(base.service("spolecensky_uces"))
+        val s = form("spolecensky_uces").copy(hourlyRate = "640").toService(base.service("spolecensky_uces"))
         val catalog = CatalogEdits.apply(base, mapOf(edited(s)))
-        assertEquals(300, PriceCalculator(catalog).calculate(listOf(VisitItem(s.id, minutes = 30)), HairLength.LONG).totalPrice)
+        assertEquals(320, PriceCalculator(catalog).calculate(listOf(VisitItem(s.id, minutes = 30)), HairLength.LONG).totalPrice)
     }
 
     @Test
@@ -89,6 +89,37 @@ class CatalogEditsTest {
         assertEquals(listOf("Dopoledne", "Odpoledne", "Večer"), slots.map { it.part.name }.distinct())
         assertEquals(emptyList(), finder.slotsForDay(TestData.TUESDAY, listOf(TestData.work(30)), emptyList()))
         assertEquals(base.schedule.hoursFor(DayOfWeek.WEDNESDAY), catalog.schedule.hoursFor(DayOfWeek.WEDNESDAY))
+    }
+
+    @Test
+    fun `nove ceny z aplikace nahradi upravene, casy a vlastni ukony zustanou`() {
+        val strih = base.service("strih")
+        val balayage = base.service("balayage")
+        val uces = base.service("spolecensky_uces")
+        val short = HairLength.SHORT
+        val custom = CatalogEdits.blank(CatalogEdits.CUSTOM_PREFIX + "1")
+            .copy(name = "Keratin", priceByLength = mapOf(short to 700), workMinByLength = mapOf(short to 60))
+        val edits = mapOf(
+            // Jen jiná cena, jiná cena i čas, délka navíc, hodinová sazba, vlastní úkon.
+            edited(base.service("myti").copy(priceByLength = base.service("myti").priceByLength + (short to 50))),
+            edited(strih.copy(priceByLength = strih.priceByLength + (short to 200), workMinByLength = strih.workMinByLength + (short to 25))),
+            edited(balayage.copy(priceByLength = balayage.priceByLength + (short to 333), workMinByLength = balayage.workMinByLength + (short to 40))),
+            edited(uces.copy(hourlyRate = 480)),
+            edited(custom),
+            CatalogEdits.hoursKey(DayOfWeek.MONDAY) to "09:00-12:00",
+        )
+        val changes = CatalogEdits.basePrices(base, edits)
+        assertEquals(setOf("myti", "strih", "balayage", "spolecensky_uces").map(CatalogEdits::serviceKey).toSet(), changes.keys)
+        assertNull(changes[CatalogEdits.serviceKey("myti")])
+        assertNull(changes[CatalogEdits.serviceKey("spolecensky_uces")])
+
+        val after = (edits + changes).mapNotNull { (k, v) -> v?.let { k to it } }.toMap() + (CatalogEdits.PRICES_FROM to "2027-01-01")
+        val catalog = CatalogEdits.apply(base, after)
+        assertEquals(strih.priceByLength, catalog.service("strih").priceByLength)
+        assertEquals(25, catalog.service("strih").workMinByLength[short])
+        assertEquals(333, catalog.service("balayage").priceByLength[short])
+        assertEquals(700, catalog.service(custom.id).priceByLength[short])
+        assertEquals(LocalTime.of(9, 0), catalog.schedule.hoursFor(DayOfWeek.MONDAY).single().from)
     }
 
     @Test

@@ -98,6 +98,15 @@ Přehled *Chemie na období* je také `HorizontalPager`. Stránky určuje `ChemP
 - **Ceník** drží `CatalogStore`: základ ze `sluzby.json` a přes něj úpravy z Nastavení (`CatalogEdits` v core, testy
   `CatalogEditsTest`). Ukládají se jen upravené položky, klíč `ukon:<id>` (celý úkon jako JSON) a `doba:<1–7>` (den v týdnu).
   Změna v `sluzby.json` se tak v telefonu projeví jen u položek, které v Nastavení nikdo nezměnil.
+- Ceny ve verzi 10 platí od 1. 1. 2027. Datum platnosti aplikace nezná, nové ceny začnou platit instalací verze.
+- **Termíny drží krok s ceníkem:** cena i fáze termínu jsou uložené v databázi, mění je `PriceUpdate` (testy `PriceUpdateTest`).
+  - `recalculate` po uložení úkonu v Nastavení přepočítá cenu i délku budoucích nezaplacených termínů. Spouští ho jen
+    telefon, kde se ceník změnil, druhý převezme hotové termíny (jinak by si navzájem přepisovaly události). Na překryv
+    ani přesah pracovní doby po prodloužení schválně neupozorňuje (přání majitele).
+  - `runOnce` při spuštění verze 1.5.2 jednou vrátí upravené ceny na ceny z `sluzby.json` (`CatalogEdits.basePrices`) a přecení
+    termíny ode dne `VALID_FROM`. Značka `cenik:platiOd` je mezi úpravami ceníku, takže se synchronizuje a druhý telefon
+    později zadané ceny nepřepíše. Přecenění si každý telefon pamatuje zvlášť (`AppSettings.repricedFrom`), protože
+    opravuje popisy svých událostí. Při dalším zdražení se posune `VALID_FROM`.
 - Klávesnici řeší `imePadding` jednou v kořeni aplikace (`MainActivity`), na obrazovkách ho nepřidávejte.
 - Ceník se za běhu mění, proto se nikde nesmí držet kopie: `container.catalog.current`, na obrazovkách `flow`.
 - Vlastní úkony mají ID `vlastni_…`. Nejdou smazat, jen skrýt (`Service.hidden`), protože na ně odkazují uložené termíny.
@@ -110,7 +119,7 @@ Každý úkon = práce (kadeřnice obsazená) a případně působení (kadeřni
 Balíček „Barvení komplet, krátké“ dá fáze `práce 20 · působení 30 · práce 25`.
 Sousední fáze stejného druhu se slučují, nulové (maska, styling) se vynechají.
 U melíru barevného se cena i čas násobí počtem alobalů, působení se počítá jednou.
-Dobarvení odrostů, melír blond, dobarvení melíru i barevný melír mají 30 min působení (ceník verze 9, podle tabulky úkonů).
+Dobarvení odrostů, melír blond, dobarvení melíru i barevný melír mají 30 min působení (podle tabulky úkonů, od ceníku verze 9).
 U hodinových úkonů (společenský účes) se cena počítá ze zadaných minut.
 
 `SlotFinder` zkouší začátky po 15 minutách a navíc přesně v okamžiku, kdy jiné klientce začíná
