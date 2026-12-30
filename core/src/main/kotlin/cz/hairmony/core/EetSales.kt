@@ -173,20 +173,45 @@ object EetOverview {
 /** Údaje o podnikateli na účtenku. */
 data class ReceiptHeader(val name: String, val address: String, val ico: String)
 
+/** Co na účtence je. Stejný obsah má tisk přes systém i přímý tisk na Bluetooth tiskárně. */
+data class ReceiptContent(
+    /** Upozornění v rámečku u testovacího provozu, jinak null. */
+    val warning: String?,
+    val name: String,
+    val address: String,
+    val ico: String,
+    val item: String,
+    val amount: String,
+    val totalLabel: String,
+    val rows: List<Pair<String, String>>,
+    val pok: String?,
+)
+
 object Receipt {
-    /**
-     * Účtenka jako HTML pro tisk. Obsah má nejvýš 48 mm, tolik potiskne tiskárna s papírem 58 mm. Na širším papíru je uprostřed.
-     * POK na ní být nemusí, uvádí se dobrovolně; na jeden řádek se nevejde, proto má vlastní pod popiskem.
-     */
-    fun html(sale: EetSale, header: ReceiptHeader, stornoNumber: String?): String {
-        val test = sale.environment == EetEnvironment.TEST
-        val rows = buildList {
+    fun content(sale: EetSale, header: ReceiptHeader, stornoNumber: String?) = ReceiptContent(
+        warning = if (sale.environment == EetEnvironment.TEST) "TEST – NEPLATNÝ DOKLAD" else null,
+        name = header.name.trim(),
+        address = header.address.trim(),
+        ico = header.ico.trim(),
+        item = sale.label.trim(),
+        amount = Money.format(sale.data.amount),
+        totalLabel = if (sale.stornoOf != null) "Vráceno" else "Celkem",
+        rows = buildList {
             add("Číslo" to sale.data.number)
             stornoNumber?.let { add("Storno k" to it) }
             add("Datum" to "${sale.date.cz()} ${sale.time.clock()}")
             add("Provozovna" to sale.data.unitId)
             add("Pokladna" to sale.data.registerId)
-        }
+        },
+        pok = sale.pok,
+    )
+
+    /**
+     * Účtenka jako HTML pro tisk. Obsah má nejvýš 48 mm, tolik potiskne tiskárna s papírem 58 mm. Na širším papíru je uprostřed.
+     * POK na ní být nemusí, uvádí se dobrovolně; na jeden řádek se nevejde, proto má vlastní pod popiskem.
+     */
+    fun html(sale: EetSale, header: ReceiptHeader, stornoNumber: String?): String {
+        val c = content(sale, header, stornoNumber)
         return buildString {
             append("<!DOCTYPE html><html lang=\"cs\"><head><meta charset=\"utf-8\">")
             append("<meta name=\"viewport\" content=\"width=device-width\"><style>@page{margin:0}")
@@ -196,22 +221,22 @@ object Receipt {
             append("td+td{text-align:right;padding-left:2mm}.fixed td,.price{white-space:nowrap}")
             append(".line{border-top:1px solid #000;margin:1.5mm 0}.total{font-size:12pt;font-weight:bold}")
             append(".test{border:2px solid #000;padding:1mm;text-align:center;font-weight:bold}.pok{font-size:8pt}</style></head><body>")
-            if (test) append("<p class=\"test\">TEST – NEPLATNÝ DOKLAD</p>")
-            append("<h1>").append(lines(header.name)).append("</h1>")
-            if (header.address.isNotBlank()) append("<p>").append(lines(header.address)).append("</p>")
-            if (header.ico.isNotBlank()) append("<p>IČO: ").append(esc(header.ico)).append("</p>")
-            append("<div class=\"line\"></div><table><tr><td>").append(esc(sale.label)).append("</td><td class=\"price\">")
-            append(Money.format(sale.data.amount)).append("</td></tr></table><div class=\"line\"></div>")
-            append("<table class=\"total fixed\"><tr><td>").append(if (sale.stornoOf != null) "Vráceno" else "Celkem").append("</td><td>")
-            append(Money.format(sale.data.amount)).append("</td></tr></table><div class=\"line\"></div><table class=\"fixed\">")
-            rows.forEach { (k, v) -> append("<tr><td>").append(k).append("</td><td>").append(esc(v)).append("</td></tr>") }
+            c.warning?.let { append("<p class=\"test\">").append(esc(it)).append("</p>") }
+            append("<h1>").append(lines(c.name)).append("</h1>")
+            if (c.address.isNotEmpty()) append("<p>").append(lines(c.address)).append("</p>")
+            if (c.ico.isNotEmpty()) append("<p>IČO: ").append(esc(c.ico)).append("</p>")
+            append("<div class=\"line\"></div><table><tr><td>").append(esc(c.item)).append("</td><td class=\"price\">")
+            append(c.amount).append("</td></tr></table><div class=\"line\"></div>")
+            append("<table class=\"total fixed\"><tr><td>").append(c.totalLabel).append("</td><td>")
+            append(c.amount).append("</td></tr></table><div class=\"line\"></div><table class=\"fixed\">")
+            c.rows.forEach { (k, v) -> append("<tr><td>").append(k).append("</td><td>").append(esc(v)).append("</td></tr>") }
             append("</table>")
-            sale.pok?.let { append("<p class=\"pok\">POK<br>").append(esc(it)).append("</p>") }
+            c.pok?.let { append("<p class=\"pok\">POK<br>").append(esc(it)).append("</p>") }
             append("</body></html>")
         }
     }
 
-    private fun lines(t: String) = esc(t.trim()).replace("\n", "<br>")
+    private fun lines(t: String) = esc(t).replace("\n", "<br>")
 
     private fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }

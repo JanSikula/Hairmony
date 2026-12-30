@@ -215,4 +215,11 @@ object ChemKeys {
         if (p.isNotEmpty()) return Phones.classify(p).normalized.ifEmpty { p }
         return "n:" + name.trim().lowercase()
     }
+
+    /** Stejná osoba: sedí telefon i jméno (bez diakritiky). Samotný telefon nestačí, sdílí ho třeba celá rodina. */
+    fun samePerson(phoneA: String, nameA: String, phoneB: String, nameB: String): Boolean =
+        sameName(nameA, nameB) && phoneA.isBlank() == phoneB.isBlank() &&
+            (phoneA.isBlank() || clientKey(phoneA, nameA) == clientKey(phoneB, nameB))
+
+    fun sameName(a: String, b: String): Boolean = HistoryBuilder.norm(a.trim()) == HistoryBuilder.norm(b.trim())
 }

@@ -9,6 +9,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import cz.hairmony.core.ChemKeys
 import cz.hairmony.core.ImportedHistory
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -23,6 +24,11 @@ data class Client(
     val contactNotes: String,
     /** false = jméno jen z kalendáře, kontakt se nenašel. */
     val fromContact: Boolean,
+    /**
+     * Kdy byl klient z kartotéky smazaný (ms od 1970), null = je v kartotéce. Karta se jen skryje: provedené návštěvy
+     * zůstanou pro statistiky a načtení historie ze souborů podle ní pozná, koho nemá vracet.
+     */
+    val deletedAt: Long? = null,
 )
 
 /** Minulá návštěva převzatá z kalendáře. */
@@ -86,19 +92,39 @@ abstract class ClientDao {
           (SELECT v.servicesLabel FROM history_visits v WHERE v.clientId = c.id AND v.startKey < :nowKey
              ORDER BY v.startKey DESC LIMIT 1) AS lastLabel
         FROM clients c
+        WHERE (c.deletedAt IS NOT NULL) = :deleted
         ORDER BY lastKey IS NULL, lastKey DESC, c.name
         """,
     )
-    abstract fun summaries(nowKey: Long): Flow<List<ClientSummary>>
+    protected abstract fun summaries(nowKey: Long, deleted: Boolean): Flow<List<ClientSummary>>
+
+    /** Klienti v kartotéce. */
+    fun summaries(nowKey: Long): Flow<List<ClientSummary>> = summaries(nowKey, deleted = false)
+
+    /** Smazaní klienti, jdou vrátit zpět. */
+    fun deletedSummaries(nowKey: Long): Flow<List<ClientSummary>> = summaries(nowKey, deleted = true)
 
     @Query("SELECT * FROM clients WHERE id = :id")
     abstract suspend fun byId(id: Long): Client?
 
-    @Query("SELECT * FROM clients WHERE phone = :phone LIMIT 1")
+    @Query("SELECT * FROM clients WHERE phone = :phone AND deletedAt IS NULL LIMIT 1")
     abstract suspend fun byPhone(phone: String): Client?
 
+    /** Karty s telefonem, i smazané ([Client.deletedAt]). */
     @Query("SELECT * FROM clients WHERE phone != '' ORDER BY name")
     abstract suspend fun withPhone(): List<Client>
+
+    @Query("SELECT * FROM clients WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC, id")
+    abstract suspend fun deleted(): List<Client>
+
+    @Query("UPDATE clients SET deletedAt = :at WHERE id = :id")
+    abstract suspend fun setDeletedAt(id: Long, at: Long?)
+
+    @Query("DELETE FROM history_visits WHERE clientId = :clientId AND startKey >= :fromKey")
+    abstract suspend fun deleteVisitsFrom(clientId: Long, fromKey: Long)
+
+    /** Smazaný klient se stejným jménem a telefonem (bez telefonu jen podle jména). */
+    suspend fun deletedLike(name: String, phone: String): Client? = deleted().firstOrNull { ChemKeys.samePerson(it.phone, it.name, phone, name) }
 
     @Query("SELECT * FROM history_visits WHERE clientId = :clientId ORDER BY startKey DESC")
     abstract suspend fun visits(clientId: Long): List<HistoryVisit>
@@ -133,21 +159,28 @@ abstract class ClientDao {
     @Query("DELETE FROM client_notes")
     abstract suspend fun deleteNotes()
 
-    /** Přidá klientku do kartotéky, pokud tam ještě není (podle telefonu, jinak podle jména). */
+    /**
+     * Přidá klientku do kartotéky, pokud tam ještě není (podle telefonu, jinak podle jména). Smazaného klienta
+     * se stejným jménem i telefonem vrátí i s historií.
+     */
     @Transaction
     open suspend fun ensureClient(name: String, phone: String): Long {
         if (phone.isNotBlank()) byPhone(phone)?.let { return it.id }
         byName(name)?.let { if (phone.isBlank() || it.phone.isBlank()) return it.id }
+        deletedLike(name, phone)?.let {
+            setDeletedAt(it.id, null)
+            return it.id
+        }
         return insert(Client(name = name, phone = phone, contactNotes = "", fromContact = true))
     }
 
     @Query("UPDATE clients SET phone = :phone WHERE id = :id")
     abstract suspend fun setPhone(id: Long, phone: String)
 
-    @Query("SELECT * FROM clients WHERE name = :name LIMIT 1")
+    @Query("SELECT * FROM clients WHERE name = :name AND deletedAt IS NULL LIMIT 1")
     abstract suspend fun byName(name: String): Client?
 
-    /** Smaže celou kartotéku (klientky, historii, poznámky). */
+    /** Smaže celou kartotéku (klientky, historii, poznámky), i dřív smazané klienty. */
     @Transaction
     open suspend fun clearAll() {
         deleteVisits()
@@ -155,14 +188,28 @@ abstract class ClientDao {
         deleteClients()
     }
 
-    /** Nahradí celou kartotéku obsahem importu. */
+    @Query("DELETE FROM history_visits WHERE clientId IN (SELECT id FROM clients WHERE deletedAt IS NULL)")
+    protected abstract suspend fun deleteLiveVisits()
+
+    @Query("DELETE FROM client_notes WHERE clientId IN (SELECT id FROM clients WHERE deletedAt IS NULL)")
+    protected abstract suspend fun deleteLiveNotes()
+
+    @Query("DELETE FROM clients WHERE deletedAt IS NULL")
+    protected abstract suspend fun deleteLiveClients()
+
+    /**
+     * Nahradí celou kartotéku obsahem importu. Smazaní klienti zůstanou smazaní i se svou historií, ze souboru se
+     * nevrátí. Vrací, kolik klientů se kvůli tomu přeskočilo.
+     */
     @Transaction
-    open suspend fun replaceAll(history: ImportedHistory) {
-        deleteVisits()
-        deleteNotes()
-        deleteClients()
+    open suspend fun replaceAll(history: ImportedHistory): Int {
+        deleteLiveVisits()
+        deleteLiveNotes()
+        deleteLiveClients()
+        val deleted = deleted()
+        val (skipped, clients) = history.clients.partition { c -> deleted.any { ChemKeys.samePerson(it.phone, it.name, c.phone, c.name) } }
         val ids = HashMap<String, Long>()
-        history.clients.forEach { c ->
+        clients.forEach { c ->
             val id = insert(Client(name = c.name, phone = c.phone, contactNotes = c.contactNotes, fromContact = c.fromContact))
             ids[c.key] = id
             insertNotes(
@@ -194,6 +241,7 @@ abstract class ClientDao {
                 )
             },
         )
+        return skipped.size
     }
 }
 
@@ -234,5 +282,12 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `appointments` ADD COLUMN `lowDemand` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `history_visits` ADD COLUMN `lowDemand` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/** Verze 8 → 9: smazaní klienti. */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `clients` ADD COLUMN `deletedAt` INTEGER")
     }
 }

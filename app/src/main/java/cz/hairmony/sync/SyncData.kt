@@ -16,6 +16,7 @@ import cz.hairmony.data.ClientNote
 import cz.hairmony.data.HistoryVisit
 import cz.hairmony.data.ReminderStatus
 import cz.hairmony.data.WorkHoursStore
+import cz.hairmony.data.toKey
 import cz.hairmony.eet.EetProfile
 import cz.hairmony.eet.EetSaleRow
 import cz.hairmony.eet.EetStore
@@ -32,6 +33,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * Převod dat aplikace na záznamy pro synchronizaci a zpět. Klientka je jeden záznam i s návštěvami
@@ -112,7 +116,7 @@ class SyncData(
             try {
                 when (key.kind) {
                     APPOINTMENT -> applyAppointment(appointments[key.uid], body?.let { appointment(key.uid, it) }, own)
-                    CLIENT -> applyClient(clients[key], body)
+                    CLIENT, DELETED_CLIENT -> applyClient(clients[key], body)
                     CHEMISTRY -> {
                         val start = key.uid.substringBefore('|').toLong()
                         val client = key.uid.substringAfter('|')
@@ -153,6 +157,7 @@ class SyncData(
                 failed += key
             }
         }
+        if (records.keys.any { it.kind == CLIENT || it.kind == DELETED_CLIENT }) dropReturned()
         if (hoursChanged) workHours.replaceAll(hours)
         catalog.update(prices)
         return failed
@@ -178,10 +183,37 @@ class SyncData(
     private suspend fun clientIds(): List<Pair<SyncKey, Client>> {
         val used = HashMap<String, Int>()
         return dao.clients().map { c ->
-            val base = ChemKeys.clientKey(c.phone, c.name)
+            val base = (c.deletedAt?.let { "$it|" } ?: "") + ChemKeys.clientKey(c.phone, c.name)
             val n = used.merge(base, 1, Int::plus)
-            SyncKey(CLIENT, if (n == 1) base else "$base#$n") to c
+            SyncKey(if (c.deletedAt == null) CLIENT else DELETED_CLIENT, if (n == 1) base else "$base#$n") to c
         }
+    }
+
+    /**
+     * Smazaný klient se nesmí vrátit z telefonu, který o smazání ještě nevěděl (synchronizace se zapnula až po něm)
+     * ani zůstat dvakrát, když ho smazaly oba telefony. Odstraní karty, které už mezi smazanými celé jsou.
+     */
+    private suspend fun dropReturned() {
+        val visits = dao.visits().groupBy({ it.clientId }, { it.startKey })
+        val all = dao.clients()
+        val kept = mutableListOf<Client>()
+        // Nejdřív smazané od nejstaršího, ať v každém telefonu zůstane stejná karta.
+        all.sortedWith(compareBy(nullsLast<Long>()) { it.deletedAt }).forEach { c ->
+            val copy = kept.any { d ->
+                val until = keyOf(d.deletedAt!!)
+                ChemKeys.samePerson(d.phone, d.name, c.phone, c.name) && d.contactNotes == c.contactNotes &&
+                    visits[d.id].orEmpty().containsAll(visits[c.id].orEmpty().filter { it < until })
+            }
+            if (copy) deleteCard(c.id) else if (c.deletedAt != null) kept += c
+        }
+    }
+
+    private fun keyOf(millis: Long): Long = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault()).toKey()
+
+    private suspend fun deleteCard(id: Long) {
+        dao.deleteVisitsOf(id)
+        dao.deleteNotesOf(id)
+        dao.deleteClient(id)
     }
 
     // --- Termíny ---
@@ -326,11 +358,7 @@ class SyncData(
 
     private suspend fun applyClient(local: Client?, body: JsonObject?) {
         if (body == null) {
-            local?.let {
-                dao.deleteVisitsOf(it.id)
-                dao.deleteNotesOf(it.id)
-                dao.deleteClient(it.id)
-            }
+            local?.let { deleteCard(it.id) }
             return
         }
         val client = Client(
@@ -339,6 +367,7 @@ class SyncData(
             phone = body.text("telefon"),
             contactNotes = body.text("poznamka"),
             fromContact = body.getValue("zKontaktu").jsonPrimitive.booleanOrNull ?: true,
+            deletedAt = body["smazano"]?.jsonPrimitive?.longOrNull,
         )
         fun visits(id: Long) = body.getValue("navstevy").jsonArray.map { el ->
             val o = el.jsonObject
@@ -382,6 +411,7 @@ class SyncData(
         put("telefon", c.phone)
         put("poznamka", c.contactNotes)
         put("zKontaktu", c.fromContact)
+        c.deletedAt?.let { put("smazano", it) }
         put(
             "navstevy",
             buildJsonArray {
@@ -464,6 +494,12 @@ class SyncData(
     companion object {
         const val APPOINTMENT = "termin"
         const val CLIENT = "klientka"
+
+        /**
+         * Klient smazaný z kartotéky, i s historií. Vlastní druh, ne údaj v [CLIENT]: starší verze aplikace tak uvidí
+         * obyčejné smazání karty a historii převezme po aktualizaci.
+         */
+        const val DELETED_CLIENT = "smazanyKlient"
         const val CHEMISTRY = "chemie"
         const val SETTING = "nastaveni"
         const val WORK_HOURS = "pracovniDoba"
@@ -485,7 +521,7 @@ class SyncData(
         private const val EET = "eet"
         val EET_DEVICE = SyncKey(EET, "telefon")
         val EET_PROFILE = SyncKey(EET, "provozovna")
-        private val DATA_KINDS = setOf(APPOINTMENT, CLIENT, CHEMISTRY, WORK_HOURS, CONFIG)
+        private val DATA_KINDS = setOf(APPOINTMENT, CLIENT, DELETED_CLIENT, CHEMISTRY, WORK_HOURS, CONFIG)
     }
 }
 

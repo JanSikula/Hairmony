@@ -11,6 +11,8 @@ Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 - [Pracovní doba](#pracovní-doba)
 - [SMS](#sms)
 - [Tržby (EET)](#tržby-eet)
+- [QR platba](#qr-platba)
+- [Tiskárna účtenek](#tiskárna-účtenek)
 - [Google Kalendář](#google-kalendář)
 - [Nastavení a ceník](#nastavení-a-ceník)
 - [Záloha, druhý telefon a obnova](#záloha-druhý-telefon-a-obnova)
@@ -90,12 +92,23 @@ a nastavení (ozubené kolečko).
 
 - **Kartotéka klientek (zkušebně):** historie návštěv načtená z Google Kalendáře a receptury z poznámek
   v Google Kontaktech. Ikona osoby na hlavní obrazovce → seznam klientek s hledáním → karta klientky
-  (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí). Klepnutí na naplánovaný termín otevře stejné
+  (návštěvy, co si nechala dělat, receptura ke dni, jak často chodí; počítá se samo z historie i z proběhlých termínů).
+  Klepnutí na naplánovaný termín otevře stejné
   okno jako v přehledu (chemie, SMS, úprava, zrušení). Nahoře v seznamu je klientka podle posledního hovoru,
   přetažením doleva se listuje na starší hovory (každé číslo jednou, nejvýš 50), i na čísla, která v kartotéce nejsou.
   Pro takové číslo jde rovnou založit novou kartu (jméno z kontaktů se předvyplní). Načtení v *Nastavení → Historie klientek*.
   Místo dvou souborů z Googlu jde načíst i připravený soubor kartotéky (`.json`, formát `hairmony-kartoteka`)
   s už zkontrolovaným párováním klientek a návštěv.
+- **Smazání klienta:** karta klienta → ikona koše vpravo nahoře. Aplikace napřed ukáže, co se stane:
+  - Karta zmizí ze seznamu, z nabídky u nového termínu i z hledání podle hovoru.
+  - Provedené návštěvy, chemie a poznámky zůstanou uložené pro pozdější statistiky, tržby se nemění.
+  - Budoucí termíny se zruší i v kalendáři, takže nepřijde ani SMS připomínka. Zůstanou termíny už zaplacené a termíny
+    někoho jiného na stejném čísle (třeba manželky), okno je vypíše.
+  - Kontakt v Google kontaktech zůstane, smazat ho jde jen tam. Do kartotéky se z něj klient sám nevrátí.
+
+  Smaže se i v druhém telefonu a nevrátí ho ani nové načtení historie ze souborů. **Vrácení zpět:** *Klienti* → úplně dole
+  *Smazaní klienti* → karta → *Vrátit do kartotéky* (zrušené termíny se neobnoví). Klient se vrátí i sám, když mu zapíšete nový
+  termín pod stejným jménem a číslem.
 - **Převzetí naplánovaných termínů:** po načtení historie nabídne *Nastavení → Historie klientek* převzít
   budoucí termíny ze starého kalendáře. Stanou se z nich běžné termíny aplikace (začátek a úkony zůstanou,
   konec a cena podle ceníku, SMS připomínka) a aplikace je zapíše do svého kalendáře. Soubor kartotéky
@@ -149,7 +162,8 @@ Povinnost evidovat tržby se touto verzí splnit nedá. Přepínač na ostrý pr
 - **Přehled:** ikona účtenky ukáže tržby za den nebo měsíc a součet. *Export* uloží do telefonu soubor `.csv` pro
   účetní, otevře se v Excelu. Jména klientek v něm nejsou.
 - **Účtenka:** v detailu tržby *Účtenka*. Otevře se tisk telefonu, kde jde vybrat tiskárna nebo *Uložit jako PDF*.
-  Účtenka je připravená na papír široký 58 mm.
+  Účtenka je připravená na papír široký 58 mm. S vybranou Bluetooth tiskárnou je tu tlačítko *Vytisknout účtenku*,
+  viz [Tiskárna účtenek](#tiskárna-účtenek).
 - **Bez internetu:** tržba se uloží a pošle sama, jakmile to jde. Podle zákona musí odejít do 48 hodin, telefon proto upozorní
   po 24 a 42 hodinách. Když ji úřad odmítne (třeba kvůli certifikátu), upozorní hned.
 - **Tržby nejdou smazat.** Zůstanou i po zrušení termínu, smazání termínů a obnově starší zálohy.
@@ -172,6 +186,44 @@ ho načtěte znovu.
 ukazuje. Přepíná se v *Nastavení → Tržby (EET) → Evidovat z tohoto telefonu*, předtím ale zkontrolujte, že v původním telefonu
 nic nečeká na odeslání.
 
+## QR platba
+
+![QR platba](obrazky/qr-platba.png)
+
+1. V **Nastavení → QR platba** zadejte číslo účtu i s kódem banky (třeba `123456789/0800`) nebo český IBAN. Překlep aplikace
+   většinou pozná a číslo neuloží. Tlačítkem *QR platba* tam jde ukázat zkušební kód na 1 Kč, načtěte si ho svou bankovní aplikací.
+2. Při placení klepněte na termín → *Zaevidovat tržbu*, zkontrolujte částku a klepněte na **QR platba**. Stejné tlačítko má i
+   *Tržba bez termínu*.
+3. Klient kód načte ve své bankovní aplikaci a platbu potvrdí. Částka, účet a zpráva s datem se mu vyplní samy.
+4. Zavřete kód a klepněte na **Zaevidovat**.
+
+- **Aplikace nepozná, jestli peníze přišly.** Ověřte si to ve své bance, třeba zapnutým upozorněním na příchozí platby.
+- **Okamžitá platba** dorazí během několika sekund, když ji umí obě banky. Jinak se pošle běžný převod.
+- **EET:** platba přes QR kód v salonu se eviduje stejně jako hotovost, nejpozději ve chvíli, kdy ji klient ve svém telefonu
+  potvrdí. Nečeká se, až peníze dorazí na účet. Platba na dálku (klient ji pošle až z domova) se neeviduje.
+- Kód jde ukázat i v telefonu, který tržby neeviduje.
+- Číslo účtu je součástí zálohy a přenese se i do druhého telefonu. Jméno klientky v kódu není.
+
+## Tiskárna účtenek
+
+Účtenky jdou tisknout přímo na malé Bluetooth tiskárně s papírem 58 mm, která umí příkazy ESC/POS. Připravené je to pro
+GOOJPRT PT-210. **Na skutečné tiskárně to zatím nikdo nezkoušel**, proto začněte zkušebním lístkem.
+
+1. Nabijte tiskárnu, vložte papír a zapněte ji. Termopapír tiskne jen z jedné strany; když vyjede prázdný, otočte ho.
+2. V aplikaci otevřete **Nastavení → Tiskárna účtenek** a povolte *Zařízení v okolí*.
+3. Klepněte na **Spárovat tiskárnu** a v nastavení telefonu ji vyberte (bývá pod názvem *PT-210*). PIN bývá `0000` nebo `1234`.
+4. Vraťte se do aplikace, vyberte tiskárnu v seznamu a klepněte na **Vytisknout zkoušku**.
+
+Na lístku zkontrolujte, že sedí háčky a čárky, rámeček je vidět celý, nic nechybí a QR kód jde načíst fotoaparátem.
+
+- **Účtenka:** v detailu tržby *Vytisknout účtenku*. Tlačítko *PDF a jiná tiskárna* otevře tisk telefonu jako dřív.
+- **QR platba:** v okně s kódem *Vytisknout*. Je to jen lístek k zaplacení, ne účtenka.
+- **Když tisk nejde,** aplikace napíše proč: tiskárna je vypnutá nebo daleko, je vypnuté Bluetooth, chybí povolení. Došlý papír
+  pozná jen u tiskárny, která ho umí ohlásit.
+- „Odesláno do tiskárny“ znamená, že tiskárna data převzala. Jestli je lístek celý, zkontrolujte na papíru. Tisknout jde znovu,
+  tržba se tím podruhé nezapíše.
+- Výběr platí jen pro tento telefon, na druhém telefonu ji spárujte a vyberte zvlášť.
+
 ## Google Kalendář
 
 - **Zápis do kalendáře:** termín se uloží v aplikaci a zároveň do vybraného Google Kalendáře.
@@ -184,14 +236,14 @@ nic nečeká na odeslání.
 
 ![Nastavení a ceník](obrazky/nastaveni.png)
 
-- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, tržby, hovory, záloha, historie, údržba).
+- **Nastavení:** ozubené kolečko otevře nabídku částí (ceník, pracovní doba, kalendáře, SMS, tržby, QR platba, tiskárna, hovory, záloha, historie, údržba).
   U každé je vidět, jak je nastavená; co potřebuje pozornost, je červeně.
 - **Ceník a časy úkonů v aplikaci:** *Nastavení → Ceník a časy úkonů*. U každého úkonu jde změnit název, cenu, čas práce
   (běžný i při nízké náročnosti) podle délky vlasů a působení, nebo vrátit původní hodnoty. Jde přidat i vlastní úkon, v novém
   termínu je pod *Přidat další úkon*; použitý se nemaže, jen se přestane nabízet. Změna platí pro nové termíny a pro
   termíny, které se upraví. Ostatní objednané mají dál cenu i délku, s jakou byly uložené.
 - **Pro testování:** *Nastavení → Údržba a testování* umí smazat všechny termíny (i jejich události
-  v kalendáři) a smazat kartotéku.
+  v kalendáři) a smazat kartotéku, tu i s dřív smazanými klienty.
 
 ## Záloha, druhý telefon a obnova
 

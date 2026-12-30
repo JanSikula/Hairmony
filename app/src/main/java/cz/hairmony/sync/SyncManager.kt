@@ -200,7 +200,12 @@ class SyncManager(
             val received = incoming[key]?.takeIf { key !in failed }
             state[key] = when {
                 key in failed -> mine[key] ?: return@forEach
-                received == null -> mine[key] ?: SyncRecord(SyncVersion(now, device.id), body)
+                received == null -> mine[key]?.takeIf { it.body == body }
+                    // Přijaté změny upravily i jiný záznam (karta smazaného klienta): to je nová změna.
+                    ?: SyncRecord(SyncVersion(maxOf(now, (mine[key]?.version?.at ?: 0) + 1), device.id), body)
+                // Druhý telefon poslal kartu, která je tu smazaná: smazání se pošle i jemu.
+                body == null && received.body != null && key.kind in CARDS ->
+                    SyncRecord(SyncVersion(maxOf(now, received.version.at + 1), device.id), null)
                 // Zápis si něco ponechal z telefonu (odeslaná SMS, zaevidovaná tržba): to je nová změna i pro ostatní.
                 body != null && keptLocal(key, body, received) ->
                     SyncRecord(SyncVersion(maxOf(now, received.version.at + 1), device.id), body)
@@ -301,5 +306,6 @@ class SyncManager(
         const val PHONE = "telefon-"
         const val COPY = "zaloha-"
         const val KEEP_COPIES = 30
+        val CARDS = setOf(SyncData.CLIENT, SyncData.DELETED_CLIENT)
     }
 }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 a starší: záloha Google bez označení telefonu (viz DeviceStore). -->
+<!-- Android 11 a starší: záloha Google bez označení telefonu (viz DeviceStore) a vybrané tiskárny (viz ReceiptPrinter). -->
 <full-backup-content>
     <exclude domain="sharedpref" path="sync.xml" />
+    <exclude domain="sharedpref" path="printer.xml" />
 </full-backup-content>

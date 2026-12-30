@@ -15,12 +15,14 @@ připomínky a vede kartotéku klientek s recepturami. Běží v telefonu kadeř
 - **Využití působení:** během působení barvy nabídne čas pro další klientku.
 - **SMS:** připomínka den předem v 16:00, potvrzení objednání a vlastní texty.
 - **Google Kalendář:** termíny se do něj zapisují a ostatní události v něm blokují čas.
-- **Kartotéka:** historie návštěv, receptury a chemie, načtení z Google Kalendáře a kontaktů.
+- **Kartotéka:** historie návštěv, receptury a chemie, načtení z Google Kalendáře a kontaktů, smazání klienta se zachováním historie.
 - **Hovory:** během hovoru najde klientku podle čísla a převezme úkony z minula.
 - **Chemie na období:** kolik které barvy a oxidantu bude potřeba na týden až 3 měsíce.
 - **Pracovní doba, svátky a ceník** se mění přímo v aplikaci.
 - **Tržby (EET 2.0), zatím jen zkušebně:** zaplacení termínu, storno, přehledy, export pro účetní a účtenka. Ostrý provoz je
   vypnutý, tržby jdou na testovací server Finanční správy.
+- **QR platba:** kód na přesnou částku pro bankovní aplikaci klienta, s žádostí o okamžitou platbu.
+- **Tisk účtenek** a QR kódů na Bluetooth tiskárně s papírem 58 mm, nebo přes tisk telefonu a do PDF.
 - **Záloha a synchronizace** dvou telefonů přes Google Disk, návrat ke staršímu stavu.
 
 Podrobně je vše popsané v [příručce](docs/PRIRUCKA.md).

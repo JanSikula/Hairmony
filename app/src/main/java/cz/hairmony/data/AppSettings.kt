@@ -57,6 +57,11 @@ class AppSettings(context: Context, prefs: String = "settings") {
         get() = SmsTemplates.savedOr(p.getString(K_CONFIRM_TPL, null), SmsTemplates.DEFAULT_CONFIRMATION)
         set(v) = p.edit().putString(K_CONFIRM_TPL, v).apply()
 
+    /** Účet pro QR platby („123/0800“). Prázdné = nezadaný. */
+    var paymentAccount: String
+        get() = p.getString(K_ACCOUNT, "") ?: ""
+        set(v) = p.edit().putString(K_ACCOUNT, v).apply()
+
     /** Skrytá nabídka rozpoznání klientky podle hovoru (zapnout jde dál v Nastavení). */
     var callHintHidden: Boolean
         get() = p.getBoolean(K_CALL_HINT, false)
@@ -77,7 +82,10 @@ class AppSettings(context: Context, prefs: String = "settings") {
         K_NO_DIACRITICS to withoutDiacritics.toString(),
         K_REMINDER_TPL to reminderTemplate,
         K_CONFIRM_TPL to confirmationTemplate,
-    )
+    ) + accountMap()
+
+    /** Účet se zálohuje až po zadání, aby ho telefon, kde ještě nikdy nebyl, v druhém telefonu nesmazal. */
+    private fun accountMap() = if (p.contains(K_ACCOUNT)) mapOf(K_ACCOUNT to paymentAccount) else emptyMap()
 
     fun fromMap(m: Map<String, String>) {
         m[K_PHONE]?.let { salonPhone = it }
@@ -85,6 +93,7 @@ class AppSettings(context: Context, prefs: String = "settings") {
         m[K_NO_DIACRITICS]?.let { withoutDiacritics = it.toBoolean() }
         m[K_REMINDER_TPL]?.let { reminderTemplate = it }
         m[K_CONFIRM_TPL]?.let { confirmationTemplate = it }
+        m[K_ACCOUNT]?.let { paymentAccount = it }
     }
 
     /** Kalendáře pro synchronizaci, zvlášť od [toMap] (viz `SyncData.CONFIG`). */
@@ -110,6 +119,7 @@ class AppSettings(context: Context, prefs: String = "settings") {
         const val K_NO_DIACRITICS = "withoutDiacritics"
         const val K_REMINDER_TPL = "reminderTemplate"
         const val K_CONFIRM_TPL = "confirmationTemplate"
-        val SHARED = setOf(K_PHONE, K_REMINDERS, K_NO_DIACRITICS, K_REMINDER_TPL, K_CONFIRM_TPL, K_CALENDAR_REF, K_EXTRA_REF)
+        const val K_ACCOUNT = "paymentAccount"
+        val SHARED = setOf(K_PHONE, K_REMINDERS, K_NO_DIACRITICS, K_REMINDER_TPL, K_CONFIRM_TPL, K_ACCOUNT, K_CALENDAR_REF, K_EXTRA_REF)
     }
 }

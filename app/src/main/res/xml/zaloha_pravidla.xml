@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Záloha Google a přenos do nového telefonu bez označení telefonu (viz DeviceStore). -->
+<!-- Záloha Google a přenos do nového telefonu bez označení telefonu (viz DeviceStore) a vybrané tiskárny (viz ReceiptPrinter). -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="sync.xml" />
+        <exclude domain="sharedpref" path="printer.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="sync.xml" />
+        <exclude domain="sharedpref" path="printer.xml" />
     </device-transfer>
 </data-extraction-rules>

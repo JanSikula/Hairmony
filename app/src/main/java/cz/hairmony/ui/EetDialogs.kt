@@ -41,6 +41,7 @@ import cz.hairmony.core.Money
 import cz.hairmony.core.Receipt
 import cz.hairmony.data.Appointment
 import cz.hairmony.eet.EetNotice
+import cz.hairmony.print.ReceiptImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -124,10 +125,13 @@ internal fun SaleDialog(
                 val reason = blocked
                 if (reason == null) {
                     Text("Moment…")
-                } else if (reason.isNotEmpty()) {
-                    Text(reason, color = MaterialTheme.colorScheme.error)
                 } else {
+                    // QR kód jde ukázat i z telefonu, který tržby neeviduje.
+                    if (reason.isNotEmpty()) Text(reason, color = MaterialTheme.colorScheme.error)
                     AmountField(text, if (value == null && text.isNotBlank()) "Zadejte částku, např. 660 nebo 81,60" else null, !busy) { text = it }
+                    QrPaymentButton(value, Modifier.fillMaxWidth())
+                }
+                if (reason?.isEmpty() == true) {
                     OutlinedTextField(
                         value = note,
                         onValueChange = { note = it.take(100) },
@@ -180,6 +184,8 @@ internal fun SaleDetailDialog(uid: String, onDismiss: () -> Unit) {
         value = sale?.stornoOf?.let { withContext(Dispatchers.IO) { dao.byUid(it)?.toSale() } }
     }
     var busy by remember { mutableStateOf(false) }
+    val printer by container.printer.chosen.collectAsState()
+    val print = rememberPrintJob()
     var storno by rememberSaveable(uid) { mutableStateOf(false) }
 
     val s = sale ?: return
@@ -215,13 +221,20 @@ internal fun SaleDetailDialog(uid: String, onDismiss: () -> Unit) {
                     Text("Storno ${Money.format(it.data.amount)} · ${it.date.dayLabel()}" + if (it.sent) "" else " · čeká na odeslání")
                 }
                 TestModeNote(s.environment)
+                PrintMessage(print)
             }
         },
         confirmButton = {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (printer != null) {
+                    TextButton(enabled = !print.busy, onClick = {
+                        val content = Receipt.content(s, container.eetStore.profile.receiptHeader, original?.data?.number)
+                        print.print { ReceiptImage.receipt(content) }
+                    }) { Text(if (print.busy) "Tisknu…" else "Vytisknout účtenku") }
+                }
                 TextButton(onClick = {
                     printReceipt(context, Receipt.html(s, container.eetStore.profile.receiptHeader, original?.data?.number), s.data.number)
-                }) { Text("Účtenka") }
+                }) { Text(if (printer != null) "PDF a jiná tiskárna" else "Účtenka") }
                 if (!s.sent && container.device.registersSales) {
                     TextButton(enabled = !busy, onClick = {
                         busy = true
