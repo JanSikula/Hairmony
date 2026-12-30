@@ -2,6 +2,7 @@ package cz.hairmony.sync
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import cz.hairmony.core.formatPrice
 import cz.hairmony.data.Appointment
 import cz.hairmony.data.toKey
 import cz.hairmony.eet.EetSaleRow
@@ -54,8 +55,8 @@ class PriceUpdateTest {
         assertEquals(mapOf("Letos" to 200, "Prvni" to 230, "Leden" to 230, "Ucesy" to 1020, "Neznamy" to 111), prices(a))
         assertEquals(before.map { it.copy(price = 0) }, a.all().map { it.copy(price = 0) })
         a.calendar.googleSync()
-        assertTrue(google.events.values.single { it.title.startsWith("Leden") }.description.contains("230 Kč"))
-        assertTrue(google.events.values.single { it.title.startsWith("Letos") }.description.contains("200 Kč"))
+        assertTrue(google.events.values.single { it.title.startsWith("Leden") }.description.contains(formatPrice(230)))
+        assertTrue(google.events.values.single { it.title.startsWith("Letos") }.description.contains(formatPrice(200)))
         assertEquals(5, google.events.size)
     }
 
@@ -102,6 +103,6 @@ class PriceUpdateTest {
         assertEquals(0, a.priceUpdate.runOnce(now))
         settle()
         assertEquals(prices(a), prices(b))
-        assertTrue(google.events.values.single().description.contains("230 Kč"))
+        assertTrue(google.events.values.single().description.contains(formatPrice(230)))
     }
 }
