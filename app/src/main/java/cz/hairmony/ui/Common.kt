@@ -31,7 +31,11 @@ val ActiveBlue = Color(0xFF1565C0)
 /** Filtr, který je vybraný (aktivní), je celý modrý. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun blueChipColors() = FilterChipDefaults.filterChipColors(selectedContainerColor = ActiveBlue, selectedLabelColor = Color.White)
+fun blueChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = ActiveBlue,
+    selectedLabelColor = Color.White,
+    selectedTrailingIconColor = Color.White,
+)
 
 @Composable
 fun WarningCard(text: String, action: String, onAction: () -> Unit) {

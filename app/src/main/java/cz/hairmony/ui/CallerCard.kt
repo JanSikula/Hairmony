@@ -32,7 +32,7 @@ import cz.hairmony.data.CallerClient
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Klientka podle probíhajícího hovoru nahoře na obrazovce Nový termín. */
+/** Známá klientka podle probíhajícího nebo posledního hovoru nahoře na obrazovce Nový termín. */
 @Composable
 fun CallerSection(vm: BookingViewModel) {
     val container = (LocalContext.current.applicationContext as HairmonyApp).container
@@ -69,7 +69,7 @@ fun CallerSection(vm: BookingViewModel) {
     if (chosen != null) {
         CallCard {
             Text("Termín pro", style = MaterialTheme.typography.bodySmall)
-            Text(chosen.name.ifBlank { "Nová klientka" }, style = MaterialTheme.typography.titleLarge)
+            Text(chosen.name, style = MaterialTheme.typography.titleLarge)
             ClientDetails(chosen, vm)
             Buttons {
                 chosen.takeover?.let { t ->
@@ -87,13 +87,6 @@ fun CallerSection(vm: BookingViewModel) {
     vm.callers.filter { it.number != chosen?.phone }.forEach { caller ->
         CallCard {
             Text(if (vm.callOngoing) "Probíhá hovor" else "Poslední hovor", style = MaterialTheme.typography.bodySmall)
-            if (caller.clients.isEmpty()) {
-                Text(caller.number, fontWeight = FontWeight.SemiBold)
-                Text("Číslo není v kartotéce.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = { vm.chooseCaller(CallerClient("", caller.number, null, null)) }) {
-                    Text("Nová klientka s tímto číslem")
-                }
-            }
             caller.clients.forEach { c ->
                 Text(c.name, style = MaterialTheme.typography.titleMedium)
                 ClientDetails(c, vm)
@@ -115,7 +108,7 @@ fun CallerSection(vm: BookingViewModel) {
 private fun ClientDetails(c: CallerClient, vm: BookingViewModel) {
     Text(c.phone, style = MaterialTheme.typography.bodyMedium)
     c.takeover?.let { Text(takeoverText(it, vm)) }
-    if (c.name.isNotBlank() && c.takeover == null) {
+    if (c.takeover == null) {
         Text("Zatím bez návštěvy, ze které by šly převzít úkony.", style = MaterialTheme.typography.bodySmall)
     }
     c.nextStart?.let {

@@ -3,6 +3,13 @@
 Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
 Text pod číslem verze se při vydání použije jako popis v Releases.
 
+## 1.4.0 (30. 12. 2026)
+
+- **Hledání termínu od hodiny:** vedle dne *Od* jde zvolit i hodinu. Platí pro každý nabízený den, takže *Od 14:00* ukáže
+  jen termíny, které začínají ve 14:00 nebo později.
+- **Poslední hovor u nového termínu** se nahoře ukáže jen tehdy, když volá známý klient. Neznámé číslo se nabídne až po
+  výběru času, na kartě *Nová klientka*.
+
 ## 1.3.0 (25. 12. 2026)
 
 - **QR platba:** při placení termínu i u tržby bez termínu jde klientovi ukázat QR kód na přesnou částku. Číslo účtu se
