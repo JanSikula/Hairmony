@@ -93,10 +93,13 @@ class AppointmentRepository(
         fixed to error
     }
 
+    /** Zapsal událost termínu tento telefon? */
+    fun ownsEvent(a: Appointment): Boolean = device.ownsEvent(a.calendarDevice)
+
     /** Přepíše popis události podle termínu (např. nová cena), pokud ji zapsal tento telefon. */
     fun refreshEvent(a: Appointment) {
         val event = a.calendarEventId ?: return
-        if (device.ownsEvent(a.calendarDevice)) runCatching { calendar.updateDescription(event, eventDescription(a)) }
+        if (ownsEvent(a)) runCatching { calendar.updateDescription(event, eventDescription(a)) }
     }
 
     /** Číslo události v tomto telefonu, i když ji zapsal jiný a zatím nebyla dohledaná. */

@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -29,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -43,12 +45,32 @@ import cz.hairmony.core.HairLength
 import cz.hairmony.core.PriceType
 import cz.hairmony.core.Service
 import cz.hairmony.core.ServiceForm
+import cz.hairmony.data.Recalculation
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /** Nastavení → Ceník a časy úkonů: seznam úkonů, klepnutím se úkon upraví. */
 @Composable
 internal fun PriceListSettings(onBack: () -> Unit) {
-    val store = (LocalContext.current.applicationContext as HairmonyApp).container.catalog
+    val container = (LocalContext.current.applicationContext as HairmonyApp).container
+    val store = container.catalog
+    val scope = rememberCoroutineScope()
+    var result by remember { mutableStateOf<Recalculation?>(null) }
+    var recalculating by remember { mutableStateOf(false) }
+
+    /** Přepočítá naplánované termíny. Doběhne, i když člověk mezitím odejde. [always] = výsledek ukázat i beze změny. */
+    fun recalculate(always: Boolean) {
+        recalculating = true
+        scope.launch {
+            val r = runCatching { withContext(NonCancellable + Dispatchers.IO) { container.priceUpdate.recalculate() } }
+            recalculating = false
+            r.onSuccess { if (always || it.changed > 0) result = it }
+                .onFailure { result = Recalculation(-1, emptyList()) }
+        }
+    }
     val catalog by store.flow.collectAsState()
     var editedId by rememberSaveable { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
@@ -63,10 +85,12 @@ internal fun PriceListSettings(onBack: () -> Unit) {
                 // Stejné hodnoty jako v ceníku aplikace nejsou úprava.
                 store.set(CatalogEdits.serviceKey(id), CatalogEdits.encode(s).takeIf { s != base })
                 editedId = null
+                recalculate(always = false)
             },
             onReset = {
                 store.set(CatalogEdits.serviceKey(id), null)
                 editedId = null
+                recalculate(always = false)
             },
             onBack = { editedId = null },
         )
@@ -91,13 +115,39 @@ internal fun PriceListSettings(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Text(
-                    "Hodnoty jsou pro krátké / polodlouhé / dlouhé vlasy. Klepnutím úkon upravíte. " +
-                        "Změna platí pro nové termíny, už objednané mají cenu i délku, s jakou byly uložené.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Hodnoty jsou pro krátké / polodlouhé / dlouhé vlasy. Klepnutím úkon upravíte. " +
+                            "Změna ceny nebo času se hned promítne i do naplánovaných termínů. Proběhlé a zaplacené se nemění.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    OutlinedButton(onClick = { recalculate(always = true) }, enabled = !recalculating) {
+                        Text(if (recalculating) "Přepočítávám…" else "Přepočítat naplánované termíny")
+                    }
+                }
             }
             items(catalog.services, key = { it.id }) { s -> ServiceCard(s) { editedId = s.id } }
+        }
+    }
+
+    result?.let { r ->
+        AlertDialog(
+            onDismissRequest = { result = null },
+            title = { Text("Naplánované termíny") },
+            text = { Text(recalculationText(r), Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton(onClick = { result = null }) { Text("OK") } },
+        )
+    }
+}
+
+internal fun recalculationText(r: Recalculation): String = when {
+    r.changed < 0 -> "Přepočet se nepovedl. Zkuste ho znovu tlačítkem Přepočítat naplánované termíny."
+    r.changed == 0 -> "Všechny naplánované termíny už ceníku odpovídají."
+    else -> buildString {
+        append("Přepočítané podle ceníku: ${r.changed}.")
+        if (r.conflicts.isNotEmpty()) {
+            append("\n\nTyto termíny jsou teď delší a zasahují do jiného termínu nebo mimo pracovní dobu, zkontrolujte je:")
+            r.conflicts.forEach { append("\n• ${it.start.toLocalDate().dayLabel()} ${it.start.time()}–${it.end.time()} ${it.clientName}") }
         }
     }
 }

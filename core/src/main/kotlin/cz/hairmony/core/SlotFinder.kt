@@ -149,6 +149,13 @@ class SlotFinder(
         return result.sortedBy { it.start }
     }
 
+    /** Vejde se už zapsaný termín do pracovní doby a mezi ostatní? */
+    fun isFree(booking: Booking, others: List<Booking>, blocked: List<Interval>): Boolean {
+        val date = booking.start.toLocalDate()
+        val inHours = schedule.hoursFor(date).any { booking.start >= date.atTime(it.from) && booking.end <= date.atTime(it.to) }
+        return inHours && fits(booking, others, blocked)
+    }
+
     /** Ověří, zda se termín vejde mezi ostatní. */
     fun fits(candidate: Booking, bookings: List<Booking>, blocked: List<Interval>): Boolean {
         val span = candidate.span

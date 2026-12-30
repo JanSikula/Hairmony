@@ -99,9 +99,14 @@ Přehled *Chemie na období* je také `HorizontalPager`. Stránky určuje `ChemP
   `CatalogEditsTest`). Ukládají se jen upravené položky, klíč `ukon:<id>` (celý úkon jako JSON) a `doba:<1–7>` (den v týdnu).
   Změna v `sluzby.json` se tak v telefonu projeví jen u položek, které v Nastavení nikdo nezměnil.
 - Ceny ve verzi 10 platí od 1. 1. 2027. Datum platnosti aplikace nezná, nové ceny začnou platit instalací verze.
-- **Přecenění objednaných termínů:** termín má cenu uloženou v databázi. `PriceUpdate` (testy `PriceUpdateTest`) při prvním
-  spuštění verze 1.5.2 jednou přepočítá budoucí nezaplacené termíny ode dne `VALID_FROM`, mění jen cenu a popis události.
-  Hotové přecenění si každý telefon pamatuje v `AppSettings.repricedFrom`. Při dalším zdražení se posune `VALID_FROM`.
+- **Termíny drží krok s ceníkem:** cena i fáze termínu jsou uložené v databázi, mění je `PriceUpdate` (testy `PriceUpdateTest`).
+  - `recalculate` po uložení úkonu v Nastavení přepočítá cenu i délku budoucích nezaplacených termínů. Spouští ho jen
+    telefon, kde se ceník změnil, druhý převezme hotové termíny (jinak by si navzájem přepisovaly události). Kolize
+    hlásí podle `SlotFinder.isFree`, jen ty, které vznikly přepočtem.
+  - `runOnce` při spuštění verze 1.5.2 jednou vrátí upravené ceny na ceny z `sluzby.json` (`CatalogEdits.basePrices`) a přecení
+    termíny ode dne `VALID_FROM`. Značka `cenik:platiOd` je mezi úpravami ceníku, takže se synchronizuje a druhý telefon
+    později zadané ceny nepřepíše. Přecenění si každý telefon pamatuje zvlášť (`AppSettings.repricedFrom`), protože
+    opravuje popisy svých událostí. Při dalším zdražení se posune `VALID_FROM`.
 - Klávesnici řeší `imePadding` jednou v kořeni aplikace (`MainActivity`), na obrazovkách ho nepřidávejte.
 - Ceník se za běhu mění, proto se nikde nesmí držet kopie: `container.catalog.current`, na obrazovkách `flow`.
 - Vlastní úkony mají ID `vlastni_…`. Nejdou smazat, jen skrýt (`Service.hidden`), protože na ně odkazují uložené termíny.

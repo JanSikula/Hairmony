@@ -262,10 +262,13 @@ Na lístku zkontrolujte, že sedí háčky a čárky, rámeček je vidět celý,
   U každé je vidět, jak je nastavená; co potřebuje pozornost, je červeně.
 - **Ceník a časy úkonů v aplikaci:** *Nastavení → Ceník a časy úkonů*. U každého úkonu jde změnit název, cenu, čas práce
   (běžný i při nízké náročnosti) podle délky vlasů a působení, nebo vrátit původní hodnoty. Jde přidat i vlastní úkon, v novém
-  termínu je pod *Přidat další úkon*; použitý se nemaže, jen se přestane nabízet. Změna platí pro nové termíny a pro
-  termíny, které se upraví. Ostatní objednané mají dál cenu i délku, s jakou byly uložené.
-  Výjimka je nový ceník od 1. 1. 2027 (verze 1.5.2): objednané termíny od tohoto dne se po aktualizaci jednou přecení samy,
-  zaplacené a proběhlé ne. Obnova staršího stavu ze zálohy vrátí i tehdejší ceny termínů.
+  termínu je pod *Přidat další úkon*; použitý se nemaže, jen se přestane nabízet. Změna ceny nebo času se hned
+  promítne i do naplánovaných termínů: přepočítá se cena a konec, začátek zůstane. Když se termín po prodloužení překryje
+  s jiným nebo zasáhne mimo pracovní dobu, aplikace ho vypíše, ať ho zkontrolujete. Proběhlé a zaplacené se nemění.
+  Stejný přepočet spustí i tlačítko *Přepočítat naplánované termíny*.
+- **Nový ceník od 1. 1. 2027 (verze 1.5.2):** po aktualizaci platí nové ceny u všech úkonů, i u těch dřív upravených (upravené časy
+  zůstanou), a objednané termíny od tohoto dne se přecení samy. Obnova staršího stavu ze zálohy vrátí i tehdejší ceny
+  termínů, po dalším spuštění aplikace se znovu srovnají.
 - **Pro testování:** *Nastavení → Údržba a testování* umí smazat všechny termíny (i jejich události
   v kalendáři) a smazat kartotéku, tu i s dřív smazanými klienty.
 

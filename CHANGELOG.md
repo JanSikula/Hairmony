@@ -7,10 +7,14 @@ Text pod číslem verze se při vydání použije jako popis v Releases.
 
 **Nový ceník od 1. 1. 2027.** Zdražily všechny úkony kromě regenerace / masky / stylingu, časy se nemění.
 
+- **Ceník je celý nový i tam, kde jste si ceny dřív upravili** v *Nastavení → Ceník a časy úkonů*. Upravené časy, názvy
+  a vlastní úkony zůstanou.
 - **Už objednané termíny od 1. 1. 2027 se jednou přecení** samy při prvním spuštění této verze, i v popisu události
   v kalendáři. Čas a délka zůstanou. Letošní, proběhlé a zaplacené termíny si nechají svou cenu.
-- Úkon, který si někdo dřív sám upravil v *Nastavení → Ceník a časy úkonů*, si svoji cenu nechá. Nová se
-  načte tlačítkem *Vrátit původní hodnoty* u toho úkonu.
+
+**Změna ceny nebo času v Nastavení se nově promítne i do naplánovaných termínů.** Začátek termínu se nemění. Když se po
+prodloužení překryje s jiným nebo zasáhne mimo pracovní dobu, aplikace ho vypíše ke kontrole. Přepočet jde spustit
+i tlačítkem *Přepočítat naplánované termíny*.
 
 ## 1.5.1 (30. 12. 2026)
 
