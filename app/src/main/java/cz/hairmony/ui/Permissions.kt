@@ -52,7 +52,7 @@ class PermissionRequest(val granted: Boolean, val request: () -> Unit)
 fun Context.hasPermissions(permissions: Array<String>): Boolean =
     permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
-private fun Context.findActivity(): Activity? {
+internal fun Context.findActivity(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) {
         if (c is Activity) return c

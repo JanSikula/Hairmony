@@ -2,6 +2,7 @@ package cz.hairmony.sync
 
 import androidx.room.withTransaction
 import cz.hairmony.core.ChemKeys
+import cz.hairmony.core.EetSales
 import cz.hairmony.core.SyncEngine
 import cz.hairmony.core.SyncKey
 import cz.hairmony.core.SyncRecord
@@ -15,6 +16,9 @@ import cz.hairmony.data.ClientNote
 import cz.hairmony.data.HistoryVisit
 import cz.hairmony.data.ReminderStatus
 import cz.hairmony.data.WorkHoursStore
+import cz.hairmony.eet.EetProfile
+import cz.hairmony.eet.EetSaleRow
+import cz.hairmony.eet.EetStore
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.booleanOrNull
@@ -41,6 +45,7 @@ class SyncData(
     private val workHours: WorkHoursStore,
     private val catalog: CatalogStore,
     private val device: DeviceStore,
+    private val eet: EetStore,
 ) {
     private val dao = db.sync()
 
@@ -75,6 +80,16 @@ class SyncData(
                 put("telefon", device.smsDevice)
                 put("nazev", device.smsDeviceName)
             }
+        }
+        db.eet().all().forEach { out[SyncKey(SALE, it.uid)] = saleJson(it) }
+        if (device.eetDevice.isNotEmpty()) {
+            out[EET_DEVICE] = buildJsonObject {
+                put("telefon", device.eetDevice)
+                put("nazev", device.eetDeviceName)
+            }
+        }
+        if (eet.profile != EetProfile()) {
+            out[EET_PROFILE] = buildJsonObject { eet.profile.toMap().forEach { (k, v) -> put(k, v) } }
         }
         return out
     }
@@ -122,6 +137,14 @@ class SyncData(
                         device.smsDevice = it.text("telefon")
                         device.smsDeviceName = it.text("nazev")
                     }
+                    SALE -> body?.let { applySale(sale(key.uid, it)) }
+                    EET -> body?.let {
+                        when (key) {
+                            EET_DEVICE -> device.setEetDevice(it.text("telefon"), it.text("nazev"))
+                            EET_PROFILE -> eet.profile = EetProfile.fromMap(it.mapValues { (_, v) -> v.jsonPrimitive.content })
+                            else -> failed += key
+                        }
+                    }
                     else -> failed += key
                 }
             } catch (e: IllegalArgumentException) {
@@ -137,6 +160,7 @@ class SyncData(
 
     /**
      * Nahradí data v telefonu zálohou. Záznamy, které v ní nejsou, se smažou. Volat v transakci.
+     * Výjimkou jsou tržby: ty se jen doplní, žádná nezmizí a zaevidovaná zůstane zaevidovaná.
      * [own] = false při připojení k existujícím datům, kdy události zapsal jiný telefon.
      */
     suspend fun replaceWith(target: Map<SyncKey, JsonObject>, own: Boolean) {
@@ -144,7 +168,9 @@ class SyncData(
         val version = cz.hairmony.core.SyncVersion(0, "")
         val changes = HashMap<SyncKey, SyncRecord>()
         local.keys.filter { it.kind in DATA_KINDS && it !in target }.forEach { changes[it] = SyncRecord(version, null) }
-        target.filter { (k, b) -> k != SMS_DEVICE && local[k]?.let(SyncEngine::hash) != SyncEngine.hash(b) }
+        // Nastavení EET ze zálohy se použije jen v telefonu, kde ještě žádné není. Kdo tržby eviduje, obnova nemění.
+        fun keep(k: SyncKey) = k == SMS_DEVICE || k == EET_DEVICE || (k == EET_PROFILE && k in local)
+        target.filter { (k, b) -> !keep(k) && local[k]?.let(SyncEngine::hash) != SyncEngine.hash(b) }
             .forEach { (k, b) -> changes[k] = SyncRecord(version, b) }
         apply(changes, own)
     }
@@ -234,6 +260,67 @@ class SyncData(
         createdAt = o.long("vytvoreno"),
         calendarDevice = o["udalostZapsal"]?.jsonPrimitive?.contentOrNull,
     )
+
+    // --- Tržby (EET) ---
+
+    /** Tržba se nikdy nemaže ani nevrací zpět, stav se jen doplní ([EetSales.merge]). */
+    private suspend fun applySale(remote: EetSaleRow) {
+        val local = db.eet().byUid(remote.uid)
+        if (local == null) {
+            db.eet().insert(remote)
+        } else {
+            val merged = EetSaleRow.of(EetSales.merge(local.toSale(), remote.toSale()), local.year, local.orderNo)
+            if (merged != local) db.eet().update(merged)
+        }
+    }
+
+    private fun saleJson(s: EetSaleRow) = buildJsonObject {
+        put("prostredi", s.environment)
+        put("eic", s.eic)
+        put("provozovna", s.unitId)
+        put("pokladna", s.registerId)
+        put("cislo", s.number)
+        put("rok", s.year)
+        put("poradi", s.orderNo)
+        put("cas", s.soldAt)
+        put("castkaHal", s.amount)
+        put("popis", s.label)
+        putIfNotNull("termin", s.appointmentUid)
+        putIfNotNull("stornoK", s.stornoOf)
+        put("zapsal", s.device)
+        put("pokusu", s.attempts)
+        s.lastAttemptAt?.let { put("posledniPokus", it) }
+        putIfNotNull("pok", s.pok)
+        s.acceptedAt?.let { put("zaevidovano", it) }
+        s.errorCode?.let { put("kodChyby", it) }
+        putIfNotNull("chyba", s.error)
+        putIfNotNull("varovani", s.warnings)
+    }
+
+    /** Převod přes [EetSaleRow.toSale] zároveň ověří údaje, poškozený záznam se odmítne. */
+    private fun sale(uid: String, o: JsonObject) = EetSaleRow(
+        uid = uid,
+        environment = o.text("prostredi"),
+        eic = o.text("eic"),
+        unitId = o.text("provozovna"),
+        registerId = o.text("pokladna"),
+        number = o.text("cislo"),
+        year = o.int("rok"),
+        orderNo = o.int("poradi"),
+        soldAt = o.long("cas"),
+        amount = o.long("castkaHal"),
+        label = o.text("popis"),
+        appointmentUid = o["termin"]?.jsonPrimitive?.contentOrNull,
+        stornoOf = o["stornoK"]?.jsonPrimitive?.contentOrNull,
+        device = o.text("zapsal"),
+        attempts = o.int("pokusu"),
+        lastAttemptAt = o["posledniPokus"]?.jsonPrimitive?.longOrNull,
+        pok = o["pok"]?.jsonPrimitive?.contentOrNull,
+        acceptedAt = o["zaevidovano"]?.jsonPrimitive?.longOrNull,
+        errorCode = o["kodChyby"]?.jsonPrimitive?.intOrNull,
+        error = o["chyba"]?.jsonPrimitive?.contentOrNull,
+        warnings = o["varovani"]?.jsonPrimitive?.contentOrNull,
+    ).also { it.toSale() }
 
     // --- Kartotéka ---
 
@@ -387,6 +474,17 @@ class SyncData(
          */
         const val CONFIG = "konfigurace"
         val SMS_DEVICE = SyncKey("telefon", "sms")
+
+        /** Tržby a nastavení EET. Certifikát ani heslo tu nejsou a být nesmí. */
+        const val SALE = "trzba"
+
+        /**
+         * Vlastní druh i pro telefon, který eviduje tržby: verze 1.0 bere každý záznam druhu „telefon“ jako telefon
+         * pro SMS.
+         */
+        private const val EET = "eet"
+        val EET_DEVICE = SyncKey(EET, "telefon")
+        val EET_PROFILE = SyncKey(EET, "provozovna")
         private val DATA_KINDS = setOf(APPOINTMENT, CLIENT, CHEMISTRY, WORK_HOURS, CONFIG)
     }
 }

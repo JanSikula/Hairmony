@@ -9,6 +9,7 @@ import cz.hairmony.data.MIGRATION_2_3
 import cz.hairmony.data.MIGRATION_3_4
 import cz.hairmony.data.MIGRATION_4_5
 import cz.hairmony.data.MIGRATION_5_6
+import cz.hairmony.eet.MIGRATION_7_8
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -42,7 +43,7 @@ class MigrationTest {
             db.version = 1
         }
         val db = Room.databaseBuilder(context, AppDatabase::class.java, "stara.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, migration6to7("tel1"))
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, migration6to7("tel1"), MIGRATION_7_8)
             .build()
         val list = db.appointments().all()
         val expected = LegacyUids()
@@ -51,6 +52,7 @@ class MigrationTest {
         assertEquals("tel1", list[0].calendarDevice)
         assertNull(list[1].calendarDevice)
         assertEquals("tel1", db.sync().meta("device"))
+        assertEquals(0, db.eet().all().size)
         db.close()
     }
 }

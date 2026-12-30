@@ -62,6 +62,24 @@ class DeviceStore(private val context: Context, prefs: String = "sync") {
     /** Posílá připomínky tento telefon? Bez synchronizace vždy. */
     val sendsReminders: Boolean get() = !enabled || smsDevice.isEmpty() || smsDevice == id
 
+    private val eetState = MutableStateFlow(p.getString("eetDevice", "") ?: "")
+
+    /** Telefon, který jako jediný eviduje tržby (EET). Prázdné = zatím neurčený. */
+    val eetDeviceFlow: StateFlow<String> = eetState.asStateFlow()
+    val eetDevice: String get() = eetState.value
+    val eetDeviceName: String get() = p.getString("eetDeviceName", "") ?: ""
+
+    fun setEetDevice(id: String, name: String) {
+        p.edit().putString("eetDevice", id).putString("eetDeviceName", name).apply()
+        eetState.value = id
+    }
+
+    /**
+     * Eviduje tržby tento telefon? Na rozdíl od připomínek musí být vždy výslovně určený, i bez synchronizace,
+     * aby tržba neodešla ze dvou telefonů.
+     */
+    val registersSales: Boolean get() = eetDevice == id
+
     /** Smí tento telefon zapisovat a opravovat událost, kterou zapsal telefon [owner]? */
     fun ownsEvent(owner: String?): Boolean = !enabled || owner == id || (owner == null && sendsReminders)
 }

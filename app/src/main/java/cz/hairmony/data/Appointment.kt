@@ -14,6 +14,8 @@ import cz.hairmony.core.Booking
 import cz.hairmony.core.HairLength
 import cz.hairmony.core.Phase
 import cz.hairmony.core.VisitItem
+import cz.hairmony.eet.EetDao
+import cz.hairmony.eet.EetSaleRow
 import cz.hairmony.sync.PendingEventDelete
 import cz.hairmony.sync.SyncDao
 import cz.hairmony.sync.SyncMarkRow
@@ -80,6 +82,8 @@ fun decodeItems(text: String): List<VisitItem> = text.split(';').filter { it.isN
     VisitItem(p[0], p.getOrNull(1)?.toIntOrNull() ?: 1, p.getOrNull(2)?.toIntOrNull())
 }
 
+data class AppointmentName(val uid: String, val clientName: String)
+
 @Dao
 interface AppointmentDao {
     @Query("SELECT * FROM appointments WHERE startKey >= :fromKey ORDER BY startKey")
@@ -93,6 +97,10 @@ interface AppointmentDao {
 
     @Query("SELECT * FROM appointments WHERE phone = :phone ORDER BY startKey DESC")
     suspend fun forPhone(phone: String): List<Appointment>
+
+    /** Jména klientek k tržbám v přehledu. */
+    @Query("SELECT uid, clientName FROM appointments WHERE uid IN (:uids)")
+    suspend fun names(uids: List<String>): List<AppointmentName>
 
     @Query("SELECT * FROM appointments WHERE id = :id")
     suspend fun byId(id: Long): Appointment?
@@ -131,9 +139,9 @@ interface AppointmentDao {
 @Database(
     entities = [
         Appointment::class, Client::class, HistoryVisit::class, ClientNote::class, ChemistryRow::class,
-        SyncMarkRow::class, SyncMeta::class, PendingEventDelete::class,
+        SyncMarkRow::class, SyncMeta::class, PendingEventDelete::class, EetSaleRow::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -141,4 +149,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun clients(): ClientDao
     abstract fun chemistry(): ChemistryDao
     abstract fun sync(): SyncDao
+    abstract fun eet(): EetDao
 }

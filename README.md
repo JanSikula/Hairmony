@@ -19,6 +19,8 @@ připomínky a vede kartotéku klientek s recepturami. Běží v telefonu kadeř
 - **Hovory:** během hovoru najde klientku podle čísla a převezme úkony z minula.
 - **Chemie na období:** kolik které barvy a oxidantu bude potřeba na týden až 3 měsíce.
 - **Pracovní doba, svátky a ceník** se mění přímo v aplikaci.
+- **Tržby (EET 2.0), zatím jen zkušebně:** zaplacení termínu, storno, přehledy, export pro účetní a účtenka. Ostrý provoz je
+  vypnutý, tržby jdou na testovací server Finanční správy.
 - **Záloha a synchronizace** dvou telefonů přes Google Disk, návrat ke staršímu stavu.
 
 Podrobně je vše popsané v [příručce](docs/PRIRUCKA.md).
@@ -54,7 +56,7 @@ tohoto repozitáře.
 
 Aplikaci vyvíjí AI (Claude Code) podle slovního zadání, ručně se neprogramuje. Podrobnosti jsou v [docs/VYVOJ.md](docs/VYVOJ.md).
 
-- `core/` – čistá logika bez Androidu: ceník, výpočet ceny, hledání termínů, pravidla SMS, slučování změn. Má testy.
+- `core/` – čistá logika bez Androidu: ceník, výpočet ceny, hledání termínů, pravidla SMS, zprávy EET, slučování změn. Má testy.
 - `app/` – Android aplikace (Kotlin, Jetpack Compose, Room, WorkManager).
 - `.github/workflows/build.yml` – testy, sestavení APK a vydání v Releases.
 

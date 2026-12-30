@@ -39,12 +39,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -66,6 +68,7 @@ enum class SettingsSection(val title: String) {
     WEEK_HOURS("Výchozí pracovní doba"),
     CALENDARS("Kalendáře"),
     SMS("SMS připomínky a texty"),
+    EET("Tržby (EET)"),
     CALLS("Klientka podle hovoru"),
     BACKUP("Záloha a synchronizace"),
     HISTORY("Historie klientek"),
@@ -87,6 +90,7 @@ fun SettingsScreen(initial: SettingsSection?, onBack: () -> Unit) {
         SettingsSection.WEEK_HOURS -> SettingsPage(section, ::back) { WeekHoursSettings() }
         SettingsSection.CALENDARS -> SettingsPage(section, ::back) { CalendarSettings() }
         SettingsSection.SMS -> SettingsPage(section, ::back) { SmsSettings() }
+        SettingsSection.EET -> SettingsPage(section, ::back) { EetSettings() }
         SettingsSection.CALLS -> SettingsPage(section, ::back) { CallSettings() }
         SettingsSection.BACKUP -> SettingsPage(section, ::back) { BackupSettings() }
         SettingsSection.HISTORY -> SettingsPage(section, ::back) { HistorySettings() }
@@ -143,6 +147,10 @@ private fun SettingsMenu(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) 
         runCatching { container.calendar.writableCalendars().firstOrNull { it.id == settings.calendarId }?.name }.getOrNull()
     }
 
+    val eetDevice by container.device.eetDeviceFlow.collectAsState()
+    val eetProfile by container.eetStore.flow.collectAsState()
+    val eetProblem by produceState<String?>(null, eetDevice, eetProfile) { value = withContext(Dispatchers.IO) { container.eet.notReady() } }
+
     /** Text pod názvem části a jestli jde o upozornění. */
     fun state(s: SettingsSection): Pair<String, Boolean> = when (s) {
         SettingsSection.PRICES -> "Ceny, délka práce a působení" to false
@@ -158,6 +166,11 @@ private fun SettingsMenu(onBack: () -> Unit, onOpen: (SettingsSection) -> Unit) 
             !smsOk -> "Chybí povolení posílat SMS" to true
             !settings.remindersEnabled -> "Automatické připomínky jsou vypnuté" to false
             else -> "Připomínka den předem v ${container.reminders.reminderTime}" to false
+        }
+        SettingsSection.EET -> when {
+            eetDevice.isEmpty() -> "Nenastaveno" to false
+            eetDevice != container.device.id -> "Eviduje telefon ${container.device.eetDeviceName}" to false
+            else -> eetProblem?.let { it to true } ?: ("${eetProfile.environment.label} provoz" to false)
         }
         SettingsSection.CALLS -> (if (callsOk) "Povoleno" else "Nepovoleno") to false
         SettingsSection.BACKUP -> when {
@@ -197,12 +210,14 @@ private fun SettingsSection.icon(): Painter {
         SettingsSection.WEEK_HOURS -> null
         SettingsSection.CALENDARS -> Icons.Default.DateRange
         SettingsSection.SMS -> Icons.Default.Email
+        SettingsSection.EET -> null
         SettingsSection.CALLS -> Icons.Default.Call
         SettingsSection.BACKUP -> Icons.Default.Refresh
         SettingsSection.HISTORY -> Icons.Default.Person
         SettingsSection.MAINTENANCE -> Icons.Default.Build
     }
-    return vector()?.let { rememberVectorPainter(it) } ?: painterResource(R.drawable.ic_clock)
+    return vector()?.let { rememberVectorPainter(it) }
+        ?: painterResource(if (this == SettingsSection.EET) R.drawable.ic_receipt else R.drawable.ic_clock)
 }
 
 // --- Společné části ---
@@ -255,12 +270,12 @@ internal fun ConfirmDialog(title: String, text: String, confirm: String, onDismi
 }
 
 @Composable
-internal fun RadioRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
+internal fun RadioRow(title: String, subtitle: String?, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().selectable(selected = selected, onClick = onClick).padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f).selectable(selected = selected, enabled = enabled, onClick = onClick).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
         Column(Modifier.padding(start = 8.dp)) {
             Text(title)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

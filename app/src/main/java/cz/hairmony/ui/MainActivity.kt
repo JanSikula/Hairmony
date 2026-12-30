@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -41,13 +45,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             HairmonyTheme {
-                HairmonyRoot()
+                // Klávesnice zmenší celou obrazovku, takže nezakryje psané pole. Platí pro všechny obrazovky.
+                Box(Modifier.fillMaxSize().imePadding()) { HairmonyRoot() }
             }
         }
     }
 }
 
-enum class Screen { HOME, NEW, SLOTS, PICK_CLIENT, SETTINGS, CLIENTS, CLIENT, CHEM_EDIT, CHEM_PLAN, WORK_HOURS }
+enum class Screen { HOME, NEW, SLOTS, PICK_CLIENT, SETTINGS, CLIENTS, CLIENT, CHEM_EDIT, CHEM_PLAN, WORK_HOURS, SALES, PAY }
 
 @Composable
 fun HairmonyRoot() {
@@ -73,6 +78,11 @@ fun HairmonyRoot() {
         bookingReturn = screen
         screen = Screen.NEW
     }
+    fun openPay(a: Appointment) {
+        booking.startPay(a)
+        bookingReturn = screen
+        screen = Screen.PAY
+    }
     // Hledání a listování hovory v seznamu klientek přežije otevření karty, návratem na přehled se zahodí.
     val saved = rememberSaveableStateHolder()
     LaunchedEffect(screen) { if (screen == Screen.HOME) saved.removeState(Screen.CLIENTS) }
@@ -84,7 +94,7 @@ fun HairmonyRoot() {
 
     BackHandler(enabled = screen != Screen.HOME) {
         screen = when (screen) {
-            Screen.NEW -> bookingReturn
+            Screen.NEW, Screen.PAY -> bookingReturn
             Screen.SLOTS -> Screen.NEW
             Screen.PICK_CLIENT -> Screen.SLOTS
             Screen.CLIENT -> Screen.CLIENTS
@@ -103,12 +113,14 @@ fun HairmonyRoot() {
             onSettings = ::openSettings,
             onClients = { screen = Screen.CLIENTS },
             onEdit = ::openEdit,
+            onPay = ::openPay,
             onChemistry = ::openChemistry,
             onChemPlan = {
                 chemPlanVisit++
                 screen = Screen.CHEM_PLAN
             },
             onWorkHours = { screen = Screen.WORK_HOURS },
+            onSales = { screen = Screen.SALES },
             home = home,
         )
         Screen.NEW -> NewBookingScreen(
@@ -146,6 +158,7 @@ fun HairmonyRoot() {
             onBack = { screen = Screen.CLIENTS },
             onChemistry = ::openChemistry,
             onEdit = ::openEdit,
+            onPay = ::openPay,
         )
         Screen.CHEM_EDIT -> {
             val t = chemTarget
@@ -153,5 +166,7 @@ fun HairmonyRoot() {
         }
         Screen.CHEM_PLAN -> ChemistryPlanScreen(chemPlan, onBack = { screen = Screen.HOME }, onOpen = ::openChemistry)
         Screen.WORK_HOURS -> WorkHoursScreen(onBack = { screen = Screen.HOME })
+        Screen.PAY -> PaymentScreen(booking, onDone = { screen = bookingReturn })
+        Screen.SALES -> EetScreen(onBack = { screen = Screen.HOME })
     }
 }
