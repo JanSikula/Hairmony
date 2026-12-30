@@ -3,6 +3,11 @@
 Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
 Text pod číslem verze se při vydání použije jako popis v Releases.
 
+## 1.5.1 (30. 12. 2026)
+
+Lístky z Bluetooth tiskárny mají na konci dva prázdné řádky navíc, aby šly odtrhnout pod posledním řádkem bez ručního
+posouvání papíru. Platí pro účtenku, QR platbu i zkušební lístek.
+
 ## 1.5.0 (30. 12. 2026)
 
 **Statistiky** v *Nastavení → Statistiky*, po měsících a za rok:

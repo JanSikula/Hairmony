@@ -359,13 +359,15 @@ Kód: `core/.../QrPayment.kt` (číslo účtu, text platby, matice QR kódu, tes
 
 Kód: `core/.../EscPos.kt` (příkazy a posílání, testy `EscPosTest`), `app/.../print/ReceiptImage.kt` (kreslení lístků),
 `ReceiptPrinter.kt` (spojení, výběr, hlášky, testy `ReceiptPrinterTest`), `ui/PrinterSettings.kt`. Cílová tiskárna je GOOJPRT PT-210:
-384 bodů na řádek, 203 DPI, ESC/POS. **Na skutečném kuse zatím neověřeno.**
+384 bodů na řádek, 203 DPI, ESC/POS. Majitel na ní tiskne.
 
 - **Obsah účtenky** je společný v `Receipt.content`, používá ho HTML pro tisk systému i obrázek pro tiskárnu. Nový údaj přidejte tam
   a do obou vzhledů.
 - **Všechno se tiskne jako obrázek** (`GS v 0`, pruhy po 64 řádcích), i text a QR kód. Nezáleží tak na znakové sadě tiskárny.
 - **Tempo:** 256 bajtů a 20 ms pauza, tedy pomaleji, než tiskárna tiskne. Tiskárna neumí posílání zastavit, při zaplněné paměti by
   kus chyběl. Když na papíru části chybí, zvyšte `EscPosSender.CHUNK_MS`.
+- **Konec lístku:** dva prázdné řádky (`ReceiptImage.TEAR_SPACE`) jsou přímo v obrázku a za ním jde ještě posun `EscPos.FEED`. Když se
+  lístek trhá v textu nebo zbývá moc papíru, upravte `TEAR_SPACE` (8 bodů = 1 mm).
 - **Papír** se zjišťuje dotazem `DLE EOT 4`. Když tiskárna do 0,4 s neodpoví, tiskne se dál.
 - **Spojení** je klasické Bluetooth, profil SPP, nejdřív šifrované a pak bez šifrování. Páruje se v nastavení telefonu, aplikace
   zařízení nehledá, proto nepotřebuje polohu ani `BLUETOOTH_SCAN`. BLE se nepoužívá.

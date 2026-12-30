@@ -149,6 +149,21 @@ class ReceiptPrinterTest {
         save("qr-platba", image)
     }
 
+    @Test
+    fun `kazdy listek konci dvema prazdnymi radky`() {
+        val date = LocalDate.of(2027, 1, 15)
+        val account = CzechAccount.parse("19-2000145399/0800")!!
+        listOf(
+            ReceiptImage.receipt(Receipt.content(sale, header, null)),
+            ReceiptImage.receipt(Receipt.content(sale.copy(pok = null), header, null)),
+            ReceiptImage.payment(QrPayment.code(account, 100, date), 100, account.label, date),
+            ReceiptImage.testPage(),
+        ).forEach { image ->
+            val empty = (image.height - 1 downTo 0).takeWhile { y -> image.rows(y, 1).all { it == 0.toByte() } }.size
+            assertTrue("prázdných bodů $empty", empty >= ReceiptImage.TEAR_SPACE)
+        }
+    }
+
     private fun blackColumns(image: MonoImage): Set<Int> {
         val rows = image.rows(0, image.height)
         return rows.indices.flatMap { i ->

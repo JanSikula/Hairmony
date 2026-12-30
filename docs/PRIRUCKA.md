@@ -212,7 +212,7 @@ nic nečeká na odeslání.
 ## Tiskárna účtenek
 
 Účtenky jdou tisknout přímo na malé Bluetooth tiskárně s papírem 58 mm, která umí příkazy ESC/POS. Připravené je to pro
-GOOJPRT PT-210. **Na skutečné tiskárně to zatím nikdo nezkoušel**, proto začněte zkušebním lístkem.
+GOOJPRT PT-210. Začněte zkušebním lístkem. Na konci každého lístku jsou dva prázdné řádky navíc, aby šel dobře odtrhnout.
 
 1. Nabijte tiskárnu, vložte papír a zapněte ji. Termopapír tiskne jen z jedné strany; když vyjede prázdný, otočte ho.
 2. V aplikaci otevřete **Nastavení → Tiskárna účtenek** a povolte *Zařízení v okolí*.

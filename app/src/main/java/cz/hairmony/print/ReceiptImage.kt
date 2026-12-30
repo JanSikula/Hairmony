@@ -81,6 +81,12 @@ object ReceiptImage {
     /** Bodů na milimetr papíru. */
     internal const val MM = 8
 
+    /**
+     * Dva prázdné řádky na konci každého lístku, aby šel odtrhnout pod posledním řádkem. Jsou součástí obrázku, takže papír
+     * posunou na každé tiskárně, i kdyby příkaz k posunu ([EscPos.FEED]) brala jinak.
+     */
+    internal const val TEAR_SPACE = 2 * 30
+
     // Velikosti písma v bodech tiskárny: 9, 11, 12 a 8 typografických bodů při 203 DPI.
     internal const val BODY = 25f
     internal const val NAME = 31f
@@ -160,7 +166,7 @@ internal class PaperPage {
     }
 
     fun draw(): MonoImage {
-        gap(ReceiptImage.MM)
+        gap(ReceiptImage.MM + ReceiptImage.TEAR_SPACE)
         val height = blocks.sumOf { it.height }
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
