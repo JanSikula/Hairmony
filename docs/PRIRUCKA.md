@@ -1,6 +1,6 @@
 # Příručka k aplikaci Hairmony
 
-Popis všech funkcí verze 1.1. Instalace a první nastavení jsou v [README](../README.md#instalace-do-telefonu).
+Popis všech funkcí verze 1.5. Instalace a první nastavení jsou v [README](../README.md#instalace-do-telefonu).
 Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 
 - [Přehled termínů](#přehled-termínů)
@@ -13,6 +13,7 @@ Obrázky obsahují smyšlené klientky, barvy se řídí nastavením telefonu.
 - [Tržby (EET)](#tržby-eet)
 - [QR platba](#qr-platba)
 - [Tiskárna účtenek](#tiskárna-účtenek)
+- [Statistiky](#statistiky)
 - [Google Kalendář](#google-kalendář)
 - [Nastavení a ceník](#nastavení-a-ceník)
 - [Záloha, druhý telefon a obnova](#záloha-druhý-telefon-a-obnova)
@@ -223,6 +224,23 @@ Na lístku zkontrolujte, že sedí háčky a čárky, rámeček je vidět celý,
 - „Odesláno do tiskárny“ znamená, že tiskárna data převzala. Jestli je lístek celý, zkontrolujte na papíru. Tisknout jde znovu,
   tržba se tím podruhé nezapíše.
 - Výběr platí jen pro tento telefon, na druhém telefonu ji spárujte a vyberte zvlášť.
+
+## Statistiky
+
+*Nastavení → Statistiky*. Nahoře se přepíná *Měsíc* a *Rok*, šipkami se přechází na jiné období.
+
+- **Hodiny na klientech:** čas s klienty v salonu i s působením. Když je jeden klient v působení a zároveň se pracuje na
+  druhém, počítá se ten čas jednou. *Práce bez působení* je součet samotné práce. U období s barvením nebo melírem ze starého
+  kalendáře chybí, protože v něm působení zapsané není.
+- **Návštěvy a různí klienti** za období. Smazaní klienti se počítají dál.
+- **Druhy úkonů:** kolikrát se dělal střih, barvení, melír a další, pod nimi jednotlivé úkony z ceníku. Barevný melír je jeden
+  úkon bez ohledu na počet alobalů. Starý kalendář znal jen hlavní úkony, mytí a foukaná po střihu nebo barvení v něm nejsou.
+- **Rok** má dole i jednotlivé měsíce, klepnutím se měsíc otevře.
+- **Co se počítá:** termíny z aplikace a návštěvy z kartotéky, které už začaly. Objednané termíny jsou jen v řádku
+  *Ještě objednáno*. Když klient nepřišel, termín zrušte, jinak se počítá jako návštěva. Události zapsané jen v Google Kalendáři
+  se nepočítají.
+- **Export do tabulky:** tlačítko *Export* vpravo nahoře uloží zobrazený rok jako `.xlsx` pro Excel nebo Google Tabulky.
+  Má tři listy: měsíce, úkony po měsících a srovnání všech let. Jména klientů v něm nejsou.
 
 ## Google Kalendář
 

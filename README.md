@@ -18,6 +18,7 @@ připomínky a vede kartotéku klientek s recepturami. Běží v telefonu kadeř
 - **Kartotéka:** historie návštěv, receptury a chemie, načtení z Google Kalendáře a kontaktů, smazání klienta se zachováním historie.
 - **Hovory:** během hovoru najde klientku podle čísla a převezme úkony z minula.
 - **Chemie na období:** kolik které barvy a oxidantu bude potřeba na týden až 3 měsíce.
+- **Statistiky** po měsících a za rok: hodiny na klientech a druhy úkonů, export do tabulky.
 - **Pracovní doba, svátky a ceník** se mění přímo v aplikaci.
 - **Tržby (EET 2.0), zatím jen zkušebně:** zaplacení termínu, storno, přehledy, export pro účetní a účtenka. Ostrý provoz je
   vypnutý, tržby jdou na testovací server Finanční správy.

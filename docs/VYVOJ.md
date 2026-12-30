@@ -273,8 +273,8 @@ klienta i souhrny v seznamu (`ClientCards.summaries`). Interval návštěv poč�
 `ClientCards.delete` kartu jen označí (`Client.deletedAt`, DB verze 9, `MIGRATION_8_9`) a zruší budoucí termíny přes
 `AppointmentRepository.cancel`. Testy `DeleteClientTest`.
 
-- Dotazy v `ClientDao` vracejí jen živé karty, kromě `byId`, `withPhone`, `count` a `deleted`. Budoucí statistiky mají smazané
-  klienty počítat: jejich návštěvy jsou dál v `history_visits` a minulé termíny v `appointments`.
+- Dotazy v `ClientDao` vracejí jen živé karty, kromě `byId`, `withPhone`, `count` a `deleted`. Statistiky smazané
+  klienty počítají: jejich návštěvy jsou dál v `history_visits` a minulé termíny v `appointments`.
 - Kdo je kdo, určuje `ChemKeys.samePerson` (jméno i telefon). Samotný telefon nestačí, sdílí ho rodina.
 - **Synchronizace:** smazaný klient je vlastní druh záznamu `smazanyKlient` s celou kartou, záznam `klientka` zmizí. Verze před
   1.3.0 tak kartu prostě smaže a historii převezme po aktualizaci. `SyncData.dropReturned` odstraní kartu, kterou poslal telefon,
@@ -368,6 +368,18 @@ Kód: `core/.../EscPos.kt` (příkazy a posílání, testy `EscPosTest`), `app/.
 - **Vybraná tiskárna** je v předvolbách `printer`, které se nezálohují ani nesynchronizují.
 - Náhledy lístků uloží `NAHLEDY=/složka ./gradlew :app:testDebugUnitTest --tests '*ReceiptPrinterTest'`.
 
+## Statistiky
+
+Kód: `core/.../Statistics.kt` (výpočet), `StatisticsExport.kt` (obsah sešitu), `Xlsx.kt` (zápis `.xlsx` bez knihovny), testy
+`StatisticsTest`. Data načítá `data/StatisticsLoader.kt` (test `StatisticsLoaderTest`), obrazovka `ui/StatisticsScreen.kt`.
+
+- Nic se neukládá, vše se počítá při otevření z `appointments` a `history_visits`. Stejný klient a začátek v obou = jedna
+  návštěva, platí termín z aplikace. Hotové je to, co už začalo.
+- Hodiny jsou sjednocení návštěv v čase (`Statistics.coveredMinutes`), překryv se počítá jednou.
+- Práce bez působení je součet fází `W`. U návštěv z kartotéky s barvením nebo melírem se neví (`null`), pak chybí za celé
+  období. Odhad „délka bez působení z ceníku“ vycházel na skutečných datech i delší než čas v salonu, proto tu není.
+- Druhy úkonů určuje `ServiceGroup`. Nový úkon v `sluzby.json` je potřeba zařadit, hlídá to test. Vlastní úkony jsou *Ostatní*.
+
 ## Záloha a synchronizace mezi telefony
 
 Kód: `core/.../Sync.kt` (slučování, testy `SyncTest`), `app/.../sync/` (testy v `app/src/test/.../sync/`,
@@ -426,7 +438,7 @@ přes které nepůjde další aktualizace.
 - V aplikaci nejde měnit pravidla (překryv v působení, koeficient barvení s melírem, čas připomínky, balíčky), jsou v `sluzby.json`.
 - Karta klientky jde založit a jde u ní zapsat chemie. Upravit v ní jméno, poznámky nebo starší návštěvy zatím nejde.
 - Tržby (EET) běží jen proti testovacímu prostředí.
-- Nápady ze zadání, které hotové nejsou: statistiky, sklad s fotkou regálu.
+- Nápady ze zadání, které hotové nejsou: sklad s fotkou regálu.
 
 ## Barvení s melírem a pořadí úkonů
 
