@@ -67,6 +67,11 @@ class AppSettings(context: Context, prefs: String = "settings") {
         get() = p.getBoolean(K_CALL_HINT, false)
         set(v) = p.edit().putBoolean(K_CALL_HINT, v).apply()
 
+    /** Den platnosti ceníku, na který už se objednané termíny přecenily ([PriceUpdate]). Platí jen v tomto telefonu. */
+    var repricedFrom: String
+        get() = p.getString(K_REPRICED, "") ?: ""
+        set(v) = p.edit().putString(K_REPRICED, v).apply()
+
     // Předvolby drží posluchače jen slabě, proto odkaz.
     private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
@@ -114,6 +119,7 @@ class AppSettings(context: Context, prefs: String = "settings") {
         const val K_CALENDAR_REF = "calendarRef"
         const val K_EXTRA_REF = "extraCalendarRef"
         const val K_CALL_HINT = "callHintHidden"
+        const val K_REPRICED = "repricedFrom"
         const val K_PHONE = "salonPhone"
         const val K_REMINDERS = "remindersEnabled"
         const val K_NO_DIACRITICS = "withoutDiacritics"

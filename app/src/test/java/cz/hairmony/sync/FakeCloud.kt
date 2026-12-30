@@ -9,6 +9,7 @@ import cz.hairmony.data.AppointmentRepository
 import cz.hairmony.data.CalendarRepository
 import cz.hairmony.data.CatalogStore
 import cz.hairmony.data.ClientCards
+import cz.hairmony.data.PriceUpdate
 import cz.hairmony.data.WorkHoursStore
 import cz.hairmony.eet.EetStore
 import java.io.IOException
@@ -120,6 +121,8 @@ class FakePhone(context: Context, name: String, val cloud: FakeCloud, google: Fa
         sync.changed { }
         return sync.sync()
     }
+
+    val priceUpdate = PriceUpdate(db.appointments(), db.eet(), appointments, settings) { catalog.current }
 
     suspend fun all(): List<Appointment> = db.appointments().all()
 }

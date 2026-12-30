@@ -7,7 +7,8 @@ Text pod číslem verze se při vydání použije jako popis v Releases.
 
 **Nový ceník od 1. 1. 2027.** Zdražily všechny úkony kromě regenerace / masky / stylingu, časy se nemění.
 
-- Už objednané termíny mají dál cenu, s jakou byly uložené. Novou dostanou, když se termín upraví.
+- **Už objednané termíny od 1. 1. 2027 se jednou přecení** samy při prvním spuštění této verze, i v popisu události
+  v kalendáři. Čas a délka zůstanou. Letošní, proběhlé a zaplacené termíny si nechají svou cenu.
 - Úkon, který si někdo dřív sám upravil v *Nastavení → Ceník a časy úkonů*, si svoji cenu nechá. Nová se
   načte tlačítkem *Vrátit původní hodnoty* u toho úkonu.
 

@@ -98,8 +98,10 @@ Přehled *Chemie na období* je také `HorizontalPager`. Stránky určuje `ChemP
 - **Ceník** drží `CatalogStore`: základ ze `sluzby.json` a přes něj úpravy z Nastavení (`CatalogEdits` v core, testy
   `CatalogEditsTest`). Ukládají se jen upravené položky, klíč `ukon:<id>` (celý úkon jako JSON) a `doba:<1–7>` (den v týdnu).
   Změna v `sluzby.json` se tak v telefonu projeví jen u položek, které v Nastavení nikdo nezměnil.
-- Ceny ve verzi 10 platí od 1. 1. 2027. Datum platnosti aplikace nezná, nové ceny začnou platit instalací verze. Uložené
-  termíny mají cenu v databázi a nepřepočítají se.
+- Ceny ve verzi 10 platí od 1. 1. 2027. Datum platnosti aplikace nezná, nové ceny začnou platit instalací verze.
+- **Přecenění objednaných termínů:** termín má cenu uloženou v databázi. `PriceUpdate` (testy `PriceUpdateTest`) při prvním
+  spuštění verze 1.5.2 jednou přepočítá budoucí nezaplacené termíny ode dne `VALID_FROM`, mění jen cenu a popis události.
+  Hotové přecenění si každý telefon pamatuje v `AppSettings.repricedFrom`. Při dalším zdražení se posune `VALID_FROM`.
 - Klávesnici řeší `imePadding` jednou v kořeni aplikace (`MainActivity`), na obrazovkách ho nepřidávejte.
 - Ceník se za běhu mění, proto se nikde nesmí držet kopie: `container.catalog.current`, na obrazovkách `flow`.
 - Vlastní úkony mají ID `vlastni_…`. Nejdou smazat, jen skrýt (`Service.hidden`), protože na ně odkazují uložené termíny.

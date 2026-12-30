@@ -121,6 +121,10 @@ interface AppointmentDao {
     @Update
     suspend fun update(a: Appointment)
 
+    /** Mění jen cenu, a to jen když se úkony ani délka vlasů mezitím neupravily. Vrací počet změněných. */
+    @Query("UPDATE appointments SET price = :price WHERE id = :id AND items = :items AND hairLength = :hairLength")
+    suspend fun setPrice(id: Long, price: Int, items: String, hairLength: String): Int
+
     /** Mění jen údaje o události, souběžná úprava termínu se nepřepíše. */
     @Query("UPDATE appointments SET calendarEventId = :eventId, calendarDevice = :device WHERE id = :id")
     suspend fun setEvent(id: Long, eventId: Long?, device: String?)
