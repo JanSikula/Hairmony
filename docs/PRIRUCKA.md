@@ -264,6 +264,7 @@ Na lístku zkontrolujte, že sedí háčky a čárky, rámeček je vidět celý,
   (běžný i při nízké náročnosti) podle délky vlasů a působení, nebo vrátit původní hodnoty. Jde přidat i vlastní úkon, v novém
   termínu je pod *Přidat další úkon*; použitý se nemaže, jen se přestane nabízet. Změna platí pro nové termíny a pro
   termíny, které se upraví. Ostatní objednané mají dál cenu i délku, s jakou byly uložené.
+  Stejně se chová i nový ceník, který přijde s aktualizací aplikace (naposledy od 1. 1. 2027).
 - **Pro testování:** *Nastavení → Údržba a testování* umí smazat všechny termíny (i jejich události
   v kalendáři) a smazat kartotéku, tu i s dřív smazanými klienty.
 

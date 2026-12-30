@@ -38,7 +38,7 @@ class CatalogParserTest {
     fun `hodinova sazba`() {
         val uces = c.service("spolecensky_uces")
         assertEquals(PriceType.HOURLY, uces.priceType)
-        assertEquals(480, uces.hourlyRate)
+        assertEquals(600, uces.hourlyRate)
     }
 
     @Test

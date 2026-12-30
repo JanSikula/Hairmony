@@ -40,9 +40,9 @@ class CatalogEditsTest {
 
     @Test
     fun `hodinova sazba jde zmenit`() {
-        val s = form("spolecensky_uces").copy(hourlyRate = "600").toService(base.service("spolecensky_uces"))
+        val s = form("spolecensky_uces").copy(hourlyRate = "640").toService(base.service("spolecensky_uces"))
         val catalog = CatalogEdits.apply(base, mapOf(edited(s)))
-        assertEquals(300, PriceCalculator(catalog).calculate(listOf(VisitItem(s.id, minutes = 30)), HairLength.LONG).totalPrice)
+        assertEquals(320, PriceCalculator(catalog).calculate(listOf(VisitItem(s.id, minutes = 30)), HairLength.LONG).totalPrice)
     }
 
     @Test

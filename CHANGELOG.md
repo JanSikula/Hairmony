@@ -3,6 +3,14 @@
 Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
 Text pod číslem verze se při vydání použije jako popis v Releases.
 
+## 1.5.2 (1. 1. 2027)
+
+**Nový ceník od 1. 1. 2027.** Zdražily všechny úkony kromě regenerace / masky / stylingu, časy se nemění.
+
+- Už objednané termíny mají dál cenu, s jakou byly uložené. Novou dostanou, když se termín upraví.
+- Úkon, který si někdo dřív sám upravil v *Nastavení → Ceník a časy úkonů*, si svoji cenu nechá. Nová se
+  načte tlačítkem *Vrátit původní hodnoty* u toho úkonu.
+
 ## 1.5.1 (30. 12. 2026)
 
 Lístky z Bluetooth tiskárny mají na konci dva prázdné řádky navíc, aby šly odtrhnout pod posledním řádkem bez ručního
