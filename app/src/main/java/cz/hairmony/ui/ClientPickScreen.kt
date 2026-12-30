@@ -82,11 +82,10 @@ fun ClientPickScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> U
     val slot = vm.pickedSlot
     val nowKey = remember { LocalDateTime.now().toKey() }
     val clients by remember { container.clientCards.summaries(nowKey) }.collectAsState(initial = emptyList())
-    // Neznámé číslo z hovoru: rovnou nová klientka s předvyplněným telefonem.
-    var tab by rememberSaveable { mutableIntStateOf(if (vm.chosenCaller?.name?.isBlank() == true) 1 else 0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     // Klientka vybraná podle hovoru se už nehledá, rovnou se potvrdí termín.
-    var confirm by remember { mutableStateOf(vm.chosenCaller?.name?.isNotBlank() == true) }
+    var confirm by remember { mutableStateOf(vm.chosenCaller != null) }
     var booked by remember { mutableStateOf<Appointment?>(null) }
     val contactsPerm = rememberPermissionRequest(CONTACTS_PERMISSIONS, CONTACTS_SETTINGS_HINT)
     val pickContact = rememberLauncherForActivityResult(PickPhoneContact()) { picked ->

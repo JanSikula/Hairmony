@@ -48,7 +48,25 @@ data class GridCell(val part: DayPart, val slots: List<Slot>) {
 }
 
 /** Řádek mřížky = jeden pracovní den. */
-data class GridRow(val date: LocalDate, val cells: List<GridCell>)
+data class GridRow(val date: LocalDate, val cells: List<GridCell>) {
+    /**
+     * Jen začátky od hodiny [time] (včetně), platí pro každý den zvlášť. Část dne, která do té doby skončí,
+     * v řádku nezůstane, aby nevypadala jako plně obsazená.
+     */
+    fun startingFrom(time: LocalTime?): GridRow =
+        if (time == null) this
+        else copy(
+            cells = cells.filter { it.part.range.to > time }
+                .map { c -> c.copy(slots = c.slots.filter { it.start.toLocalTime() >= time }) },
+        )
+}
+
+/** Celé hodiny, od kterých má smysl hledat: po začátku nejdřívější a před koncem nejpozdější doby v [hours]. */
+fun startHourChoices(hours: List<TimeRange>): List<LocalTime> {
+    val first = hours.minOfOrNull { it.from } ?: return emptyList()
+    val last = hours.maxOf { it.to }
+    return (0..23).map { LocalTime.of(it, 0) }.filter { it > first && it < last }
+}
 
 /**
  * Hledá volné začátky termínu.

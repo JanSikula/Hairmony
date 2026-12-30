@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,6 +34,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -64,6 +67,7 @@ import cz.hairmony.core.PhoneType
 import cz.hairmony.core.Slot
 import cz.hairmony.core.formatMinutes
 import cz.hairmony.core.formatPrice
+import cz.hairmony.core.startHourChoices
 import cz.hairmony.data.Appointment
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -91,6 +95,11 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
         }
     }
 
+    val startHours = remember {
+        val today = LocalDate.now()
+        startHourChoices(DayOfWeek.entries.flatMap { schedule.week.hoursFor(it) } + schedule.exceptions.filterKeys { it >= today }.values.flatten())
+    }
+
     var openCell by remember { mutableStateOf<Pair<LocalDate, GridCell>?>(null) }
     var picked by remember { mutableStateOf<Slot?>(null) }
     var booked by remember { mutableStateOf<Appointment?>(null) }
@@ -110,7 +119,7 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
         Column(Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    (if (vm.editing != null || vm.chosenCaller?.name?.isNotBlank() == true) "${vm.clientName} · " else "") + vm.servicesLabel +
+                    (if (vm.editing != null || vm.chosenCaller != null) "${vm.clientName} · " else "") + vm.servicesLabel +
                         (plan?.let { " · ${formatMinutes(it.totalMinutes)}" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -134,7 +143,7 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
                         )
                     }
                 }
-                // Filtry: dny v týdnu a datum
+                // Filtry: dny v týdnu
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -148,12 +157,40 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
                             colors = blueChipColors(),
                         )
                     }
+                }
+                // Od kterého dne a od kolika hodin (hodina platí pro každý den)
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     FilterChip(
                         selected = vm.fromDate != LocalDate.now(),
                         onClick = { showDatePicker = true },
                         label = { Text("Od ${vm.fromDate.dayLabel()}") },
                         colors = blueChipColors(),
                     )
+                    Box {
+                        var hoursOpen by remember { mutableStateOf(false) }
+                        FilterChip(
+                            selected = vm.fromTime != null,
+                            onClick = { hoursOpen = true },
+                            label = { Text(vm.fromTime?.let { "Od ${it.hour}:00" } ?: "Od hodiny") },
+                            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
+                            colors = blueChipColors(),
+                        )
+                        DropdownMenu(expanded = hoursOpen, onDismissRequest = { hoursOpen = false }) {
+                            (listOf(null) + startHours).forEach { h ->
+                                DropdownMenuItem(
+                                    text = { Text(h?.let { "Od ${it.hour}:00" } ?: "Kdykoliv") },
+                                    onClick = {
+                                        vm.fromTime = h
+                                        hoursOpen = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                     if (vm.fromDate != LocalDate.now()) {
                         TextButton(onClick = {
                             vm.fromDate = LocalDate.now()
@@ -171,7 +208,9 @@ fun SlotsScreen(vm: BookingViewModel, onBack: () -> Unit, onBooked: () -> Unit, 
                 is GridUi.Ready -> {
                     val months = vm.months(g.rows)
                     val nearest = vm.nearest(g.rows)
-                    val columns = partNames.filter { it !in vm.hiddenParts }
+                    // Část dne, která celá skončí před zvolenou hodinou, nemá v mřížce sloupec.
+                    val shown = vm.visibleRows(g.rows).flatMap { r -> r.cells.map { it.part.name } }.toSet()
+                    val columns = partNames.filter { it !in vm.hiddenParts && (vm.fromTime == null || it in shown) }
                     val pager = rememberPagerState(pageCount = { months.size })
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         vm.keepTimeSlot()?.let { keep ->

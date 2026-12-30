@@ -43,6 +43,9 @@ původní čas“. Uložení: `AppointmentRepository.reschedule` (nová událost
 Přehled kreslí `DayTimeline`: fáze práce a působení v měřítku 1,6 dp za minutu, překrývající se termín ve druhé dráze.
 Popis za jménem dělá `ShortLabel` (core, test `ShortLabelTest`): jen barvení / melír / střih.
 Mřížka termínů (`SlotsScreen`) je `HorizontalPager` po měsících (`GRID_MONTHS` = 6), v každém měsíci `LazyColumn`.
+Hodina od (`BookingViewModel.fromTime`) je filtr nad načtenou mřížkou jako části dne, termíny se kvůli ní znovu nenačítají:
+`GridRow.startingFrom` (core, testy `SlotFinderTest`) platí pro každý den a vynechá části dne, které do té hodiny skončí.
+Nabídku hodin dává `startHourChoices` podle pracovní doby.
 Výběr úkonů: `BookingViewModel.removedFromCombo` drží smazané úkony z tlačítek (mytí, foukaná, RMS),
 `toggle` při zapnutí tlačítka vrátí jeho úkony. Uložený termín (úprava, zaevidování tržby, převzetí úkonů) rozloží na tlačítka
 `ComboBuilder.detect`; co tlačítka neumí (víc kusů, balayage), zůstane v `extras`.
@@ -61,6 +64,7 @@ Kód: `core/.../Calls.kt` (testy `CallsTest.kt`), `app/.../calls/CallMonitor.kt`
 - Ukládá se jen poslední hovor (`hovor` v SharedPreferences), nabízí se do 10 minut po zavěšení.
 - Klientka se vybere sama jen tehdy, když hovor probíhal už při otevření nového termínu a číslo má jediná
   klientka. Hovor, který začne až při zadávání, se jen nabídne, aby termín nedostala jiná klientka.
+- Číslo bez klientky `loadCallers` zahodí: nová klientka se zadává až po výběru času (`ClientPickScreen`, `RecentCallsSection`).
 - `TakeoverBuilder`: poslední minulá návštěva z termínů aplikace i z kartotéky. Návštěva jen se zkratkou se převede
   přes `CodeMigration`; délka vlasů se vezme z naposledy zapsaného termínu klientky.
 

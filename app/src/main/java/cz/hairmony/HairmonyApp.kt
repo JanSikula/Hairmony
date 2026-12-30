@@ -50,7 +50,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-class HairmonyApp : Application() {
+/** Otevřená jen kvůli testům obrazovek, které si před startem připraví WorkManager. */
+open class HairmonyApp : Application() {
     lateinit var container: AppContainer
         private set
 

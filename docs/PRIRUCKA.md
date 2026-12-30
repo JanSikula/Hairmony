@@ -70,7 +70,10 @@ a nastavení (ozubené kolečko).
   na další měsíc se přejde přetažením prstem doleva / doprava nebo šipkami. V každém dni jsou políčka podle části dne
   (Po/St/Pá dopoledne a odpoledne, Út/Čt odpoledne a večer). V políčku je nejbližší volný čas,
   klepnutím se ukážou všechny možnosti po 15 minutách. Nahoře jsou 3 nejbližší volné termíny
-  a filtry (část dne, dny v týdnu, od data), vybrané jsou modré. Značka ◐ = termín se vejde do působení jiné klientky.
+  a filtry (část dne, dny v týdnu, od data, od hodiny), vybrané jsou modré. Značka ◐ = termín se vejde do působení jiné klientky.
+- **Od hodiny:** vedle data *Od* jde zvolit nejdřívější hodinu začátku. Platí pro každý den, ne jen pro první: *Od 14:00*
+  nabídne každý den jen začátky ve 14:00 a později. Části dne a dny, které do té doby skončí, se z mřížky schovají.
+  *Kdykoliv* volbu zruší, nový termín začíná vždy bez ní.
 - **Termín do působení s překryvem:** termín, který začíná v působení jiné klientky (nejdřív v okamžiku,
   kdy působení začne), se smí svou prací překrývat s její prací celkem nejvýš o 20 % vlastní práce
   (`prekryv_v_pusobeni` v ceníku). Dřív než na začátek působení se překrývající termín zapsat nedá.
@@ -85,7 +88,8 @@ a nastavení (ozubené kolečko).
 - **Klientka podle hovoru:** když se *Nový termín* otevře během hovoru, aplikace podle čísla najde klientku
   v kartotéce, ukáže ji nahoře a rovnou ji k termínu vybere (*Jiná klientka* výběr zruší). *Převzít úkony* nastaví
   úkony, délku vlasů a náročnost z poslední návštěvy. Ukáže i to, že už má klientka objednaný další termín.
-  Nabízí se ještě 10 minut po zavěšení, pak se klientka vybírá klepnutím. Neznámé číslo jde použít pro novou klientku.
+  Nabízí se ještě 10 minut po zavěšení, pak se klientka vybírá klepnutím. Číslo, které aplikace nezná
+  (není v kartotéce ani u žádného termínu), se tu neukazuje. Převezme se až po výběru času na kartě *Nová klientka*.
   Funguje u příchozích i odchozích hovorů, ne u skrytých čísel a hovorů přes WhatsApp apod.
   Potřebuje povolení *Telefon* a *Seznamy hovorů* (nabídne se na obrazovce Nový termín a v Nastavení).
 
