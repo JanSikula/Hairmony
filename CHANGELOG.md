@@ -3,7 +3,7 @@
 Verze se číslují `hlavní.vedlejší.oprava`: oprava chyby zvedá poslední číslo, nová funkce prostřední.
 Text pod číslem verze se při vydání použije jako popis v Releases.
 
-## 1.5.2 (1. 1. 2027)
+## 1.5.2 (30. 12. 2026)
 
 **Nový ceník od 1. 1. 2027.** Zdražily všechny úkony kromě regenerace / masky / stylingu, časy se nemění.
 
@@ -12,9 +12,8 @@ Text pod číslem verze se při vydání použije jako popis v Releases.
 - **Už objednané termíny od 1. 1. 2027 se jednou přecení** samy při prvním spuštění této verze, i v popisu události
   v kalendáři. Čas a délka zůstanou. Letošní, proběhlé a zaplacené termíny si nechají svou cenu.
 
-**Změna ceny nebo času v Nastavení se nově promítne i do naplánovaných termínů.** Začátek termínu se nemění. Když se po
-prodloužení překryje s jiným nebo zasáhne mimo pracovní dobu, aplikace ho vypíše ke kontrole. Přepočet jde spustit
-i tlačítkem *Přepočítat naplánované termíny*.
+**Změna ceny nebo času v Nastavení se nově promítne i do naplánovaných termínů.** Začátek termínu
+zůstane, mění se cena a konec. Přepočet jde spustit i tlačítkem *Přepočítat naplánované termíny*.
 
 ## 1.5.1 (30. 12. 2026)
 

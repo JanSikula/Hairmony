@@ -122,7 +122,7 @@ class FakePhone(context: Context, name: String, val cloud: FakeCloud, google: Fa
         return sync.sync()
     }
 
-    val priceUpdate = PriceUpdate(db.appointments(), db.eet(), appointments, settings, catalog, hours) { emptyMap() }
+    val priceUpdate = PriceUpdate(db.appointments(), db.eet(), appointments, settings, catalog)
 
     suspend fun all(): List<Appointment> = db.appointments().all()
 }

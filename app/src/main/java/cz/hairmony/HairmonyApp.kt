@@ -96,7 +96,7 @@ class AppContainer(context: Context) {
     val holidays = HolidayStore(calendar)
     val sms = SmsSender(context)
     val appointments = AppointmentRepository(db.appointments(), calendar, settings, db.sync(), device)
-    val priceUpdate = PriceUpdate(db.appointments(), db.eet(), appointments, settings, catalog, workHours) { holidays.days.value }
+    val priceUpdate = PriceUpdate(db.appointments(), db.eet(), appointments, settings, catalog)
     val payment = VisitPayment(appointments, eet)
     val sync = SyncManager(
         db,

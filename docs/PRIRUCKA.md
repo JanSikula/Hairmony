@@ -263,8 +263,8 @@ Na lístku zkontrolujte, že sedí háčky a čárky, rámeček je vidět celý,
 - **Ceník a časy úkonů v aplikaci:** *Nastavení → Ceník a časy úkonů*. U každého úkonu jde změnit název, cenu, čas práce
   (běžný i při nízké náročnosti) podle délky vlasů a působení, nebo vrátit původní hodnoty. Jde přidat i vlastní úkon, v novém
   termínu je pod *Přidat další úkon*; použitý se nemaže, jen se přestane nabízet. Změna ceny nebo času se hned
-  promítne i do naplánovaných termínů: přepočítá se cena a konec, začátek zůstane. Když se termín po prodloužení překryje
-  s jiným nebo zasáhne mimo pracovní dobu, aplikace ho vypíše, ať ho zkontrolujete. Proběhlé a zaplacené se nemění.
+  promítne i do naplánovaných termínů: přepočítá se cena a konec, začátek zůstane. Prodloužený termín může zasáhnout
+  do dalšího nebo mimo pracovní dobu, aplikace na to neupozorňuje. Proběhlé a zaplacené se nemění.
   Stejný přepočet spustí i tlačítko *Přepočítat naplánované termíny*.
 - **Nový ceník od 1. 1. 2027 (verze 1.5.2):** po aktualizaci platí nové ceny u všech úkonů, i u těch dřív upravených (upravené časy
   zůstanou), a objednané termíny od tohoto dne se přecení samy. Obnova staršího stavu ze zálohy vrátí i tehdejší ceny

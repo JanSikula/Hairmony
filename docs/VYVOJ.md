@@ -101,8 +101,8 @@ Přehled *Chemie na období* je také `HorizontalPager`. Stránky určuje `ChemP
 - Ceny ve verzi 10 platí od 1. 1. 2027. Datum platnosti aplikace nezná, nové ceny začnou platit instalací verze.
 - **Termíny drží krok s ceníkem:** cena i fáze termínu jsou uložené v databázi, mění je `PriceUpdate` (testy `PriceUpdateTest`).
   - `recalculate` po uložení úkonu v Nastavení přepočítá cenu i délku budoucích nezaplacených termínů. Spouští ho jen
-    telefon, kde se ceník změnil, druhý převezme hotové termíny (jinak by si navzájem přepisovaly události). Kolize
-    hlásí podle `SlotFinder.isFree`, jen ty, které vznikly přepočtem.
+    telefon, kde se ceník změnil, druhý převezme hotové termíny (jinak by si navzájem přepisovaly události). Na překryv
+    ani přesah pracovní doby po prodloužení schválně neupozorňuje (přání majitele).
   - `runOnce` při spuštění verze 1.5.2 jednou vrátí upravené ceny na ceny z `sluzby.json` (`CatalogEdits.basePrices`) a přecení
     termíny ode dne `VALID_FROM`. Značka `cenik:platiOd` je mezi úpravami ceníku, takže se synchronizuje a druhý telefon
     později zadané ceny nepřepíše. Přecenění si každý telefon pamatuje zvlášť (`AppSettings.repricedFrom`), protože

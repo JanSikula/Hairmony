@@ -45,7 +45,6 @@ import cz.hairmony.core.HairLength
 import cz.hairmony.core.PriceType
 import cz.hairmony.core.Service
 import cz.hairmony.core.ServiceForm
-import cz.hairmony.data.Recalculation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -58,7 +57,7 @@ internal fun PriceListSettings(onBack: () -> Unit) {
     val container = (LocalContext.current.applicationContext as HairmonyApp).container
     val store = container.catalog
     val scope = rememberCoroutineScope()
-    var result by remember { mutableStateOf<Recalculation?>(null) }
+    var result by remember { mutableStateOf<String?>(null) }
     var recalculating by remember { mutableStateOf(false) }
 
     /** Přepočítá naplánované termíny. Doběhne, i když člověk mezitím odejde. [always] = výsledek ukázat i beze změny. */
@@ -67,8 +66,8 @@ internal fun PriceListSettings(onBack: () -> Unit) {
         scope.launch {
             val r = runCatching { withContext(NonCancellable + Dispatchers.IO) { container.priceUpdate.recalculate() } }
             recalculating = false
-            r.onSuccess { if (always || it.changed > 0) result = it }
-                .onFailure { result = Recalculation(-1, emptyList()) }
+            r.onSuccess { if (always || it > 0) result = recalculationText(it) }
+                .onFailure { result = "Přepočet se nepovedl. Zkuste ho znovu tlačítkem Přepočítat naplánované termíny." }
         }
     }
     val catalog by store.flow.collectAsState()
@@ -130,27 +129,18 @@ internal fun PriceListSettings(onBack: () -> Unit) {
         }
     }
 
-    result?.let { r ->
+    result?.let { text ->
         AlertDialog(
             onDismissRequest = { result = null },
             title = { Text("Naplánované termíny") },
-            text = { Text(recalculationText(r), Modifier.verticalScroll(rememberScrollState())) },
+            text = { Text(text) },
             confirmButton = { TextButton(onClick = { result = null }) { Text("OK") } },
         )
     }
 }
 
-internal fun recalculationText(r: Recalculation): String = when {
-    r.changed < 0 -> "Přepočet se nepovedl. Zkuste ho znovu tlačítkem Přepočítat naplánované termíny."
-    r.changed == 0 -> "Všechny naplánované termíny už ceníku odpovídají."
-    else -> buildString {
-        append("Přepočítané podle ceníku: ${r.changed}.")
-        if (r.conflicts.isNotEmpty()) {
-            append("\n\nTyto termíny jsou teď delší a zasahují do jiného termínu nebo mimo pracovní dobu, zkontrolujte je:")
-            r.conflicts.forEach { append("\n• ${it.start.toLocalDate().dayLabel()} ${it.start.time()}–${it.end.time()} ${it.clientName}") }
-        }
-    }
-}
+private fun recalculationText(changed: Int): String =
+    if (changed == 0) "Všechny naplánované termíny už ceníku odpovídají." else "Přepočítané podle ceníku: $changed."
 
 @Composable
 private fun ServiceCard(s: Service, onClick: () -> Unit) {

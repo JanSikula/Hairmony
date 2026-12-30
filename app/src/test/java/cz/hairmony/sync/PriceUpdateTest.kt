@@ -6,7 +6,6 @@ import cz.hairmony.core.CatalogEdits
 import cz.hairmony.core.HairLength
 import cz.hairmony.core.formatPrice
 import cz.hairmony.data.Appointment
-import cz.hairmony.data.Recalculation
 import cz.hairmony.data.toKey
 import cz.hairmony.eet.EetSaleRow
 import kotlinx.coroutines.runBlocking
@@ -143,7 +142,7 @@ class PriceUpdateTest {
     }
 
     @Test
-    fun `uprava ceny a casu se promitne do budoucich terminu a hlasi kolize`() = runBlocking {
+    fun `uprava ceny a casu se promitne do budoucich terminu i kdyz se pak prekryji`() = runBlocking {
         // Pondělí 4. 1. (7–12, 13–15.30) a úterý 5. 1. (13–21).
         val monday = LocalDateTime.of(2027, 1, 4, 0, 0)
         a.appointments.create(appointment("Prvni", monday.plusHours(9)))
@@ -156,21 +155,23 @@ class PriceUpdateTest {
 
         // Jen cena: délka zůstane 30 min.
         edit(a, 250, 30)
-        assertEquals(Recalculation(4, emptyList()), a.priceUpdate.recalculate(now))
+        assertEquals(4, a.priceUpdate.recalculate(now))
         assertEquals(mapOf("Prvni" to 250, "Druhy" to 250, "Pred obedem" to 250, "Volno" to 250, "Probehly" to 200), prices(a))
         assertEquals(setOf(30), a.all().map { it.durationMin }.toSet())
 
         // Delší střih: první dva se překryjí, třetí zasáhne do oběda.
         edit(a, 250, 40)
-        val r = a.priceUpdate.recalculate(now)
-        assertEquals(4, r.changed)
-        assertEquals(listOf("Prvni", "Druhy", "Pred obedem"), r.conflicts.map { it.clientName })
+        assertEquals(4, a.priceUpdate.recalculate(now))
+        assertEquals(
+            mapOf("Prvni" to 40, "Druhy" to 40, "Pred obedem" to 40, "Volno" to 40, "Probehly" to 30),
+            a.all().associate { it.clientName to it.durationMin },
+        )
         val free = a.all().single { it.clientName == "Volno" }
         assertEquals("W40" to 40, free.phases to free.durationMin)
         assertEquals("SENT", free.reminderStatus)
         assertEquals(sent.startKey, free.startKey)
 
-        assertEquals(Recalculation(0, emptyList()), a.priceUpdate.recalculate(now))
+        assertEquals(0, a.priceUpdate.recalculate(now))
         a.calendar.googleSync()
         assertEquals(5, google.events.size)
         assertTrue(google.events.values.single { it.title.startsWith("Volno") }.description.contains(formatPrice(250)))
@@ -192,10 +193,10 @@ class PriceUpdateTest {
         a.appointments.create(appointment("Leden", LocalDate.now().plusDays(5).atTime(9, 0)))
         settle()
         edit(b, 250, 30)
-        assertEquals(1, b.priceUpdate.recalculate().changed)
+        assertEquals(1, b.priceUpdate.recalculate())
         settle()
         edit(b, 270, 45)
-        assertEquals(1, b.priceUpdate.recalculate().changed)
+        assertEquals(1, b.priceUpdate.recalculate())
         settle()
         assertEquals(b.data.export(), a.data.export())
         assertEquals(270 to 45, a.all().single().let { it.price to it.durationMin })

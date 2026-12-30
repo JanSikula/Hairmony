@@ -251,16 +251,4 @@ class SlotFinderTest {
         assertEquals((8..20).map { LocalTime.of(it, 0) }, hours)
         assertTrue(startHourChoices(emptyList()).isEmpty())
     }
-
-    @Test
-    fun `zapsany termin se kontroluje proti pracovni dobe i ostatnim`() {
-        val finder = SlotFinder(TestData.catalog)
-        fun booking(h: Int, m: Int, min: Int) = Booking(TestData.at(TestData.MONDAY, h, m), listOf(TestData.work(min)))
-        val other = booking(9, 30, 30)
-        assertTrue(finder.isFree(booking(9, 0, 30), listOf(other), emptyList()))
-        assertFalse(finder.isFree(booking(9, 0, 40), listOf(other), emptyList()))
-        // Do oběda (12:00) se vejde jen přesně.
-        assertTrue(finder.isFree(booking(11, 30, 30), listOf(other), emptyList()))
-        assertFalse(finder.isFree(booking(11, 30, 35), listOf(other), emptyList()))
-    }
 }
